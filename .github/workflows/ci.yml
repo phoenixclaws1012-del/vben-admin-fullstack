@@ -1,0 +1,101 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:14-alpine
+        env:
+          POSTGRES_USER: vben
+          POSTGRES_PASSWORD: ci-password
+          POSTGRES_DB: vben_admin
+        ports: ['55432:5432']
+        options: >-
+          --health-cmd "pg_isready -U vben -d vben_admin"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:6-alpine
+        ports: ['56379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+
+    env:
+      NODE_ENV: test
+      PORT: 5320
+      HOST: 127.0.0.1
+      PUBLIC_BASE_URL: http://127.0.0.1:5320
+      CORS_ORIGIN: http://127.0.0.1:5777
+      WEB_BASE_URL: http://127.0.0.1:5777
+      DB_HOST: 127.0.0.1
+      DB_PORT: 55432
+      DB_USER: vben
+      DB_PASSWORD: ci-password
+      DB_NAME: vben_admin
+      DB_SYNCHRONIZE: 'true'
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: 56379
+      JWT_ACCESS_SECRET: ci-access-secret-change-me
+      JWT_REFRESH_SECRET: ci-refresh-secret-change-me
+      JWT_ACCESS_EXPIRES: 1h
+      JWT_REFRESH_EXPIRES: 1d
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.16.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck API / web / request
+        run: |
+          pnpm -F @vben/api typecheck
+          pnpm -F @vben/web-admin typecheck
+          pnpm -F @vben/request typecheck
+      - name: Unit tests
+        run: pnpm -F @vben/api exec jest --runInBand
+      - name: Build
+        run: |
+          pnpm -F @vben/api build
+          pnpm -F @vben/web-admin build
+      - name: Start API
+        run: |
+          cd apps/api
+          node dist/main.js > /tmp/vben-api.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:5320/api/health && exit 0
+            sleep 1
+          done
+          cat /tmp/vben-api.log
+          exit 1
+      - name: E2E API
+        run: pnpm exec playwright test --config=playwright.e2e.config.ts
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: E2E UI (browser)
+        run: pnpm exec playwright test --config=playwright.ui.config.ts
+      - name: Upload UI test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-results
+          path: test-results/
+      - name: Upload API log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-log
+          path: /tmp/vben-api.log
