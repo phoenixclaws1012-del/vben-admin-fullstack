@@ -70,11 +70,13 @@ import { $t } from '@vben/locales';
 import { VbenTiptap } from '@vben/plugins/tiptap';
 import { isEmpty } from '@vben/utils';
 
-import { message, Modal, notification } from 'antdv-next';
+import { Modal, notification } from 'antdv-next';
 
 import { upload_file } from '#/api/core/upload';
+import { message } from '#/utils/message';
 
 import { createThemeAwareButton } from './theme-aware-button';
+
 type AdapterUploadProps = UploadProps & {
   aspectRatio?: string;
   crop?: boolean;

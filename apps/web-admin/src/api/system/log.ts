@@ -9,6 +9,28 @@ import { requestClient } from '#/api/request';
 export namespace SystemLogApi {
   export type LogListQuery = LogListQueryContract;
   export type OperationLog = OperationLogContract;
+  export interface LoginLog {
+    browser: null | string;
+    id: string;
+    ip: null | string;
+    loginTime: string;
+    message: null | string;
+    name: null | string;
+    os: null | string;
+    status: number;
+    userAgent: null | string;
+    userId: null | string;
+    username: null | string;
+  }
+  export interface LoginLogListQuery {
+    endTime?: string;
+    ip?: string;
+    page?: number;
+    pageSize?: number;
+    startTime?: string;
+    status?: string;
+    username?: string;
+  }
 }
 
 /**
@@ -28,4 +50,21 @@ async function clearLogs() {
   return requestClient.delete<{ deleted: number }>('/system/log/clear');
 }
 
-export { clearLogs, getLogList };
+/**
+ * 获取登录日志列表
+ */
+async function getLoginLogs(params: SystemLogApi.LoginLogListQuery) {
+  return requestClient.get<PageResult<SystemLogApi.LoginLog>>(
+    '/system/log/login',
+    { params },
+  );
+}
+
+/**
+ * 清空登录日志
+ */
+async function clearLoginLogs() {
+  return requestClient.delete<{ deleted: number }>('/system/log/login/clear');
+}
+
+export { clearLoginLogs, clearLogs, getLoginLogs, getLogList };

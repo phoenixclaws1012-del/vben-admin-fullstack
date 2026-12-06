@@ -20,7 +20,22 @@
     "passwordRule": "Password must be at least 8 characters and contain both letters and numbers",
     "passwordRequired": "Please set an initial password",
     "roles": "Roles",
-    "rolesPlaceholder": "Select roles"
+    "rolesPlaceholder": "Select roles",
+    "export": "Export",
+    "exportSuccess": "Exported successfully",
+    "import": "Import",
+    "importTitle": "Import users",
+    "downloadTemplate": "Download template",
+    "chooseFile": "Choose CSV",
+    "noFile": "No file selected",
+    "startImport": "Start import",
+    "history": "Operation history",
+    "selectedCount": "{0} selected",
+    "batchOperation": "Bulk actions",
+    "batchEnable": "Enable selected",
+    "batchDisable": "Disable selected",
+    "batchDelete": "Delete selected",
+    "batchNoSelection": "Select users first"
   },
   "dict": {
     "title": "Dictionary",
@@ -151,7 +166,14 @@
       "update": "Update",
       "delete": "Delete",
       "clear": "Clear"
-    }
+    },
+    "loginTitle": "Login logs",
+    "loginTime": "Login time",
+    "browser": "Browser",
+    "os": "OS",
+    "message": "Result",
+    "loginClear": "Clear login logs",
+    "loginClearConfirm": "Clear all login logs? This cannot be undone."
   },
   "role": {
     "title": "Role Management",
@@ -178,6 +200,25 @@
       "5": "Self Only"
     },
     "deptIds": "Visible Departments",
-    "deptIdsHelp": "Required only when the scope is custom departments"
+    "deptIdsHelp": "Required only when the scope is custom departments",
+    "members": "Members",
+    "memberCount": "Members",
+    "memberSearch": "Search name or account",
+    "compare": "Compare",
+    "compareTitle": "Compare role permissions",
+    "leftRole": "Left role",
+    "rightRolePlaceholder": "Select role",
+    "doCompare": "Compare",
+    "copy": "Copy role",
+    "copyConfirm": "Copy role \"{0}\"? The copy is disabled by default.",
+    "copySuccess": "Copied as \"{0}\", disabled by default",
+    "permissionName": "Permission",
+    "permissionType": "Type",
+    "permissionCode": "Permission code",
+    "permissionCount": "permissions",
+    "permissionUnit": "items",
+    "commonPermissions": "Common permissions",
+    "extraPermissions": "Extra permissions",
+    "uniquePermissions": "Unique permissions"
   }
 }

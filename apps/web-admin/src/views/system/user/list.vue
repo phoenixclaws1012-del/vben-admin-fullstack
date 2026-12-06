@@ -8,19 +8,32 @@ import type { SystemDeptApi, SystemUserApi } from '#/api';
 
 import { onMounted, ref, watch } from 'vue';
 
-import { Page, Tree, useVbenDrawer } from '@vben/common-ui';
+import { Page, Tree, useVbenDrawer, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
-import { Button, Card, InputSearch, message, Modal } from 'antdv-next';
+import { Button, Card, Dropdown, InputSearch, Modal } from 'antdv-next';
+import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid, VbenTableAction } from '#/adapter/vxe-table';
-import { deleteUser, getDeptList, getUserList, updateUser } from '#/api';
+import {
+  batchDeleteUsers,
+  batchUpdateUserStatus,
+  deleteUser,
+  exportUsers,
+  getDeptList,
+  getUserList,
+  updateUser,
+} from '#/api';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
+import { downloadBlob } from '#/utils/download';
+import { message } from '#/utils/message';
 
 import { useColumns, useGridFormSchema } from './data';
 import Detail from './modules/detail.vue';
 import Form from './modules/form.vue';
+import History from './modules/history.vue';
+import ImportModalComponent from './modules/import-modal.vue';
 
 interface UserSearchFormValues extends Record<string, unknown> {
   createTime?: [Dayjs, Dayjs];
@@ -37,6 +50,8 @@ type UserSearchSubmitValues = ReturnType<typeof userSearchCodec.encode>;
 const deptList = ref<SystemDeptApi.SystemDept[]>([]);
 const inputSearchValue = ref('');
 const selectedDeptId = ref<string>('');
+const exporting = ref(false);
+const selectedIds = ref<string[]>([]);
 
 const [FormDrawer, formDrawerApi] = useVbenDrawer({
   connectedComponent: Form,
@@ -48,11 +63,21 @@ const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
   destroyOnClose: true,
 });
 
+const [HistoryDrawer, historyDrawerApi] = useVbenDrawer({
+  connectedComponent: History,
+  destroyOnClose: true,
+});
+
+const [ImportModal, importModalApi] = useVbenModal({
+  connectedComponent: ImportModalComponent,
+  destroyOnClose: true,
+});
+
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
     codec: userSearchCodec,
     schema: useGridFormSchema(),
-    submitOnChange: true,
+    submitOnChange: false,
   },
   gridOptions: {
     columns: useColumns(onStatusChange),
@@ -65,7 +90,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
             page: page.currentPage,
             pageSize: page.pageSize,
             ...formValues,
-            deptId: selectedDeptId.value,
+            deptId: selectedDeptId.value || undefined,
           });
         },
       },
@@ -82,6 +107,12 @@ const [Grid, gridApi] = useVbenVxeGrid({
       zoom: true,
     },
   } as VxeTableGridOptions<SystemUserApi.SystemUser>,
+  gridEvents: {
+    checkboxAll: ({ records }: { records: SystemUserApi.SystemUser[] }) =>
+      updateSelected(records),
+    checkboxChange: ({ records }: { records: SystemUserApi.SystemUser[] }) =>
+      updateSelected(records),
+  },
 });
 
 /**
@@ -138,6 +169,10 @@ function onDetail(row: SystemUserApi.SystemUser) {
   detailDrawerApi.setData(row).open();
 }
 
+function onHistory(row: SystemUserApi.SystemUser) {
+  historyDrawerApi.setData(row).open();
+}
+
 function onDelete(row: SystemUserApi.SystemUser) {
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.name]),
@@ -157,9 +192,115 @@ function onDelete(row: SystemUserApi.SystemUser) {
     });
 }
 
+function updateSelected(records: SystemUserApi.SystemUser[]) {
+  selectedIds.value = records.map((row) => row.id);
+}
+
+async function clearSelection() {
+  selectedIds.value = [];
+  await gridApi.grid.clearCheckboxRow?.();
+}
+
 function onRefresh() {
+  void clearSelection();
   gridApi.query();
 }
+
+/** 按当前筛选条件导出 CSV，下载逻辑与浏览器能力解耦，便于后续复用。 */
+async function onExport() {
+  if (exporting.value) return;
+  exporting.value = true;
+  try {
+    const values = await gridApi.formApi.getValues();
+    const params = userSearchCodec.encode(values as UserSearchFormValues);
+    const blob = await exportUsers({
+      ...params,
+      deptId: selectedDeptId.value || undefined,
+    });
+    downloadBlob(blob, `users-${Date.now()}.csv`);
+    message.success($t('system.user.exportSuccess'));
+  } finally {
+    exporting.value = false;
+  }
+}
+
+function selectedUserIds() {
+  const rows =
+    (gridApi.grid as any)?.getCheckboxRecords?.() ??
+    (gridApi.grid as any)?.getSelectedRecords?.() ??
+    [];
+  return (rows as SystemUserApi.SystemUser[]).map((row) => row.id);
+}
+
+function showBatchResult(
+  result: SystemUserApi.BatchUserResult,
+  action: string,
+) {
+  if (result.failed === 0) {
+    message.success(`${action}成功 ${result.success} 个用户`);
+    return;
+  }
+  const details = result.errors
+    .slice(0, 10)
+    .map((item) => `· ${item.message}`)
+    .join('\n');
+  Modal.warning({
+    content: `成功 ${result.success} 个，失败 ${result.failed} 个。\n${details}`,
+    title: `${action}结果`,
+  });
+}
+
+async function onBatchStatus(status: 0 | 1) {
+  const ids = selectedUserIds();
+  if (ids.length === 0) {
+    message.warning($t('system.user.batchNoSelection'));
+    return;
+  }
+  const action = status === 1 ? '批量启用' : '批量禁用';
+  await new Promise((resolve, reject) => {
+    Modal.confirm({
+      content: `确定${action}选中的 ${ids.length} 个用户吗？`,
+      onCancel: () => reject(new Error('已取消')),
+      onOk: () => resolve(true),
+      title: action,
+    });
+  });
+  const result = await batchUpdateUserStatus(ids, status);
+  showBatchResult(result, action);
+  onRefresh();
+}
+
+async function onBatchDelete() {
+  const ids = selectedUserIds();
+  if (ids.length === 0) {
+    message.warning($t('system.user.batchNoSelection'));
+    return;
+  }
+  await new Promise((resolve, reject) => {
+    Modal.confirm({
+      content: `确定删除选中的 ${ids.length} 个用户吗？此操作不可恢复。`,
+      okButtonProps: { danger: true },
+      onCancel: () => reject(new Error('已取消')),
+      onOk: () => resolve(true),
+      title: $t('system.user.batchDelete'),
+    });
+  });
+  const result = await batchDeleteUsers(ids);
+  showBatchResult(result, '批量删除');
+  onRefresh();
+}
+
+const batchMenu = {
+  items: [
+    { key: 'enable', label: $t('system.user.batchEnable') },
+    { key: 'disable', label: $t('system.user.batchDisable') },
+    { danger: true, key: 'delete', label: $t('system.user.batchDelete') },
+  ],
+  onClick: ({ key }: { key: string }) => {
+    if (key === 'delete') void onBatchDelete();
+    else void onBatchStatus(key === 'enable' ? 1 : 0);
+  },
+};
 
 function onCreate() {
   formDrawerApi.setData(null).open();
@@ -174,8 +315,14 @@ async function loadDeptList() {
   }
 }
 
-function selectDept(v: string) {
-  selectedDeptId.value = v;
+function selectDept(node: unknown) {
+  // VbenTree 的 select 事件返回 FlattenedItem，节点 ID 在 id 或 value.id 上
+  const item = Array.isArray(node) ? node[0] : node;
+  const id =
+    item && typeof item === 'object'
+      ? ((item as any).id ?? (item as any).value?.id)
+      : item;
+  selectedDeptId.value = id === undefined || id === null ? '' : String(id);
   gridApi.query();
 }
 
@@ -202,6 +349,8 @@ watch(inputSearchValue, (value) => {
   <Page auto-content-height>
     <FormDrawer @success="onRefresh" />
     <DetailDrawer @success="onRefresh" />
+    <HistoryDrawer />
+    <ImportModal @success="onRefresh" />
     <div class="flex size-full">
       <Card class="w-1/6">
         <InputSearch
@@ -220,6 +369,33 @@ watch(inputSearchValue, (value) => {
       <div class="w-5/6 ml-4">
         <Grid :table-title="$t('system.user.list')">
           <template #toolbar-tools>
+            <template v-if="selectedIds.length > 0">
+              <span class="mr-1 text-sm text-gray-500">
+                {{ $t('system.user.selectedCount', [selectedIds.length]) }}
+              </span>
+              <Dropdown v-access:code="'System:User:Edit'" :menu="batchMenu">
+                <Button class="mr-2">
+                  {{ $t('system.user.batchOperation') }}
+                </Button>
+              </Dropdown>
+            </template>
+            <VxeButton
+              v-access:code="'System:User:Create'"
+              circle
+              class="mr-2"
+              icon="vxe-icon-upload"
+              :title="$t('system.user.import')"
+              @click="importModalApi.open()"
+            />
+            <VxeButton
+              v-access:code="'System:User:List'"
+              circle
+              class="mr-2"
+              icon="vxe-icon-download"
+              :loading="exporting"
+              :title="$t('system.user.export')"
+              @click="onExport"
+            />
             <Button
               v-access:code="'System:User:Create'"
               type="primary"
@@ -246,6 +422,12 @@ watch(inputSearchValue, (value) => {
                 },
               ]"
               :dropdown-actions="[
+                {
+                  text: $t('system.user.history'),
+                  icon: 'lucide:history',
+                  auth: ['System:User:List'],
+                  onClick: () => onHistory(row),
+                },
                 {
                   text: $t('common.delete'),
                   icon: 'lucide:trash-2',

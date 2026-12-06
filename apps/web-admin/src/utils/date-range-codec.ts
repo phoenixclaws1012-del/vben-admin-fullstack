@@ -49,6 +49,8 @@ interface DateRangeCodecOptions<
   endField: TEndField;
   rangeField: OptionalDateRangeField<TFormValues, TRangeField> & TRangeField;
   startField: TStartField;
+  /** 是否保留用户选择的具体时刻；日期选择器默认按整天处理 */
+  withTime?: boolean;
 }
 
 export function createDateRangeCodec<
@@ -66,7 +68,7 @@ export function createDateRangeCodec<
       TEndField
     >,
   ) {
-    const { endField, startField } = options;
+    const { endField, startField, withTime = false } = options;
     const rangeField = options.rangeField as TRangeField;
     type SubmitValues = DateRangeSubmitValues<
       TFormValues,
@@ -88,8 +90,12 @@ export function createDateRangeCodec<
         const range = value as DateRange | undefined;
         return {
           ...formValues,
-          [endField]: range?.[1]?.format('YYYY-MM-DD'),
-          [startField]: range?.[0]?.format('YYYY-MM-DD'),
+          [endField]: withTime
+            ? range?.[1]?.toISOString()
+            : range?.[1]?.endOf('day').toISOString(),
+          [startField]: withTime
+            ? range?.[0]?.toISOString()
+            : range?.[0]?.startOf('day').toISOString(),
         } as SubmitValues;
       },
     };

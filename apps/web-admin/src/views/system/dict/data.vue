@@ -13,11 +13,12 @@ import { useTabs } from '@vben/hooks';
 import { Plus } from '@vben/icons';
 import { useDictStore } from '@vben/stores';
 
-import { Button, message, Tag } from 'antdv-next';
+import { Button, Tag } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { deleteDictData, getDictDataList } from '#/api';
 import { $t } from '#/locales';
+import { message } from '#/utils/message';
 
 import { useDataColumns, useDataGridFormSchema } from './data';
 import Form from './modules/data-form.vue';

@@ -143,17 +143,17 @@ export function useColumns<T = SystemRoleApi.SystemRole>(
     {
       field: 'name',
       title: $t('system.role.roleName'),
-      width: 200,
+      width: 160,
     },
     {
       field: 'code',
       title: $t('system.role.code'),
-      width: 200,
+      width: 140,
     },
     {
       field: 'id',
       title: $t('system.role.id'),
-      width: 200,
+      width: 150,
     },
     {
       cellRender: {
@@ -176,9 +176,14 @@ export function useColumns<T = SystemRoleApi.SystemRole>(
       width: 130,
     },
     {
+      field: 'memberCount',
+      title: $t('system.role.memberCount'),
+      width: 90,
+    },
+    {
       field: 'createTime',
       title: $t('system.role.createTime'),
-      width: 200,
+      width: 170,
     },
     {
       align: 'center',
@@ -190,6 +195,21 @@ export function useColumns<T = SystemRoleApi.SystemRole>(
         },
         name: 'CellOperation',
         options: [
+          {
+            auth: 'System:Role:List',
+            code: 'members',
+            text: $t('system.role.members'),
+          },
+          {
+            auth: 'System:Role:List',
+            code: 'compare',
+            text: $t('system.role.compare'),
+          },
+          {
+            auth: 'System:Role:Create',
+            code: 'copy',
+            text: $t('system.role.copy'),
+          },
           { code: 'edit', auth: 'System:Role:Edit' },
           { code: 'delete', auth: 'System:Role:Delete' },
         ],
@@ -197,7 +217,7 @@ export function useColumns<T = SystemRoleApi.SystemRole>(
       field: 'operation',
       fixed: 'right',
       title: $t('system.role.operation'),
-      width: 130,
+      width: 280,
     },
   ];
 }

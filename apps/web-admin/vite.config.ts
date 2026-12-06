@@ -21,8 +21,8 @@ export default defineConfig(async () => {
         proxy: {
           '/api': {
             changeOrigin: true,
-            // NestJS 后端地址
-            target: 'http://localhost:5320',
+            // NestJS 后端地址；后端默认只监听 127.0.0.1，避免 localhost 解析到 ::1
+            target: 'http://127.0.0.1:5320',
             ws: true,
           },
         },

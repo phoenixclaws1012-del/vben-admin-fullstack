@@ -145,6 +145,36 @@ export const errorMessageResponseInterceptor = (
 
       let errorMessage: string;
       const status = error?.response?.status;
+      const responseData = error?.response?.data;
+      let serverMessage = '';
+      if (typeof responseData?.error === 'string') {
+        serverMessage = responseData.error;
+      } else if (typeof responseData?.message === 'string') {
+        serverMessage = responseData.message;
+      }
+      const requestId =
+        typeof responseData?.requestId === 'string'
+          ? responseData.requestId
+          : '';
+
+      if (responseData?.details) {
+        console.error('[request] 接口返回错误详情', {
+          url: error?.config?.url,
+          status,
+          requestId,
+          details: responseData.details,
+        });
+      }
+
+      if (serverMessage) {
+        makeErrorMessage?.(
+          requestId
+            ? `${serverMessage}（请求ID: ${requestId}）`
+            : serverMessage,
+          error,
+        );
+        return Promise.reject(error);
+      }
 
       switch (status) {
         case 400: {

@@ -20,7 +20,22 @@
     "passwordRule": "密碼至少 8 位，且需同時包含字母和數字",
     "passwordRequired": "請設定初始密碼",
     "roles": "角色",
-    "rolesPlaceholder": "請選擇角色"
+    "rolesPlaceholder": "請選擇角色",
+    "export": "匯出",
+    "exportSuccess": "匯出成功",
+    "import": "匯入",
+    "importTitle": "批次匯入使用者",
+    "downloadTemplate": "下載範本",
+    "chooseFile": "選擇 CSV 檔案",
+    "noFile": "尚未選擇檔案",
+    "startImport": "開始匯入",
+    "history": "操作歷史",
+    "selectedCount": "已選 {0} 項",
+    "batchOperation": "批次操作",
+    "batchEnable": "批次啟用",
+    "batchDisable": "批次停用",
+    "batchDelete": "批次刪除",
+    "batchNoSelection": "請先勾選使用者"
   },
   "dict": {
     "title": "字典管理",
@@ -153,7 +168,14 @@
       "update": "修改",
       "delete": "刪除",
       "clear": "清空"
-    }
+    },
+    "loginTitle": "登入日誌",
+    "loginTime": "登入時間",
+    "browser": "瀏覽器",
+    "os": "作業系統",
+    "message": "結果說明",
+    "loginClear": "清空登入日誌",
+    "loginClearConfirm": "確定清空全部登入日誌嗎？此操作不可恢復。"
   },
   "role": {
     "title": "角色管理",
@@ -180,6 +202,25 @@
       "5": "僅本人"
     },
     "deptIds": "可見部門",
-    "deptIdsHelp": "僅「自訂部門」時需要選擇"
+    "deptIdsHelp": "僅「自訂部門」時需要選擇",
+    "members": "成員",
+    "memberCount": "成員數",
+    "memberSearch": "搜尋姓名或帳號",
+    "compare": "權限對比",
+    "compareTitle": "角色權限對比",
+    "leftRole": "左角色",
+    "rightRolePlaceholder": "選擇對比角色",
+    "doCompare": "開始對比",
+    "copy": "複製角色",
+    "copyConfirm": "確定複製角色「{0}」嗎？副本預設停用。",
+    "copySuccess": "已複製為「{0}」，預設停用",
+    "permissionName": "權限名稱",
+    "permissionType": "類型",
+    "permissionCode": "權限碼",
+    "permissionCount": "項權限",
+    "permissionUnit": "項",
+    "commonPermissions": "共同權限",
+    "extraPermissions": "多出的權限",
+    "uniquePermissions": "獨有的權限"
   }
 }

@@ -11,12 +11,13 @@ import type { SystemLogApi } from '#/api';
 
 import { Page, useVbenDrawer } from '@vben/common-ui';
 
-import { Button, message, Modal, Tag } from 'antdv-next';
+import { Button, Modal, Tag } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { clearLogs, getLogList } from '#/api';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
+import { message } from '#/utils/message';
 
 import {
   getActionLabel,
@@ -25,6 +26,7 @@ import {
   useGridFormSchema,
 } from './data';
 import Detail from './modules/detail.vue';
+import LoginLog from './modules/login-log.vue';
 
 interface LogSearchFormValues extends Record<string, unknown> {
   createTime?: [Dayjs, Dayjs];
@@ -34,6 +36,7 @@ const searchCodec = createDateRangeCodec<LogSearchFormValues>()({
   endField: 'endTime',
   rangeField: 'createTime',
   startField: 'startTime',
+  withTime: true,
 });
 
 type LogSearchSubmitValues = ReturnType<typeof searchCodec.encode>;
@@ -47,6 +50,11 @@ const ACTION_COLORS: Recordable<string> = {
 
 const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
   connectedComponent: Detail,
+  destroyOnClose: true,
+});
+
+const [LoginLogDrawer, loginLogDrawerApi] = useVbenDrawer({
+  connectedComponent: LoginLog,
   destroyOnClose: true,
 });
 
@@ -110,8 +118,15 @@ function onClear() {
 <template>
   <Page auto-content-height>
     <DetailDrawer />
+    <LoginLogDrawer />
     <Grid :table-title="$t('system.log.list')">
       <template #toolbar-tools>
+        <Button
+          v-access:code="'System:Log:List'"
+          @click="loginLogDrawerApi.open()"
+        >
+          {{ $t('system.log.loginTitle') }}
+        </Button>
         <Button v-access:code="'System:Log:Delete'" danger @click="onClear">
           {{ $t('system.log.clear') }}
         </Button>

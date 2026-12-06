@@ -5,10 +5,9 @@ import { computed } from 'vue';
 
 import { ProfilePasswordSetting, z } from '@vben/common-ui';
 
-import { message } from 'antdv-next';
-
 import { changePasswordApi } from '#/api';
 import { useAuthStore } from '#/store';
+import { message } from '#/utils/message';
 
 const authStore = useAuthStore();
 

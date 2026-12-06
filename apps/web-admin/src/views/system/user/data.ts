@@ -234,6 +234,11 @@ export function useColumns(
 ): VxeTableGridColumns {
   return [
     {
+      fixed: 'left',
+      type: 'checkbox',
+      width: 50,
+    },
+    {
       field: 'name',
       title: $t('system.user.name'),
       width: 160,

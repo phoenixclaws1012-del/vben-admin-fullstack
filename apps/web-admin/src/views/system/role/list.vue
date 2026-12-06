@@ -12,15 +12,18 @@ import type { SystemRoleApi } from '#/api';
 import { Page, useVbenDrawer } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
-import { Button, message, Modal } from 'antdv-next';
+import { Button, Modal } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { deleteRole, getRoleList, updateRole } from '#/api';
+import { copyRole, deleteRole, getRoleList, updateRole } from '#/api';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
+import { message } from '#/utils/message';
 
 import { useColumns, useGridFormSchema } from './data';
+import Compare from './modules/compare.vue';
 import Form from './modules/form.vue';
+import Members from './modules/members.vue';
 
 interface RoleSearchFormValues extends Record<string, unknown> {
   createTime?: [Dayjs, Dayjs];
@@ -36,6 +39,16 @@ type RoleSearchSubmitValues = ReturnType<typeof roleSearchCodec.encode>;
 
 const [FormDrawer, formDrawerApi] = useVbenDrawer({
   connectedComponent: Form,
+  destroyOnClose: true,
+});
+
+const [MembersDrawer, membersDrawerApi] = useVbenDrawer({
+  connectedComponent: Members,
+  destroyOnClose: true,
+});
+
+const [CompareDrawer, compareDrawerApi] = useVbenDrawer({
+  connectedComponent: Compare,
   destroyOnClose: true,
 });
 
@@ -82,6 +95,18 @@ function onActionClick(e: OnActionClickParams<SystemRoleApi.SystemRole>) {
     }
     case 'edit': {
       onEdit(e.row);
+      break;
+    }
+    case 'members': {
+      onMembers(e.row);
+      break;
+    }
+    case 'compare': {
+      compareDrawerApi.setData(e.row).open();
+      break;
+    }
+    case 'copy': {
+      onCopy(e.row);
       break;
     }
   }
@@ -137,6 +162,24 @@ function onEdit(row: SystemRoleApi.SystemRole) {
   formDrawerApi.setData(row).open();
 }
 
+function onMembers(row: SystemRoleApi.SystemRole) {
+  membersDrawerApi.setData(row).open();
+}
+
+async function onCopy(row: SystemRoleApi.SystemRole) {
+  try {
+    await confirm(
+      $t('system.role.copyConfirm', [row.name]),
+      $t('system.role.copy'),
+    );
+    const copy = await copyRole(row.id);
+    message.success($t('system.role.copySuccess', [copy.name]));
+    onRefresh();
+  } catch {
+    // 用户取消或接口报错，接口错误已由请求层提示
+  }
+}
+
 function onDelete(row: SystemRoleApi.SystemRole) {
   const hideLoading = message.loading({
     content: $t('ui.actionMessage.deleting', [row.name]),
@@ -167,6 +210,8 @@ function onCreate() {
 <template>
   <Page auto-content-height>
     <FormDrawer @success="onRefresh" />
+    <MembersDrawer />
+    <CompareDrawer />
     <Grid :table-title="$t('system.role.list')">
       <template #toolbar-tools>
         <Button

@@ -5,11 +5,10 @@ import { computed, nextTick, ref } from 'vue';
 
 import { useVbenDrawer } from '@vben/common-ui';
 
-import { message } from 'antdv-next';
-
 import { useVbenForm } from '#/adapter/form';
 import { createUser, updateUser } from '#/api/system/user';
 import { $t } from '#/locales';
+import { message } from '#/utils/message';
 
 import { useFormSchema } from '../data';
 

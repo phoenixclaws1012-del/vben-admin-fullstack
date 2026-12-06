@@ -20,7 +20,22 @@
     "passwordRule": "密码至少 8 位，且需同时包含字母和数字",
     "passwordRequired": "请设置初始密码",
     "roles": "角色",
-    "rolesPlaceholder": "请选择角色"
+    "rolesPlaceholder": "请选择角色",
+    "export": "导出",
+    "exportSuccess": "导出成功",
+    "import": "导入",
+    "importTitle": "批量导入用户",
+    "downloadTemplate": "下载模板",
+    "chooseFile": "选择 CSV 文件",
+    "noFile": "未选择文件",
+    "startImport": "开始导入",
+    "history": "操作历史",
+    "selectedCount": "已选 {0} 项",
+    "batchOperation": "批量操作",
+    "batchEnable": "批量启用",
+    "batchDisable": "批量禁用",
+    "batchDelete": "批量删除",
+    "batchNoSelection": "请先勾选用户"
   },
   "dict": {
     "title": "字典管理",
@@ -153,7 +168,14 @@
       "update": "修改",
       "delete": "删除",
       "clear": "清空"
-    }
+    },
+    "loginTitle": "登录日志",
+    "loginTime": "登录时间",
+    "browser": "浏览器",
+    "os": "操作系统",
+    "message": "结果说明",
+    "loginClear": "清空登录日志",
+    "loginClearConfirm": "确定清空全部登录日志吗？此操作不可恢复。"
   },
   "role": {
     "title": "角色管理",
@@ -180,6 +202,25 @@
       "5": "仅本人"
     },
     "deptIds": "可见部门",
-    "deptIdsHelp": "仅“自定义部门”时需要选择"
+    "deptIdsHelp": "仅“自定义部门”时需要选择",
+    "members": "成员",
+    "memberCount": "成员数",
+    "memberSearch": "搜索姓名或账号",
+    "compare": "权限对比",
+    "compareTitle": "角色权限对比",
+    "leftRole": "左角色",
+    "rightRolePlaceholder": "选择对比角色",
+    "doCompare": "开始对比",
+    "copy": "复制角色",
+    "copyConfirm": "确定复制角色「{0}」吗？副本默认禁用。",
+    "copySuccess": "已复制为「{0}」，默认禁用",
+    "permissionName": "权限名称",
+    "permissionType": "类型",
+    "permissionCode": "权限码",
+    "permissionCount": "项权限",
+    "permissionUnit": "项",
+    "commonPermissions": "共同权限",
+    "extraPermissions": "多出的权限",
+    "uniquePermissions": "独有的权限"
   }
 }

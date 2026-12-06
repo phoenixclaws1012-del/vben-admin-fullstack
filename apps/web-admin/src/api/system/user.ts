@@ -1,5 +1,6 @@
 import type {
   CreateUserInput as CreateUserContract,
+  OperationLog as OperationLogContract,
   SystemUser as SystemUserContract,
   UpdateUserInput as UpdateUserContract,
   UserListQuery as UserListQueryContract,
@@ -13,6 +14,25 @@ export namespace SystemUserApi {
   export type CreateUserInput = CreateUserContract;
   export type UpdateUserInput = UpdateUserContract;
   export type UserListQuery = UserListQueryContract;
+  export type UserHistoryItem = OperationLogContract;
+  export interface UserImportError {
+    data?: Record<string, string>;
+    message: string;
+    row: number;
+    username?: string;
+  }
+  export interface BatchUserResult {
+    errors: Array<{ id: string; message: string }>;
+    failed: number;
+    success: number;
+    total: number;
+  }
+  export interface UserImportResult {
+    errors: UserImportError[];
+    failed: number;
+    success: number;
+    total: number;
+  }
 }
 
 /**
@@ -53,4 +73,84 @@ async function deleteUser(id: string) {
   return requestClient.delete(`/system/user/${id}`);
 }
 
-export { createUser, deleteUser, getUserList, updateUser };
+/**
+ * 获取用户详情
+ * @param id 用户 ID
+ */
+async function getUserDetail(id: string) {
+  return requestClient.get<SystemUserApi.SystemUser>(`/system/user/${id}`);
+}
+
+/**
+ * 查询指定用户的操作历史
+ * @param id 用户 ID
+ * @param params 分页参数
+ */
+async function getUserHistory(id: string, params: Recordable<any> = {}) {
+  return requestClient.get<{
+    items: SystemUserApi.UserHistoryItem[];
+    total: number;
+  }>(`/system/user/${id}/history`, { params });
+}
+
+/**
+ * 按当前筛选条件导出用户 CSV
+ * @param params 查询参数
+ */
+async function exportUsers(params: Recordable<any>) {
+  return requestClient.download('/system/user/export', { params });
+}
+
+/**
+ * 批量修改用户状态
+ */
+async function batchUpdateUserStatus(ids: string[], status: 0 | 1) {
+  return requestClient.post<SystemUserApi.BatchUserResult>(
+    '/system/user/batch/status',
+    { ids, status },
+  );
+}
+
+/**
+ * 批量删除用户
+ */
+async function batchDeleteUsers(ids: string[]) {
+  return requestClient.post<SystemUserApi.BatchUserResult>(
+    '/system/user/batch/delete',
+    { ids },
+  );
+}
+
+/**
+ * 下载用户批量导入模板
+ */
+async function downloadUserImportTemplate() {
+  return requestClient.download('/system/user/import-template/xlsx');
+}
+
+/**
+ * 批量导入用户
+ * @param file CSV 文件
+ */
+async function importUsers(file: File) {
+  return requestClient.upload<SystemUserApi.UserImportResult>(
+    '/system/user/import',
+    { file },
+    // 逐行创建用户包含 bcrypt 与数据库写入，放大超时避免大批量导入被前端掐断
+    { timeout: 60_000 },
+  );
+}
+
+export {
+  batchDeleteUsers,
+  batchUpdateUserStatus,
+  createUser,
+  deleteUser,
+  downloadUserImportTemplate,
+  exportUsers,
+  getUserDetail,
+  getUserHistory,
+  getUserList,
+  importUsers,
+  updateUser,
+};

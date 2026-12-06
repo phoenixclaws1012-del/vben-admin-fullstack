@@ -7,10 +7,9 @@ import { computed, onMounted, ref } from 'vue';
 
 import { ProfileBaseSetting } from '@vben/common-ui';
 
-import { message } from 'antdv-next';
-
 import { getUserInfoApi, updateProfileApi } from '#/api';
 import { useAuthStore } from '#/store';
+import { message } from '#/utils/message';
 
 const profileBaseSettingRef = ref();
 const authStore = useAuthStore();

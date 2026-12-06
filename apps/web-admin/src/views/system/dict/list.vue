@@ -11,11 +11,12 @@ import { Page, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 import { useDictStore } from '@vben/stores';
 
-import { Button, message, Modal } from 'antdv-next';
+import { Button, Modal } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { deleteDictType, getDictTypeList } from '#/api';
 import { $t } from '#/locales';
+import { message } from '#/utils/message';
 
 import { useTypeColumns, useTypeGridFormSchema } from './data';
 import Form from './modules/type-form.vue';

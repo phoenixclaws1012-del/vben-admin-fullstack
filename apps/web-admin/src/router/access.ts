@@ -6,11 +6,10 @@ import type {
 import { generateAccessible } from '@vben/access';
 import { preferences } from '@vben/preferences';
 
-import { message } from 'antdv-next';
-
 import { getAllMenusApi } from '#/api';
 import { BasicLayout, IFrameView } from '#/layouts';
 import { $t } from '#/locales';
+import { message } from '#/utils/message';
 
 const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
 

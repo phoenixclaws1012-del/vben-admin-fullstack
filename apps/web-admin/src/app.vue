@@ -6,6 +6,7 @@ import { preferences, usePreferences } from '@vben/preferences';
 
 import { App, ConfigProvider, StyleProvider, theme } from 'antdv-next';
 
+import MessageBridge from '#/components/message-bridge.vue';
 import { antdLocale } from '#/locales';
 
 defineOptions({ name: 'App' });
@@ -43,6 +44,7 @@ watch(
   <StyleProvider layer>
     <ConfigProvider :locale="antdLocale" :theme="tokenTheme">
       <App>
+        <MessageBridge />
         <RouterView />
       </App>
     </ConfigProvider>
