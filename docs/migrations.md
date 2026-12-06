@@ -14,6 +14,8 @@
 | `1796554500000-CreateSysLogAndMenu.ts` | 操作日志 | `sys_log` 表、日志菜单和权限点 |
 | `1796554600000-AddRoleDataScope.ts` | 角色数据范围 | `data_scope`、`dept_ids` |
 | `1796554700000-AddUserMustChangePassword.ts` | 首次改密标记 | `sys_user.must_change_password` |
+| `1796554800000-CreateLoginLog.ts` | 登录日志 | `sys_login_log` 表及时间/账号索引 |
+| `1796554900000-AddLogTargetIds.ts` | 操作日志对象 | `sys_log.target_ids` jsonb 数组及 GIN 索引 |
 
 ## 2. 新库初始化
 
@@ -43,7 +45,7 @@ systemctl start vben-api
 - 先迁移，后启动 API；
 - SeedService 只写数据，不建表；
 - 如果先启动 API，表不存在会直接失败；
-- 迁移可能先写入日志菜单 `207`，其余菜单由 API 启动时的 `SeedService.seedMenus()` 按 ID 补齐。
+- 迁移可能先写入日志菜单 `207`，其余菜单由 API 启动时的 `SeedService.seedMenus()` 按 ID 补齐；登录日志迁移 `1796554800000` 在操作日志迁移之后执行；对象 ID 迁移 `1796554900000` 最后执行。当前共 8 个迁移。
 
 ## 3. 旧库升级
 

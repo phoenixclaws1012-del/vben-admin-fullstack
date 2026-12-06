@@ -39,7 +39,7 @@ openssl rand -base64 48
 - 一台服务器跑 Nginx、Node API、PostgreSQL、Redis；
 - Nginx 监听 80，作为唯一入口，静态前端和 `/api/` 反代都在这里；
 - 直接用 `http://<服务器IP>/` 访问，不使用域名和 HTTPS；
-- 目标只开放 22/80；5320、5432、6379 不应公网开放。当前 API 仍监听 `0.0.0.0:5320`，需按第 9.4 节收紧；
+- 目标只开放 22/80；5320、5432、6379 不应公网开放。数据库和 Redis 已确认仅监听 `127.0.0.1`；API 新版本默认也只监听 `127.0.0.1`，旧版本仍是 `0.0.0.0:5320`；
 - 环境变量使用 `deploy/demo-api.env.example`，其中 `COOKIE_SECURE=false` 仅适用于 HTTP 演示。
 
 ```bash
@@ -162,21 +162,21 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 
 ## 9. 2026-12-06 演示环境实施记录
 
-演示环境已按本文方案完成一次完整部署，构建、上传、迁移、启动、登录和动态菜单验证均已走通。
+演示环境已按本文方案完成一次完整部署，构建、上传、迁移、启动、登录和动态菜单验证均已走通。注意：本轮新增功能尚未打入发布包，当前仍为演示环境。
 
 ### 9.1 环境与版本
 
-| 项         | 实际值                                                 |
-| ---------- | ------------------------------------------------------ |
-| 云服务器   | 腾讯云 Ubuntu 22.04，2 核 2G，40G 系统盘，2G swap      |
-| Nginx      | 1.18，监听 80，`server_name _`                         |
-| PostgreSQL | 14，本机 5432                                          |
-| Redis      | 6.0.16，本机 6379，`maxmemory 128mb`                   |
-| Node.js    | 22，API 单进程                                         |
-| 发布包     | `vben-2c2g-20261206-234323.tar.gz`                     |
-| 发布目录   | `/opt/vben/releases/vben-2c2g-20261206-234323`         |
-| 当前软链   | `/opt/vben/current`                                    |
-| 共享目录   | `/opt/vben/shared/uploads`、`/opt/vben/shared/api.env` |
+| 项 | 实际值 |
+| --- | --- |
+| 云服务器 | 腾讯云 Ubuntu 22.04，2 核 2G，40G 系统盘，2G swap |
+| Nginx | 1.18，监听 80，`server_name _` |
+| PostgreSQL | 14，本机 5432 |
+| Redis | 6.0.16，本机 6379，`maxmemory 128mb` |
+| Node.js | 22，API 单进程 |
+| 发布包 | 当前运行 `vben-2c2g-20261206-234323.tar.gz`；`20261207-001441` 已生成未部署 |
+| 发布目录 | `/opt/vben/releases/vben-2c2g-20261206-234323` |
+| 当前软链 | `/opt/vben/current` |
+| 共享目录 | `/opt/vben/shared/uploads`、`/opt/vben/shared/api.env` |
 
 实际公网 IP、数据库/Redis 密码和 JWT 密钥不写入仓库，统一保存在服务器 `/opt/vben/shared/api.env`（权限 `600`，属主 `vben:vben`）。
 
@@ -191,7 +191,9 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 
 ### 9.3 验证结果
 
-- `pnpm --filter @vben/api test`：8 个测试套件、38 个用例通过。
+- `pnpm --filter @vben/api exec jest --runInBand`：13 个测试套件、55 个用例通过。
+- `pnpm exec playwright test --config=playwright.e2e.config.ts`：9 个 API E2E 通过。
+- `pnpm exec playwright test --config=playwright.ui.config.ts`：1 个浏览器 E2E 通过（真实登录 → 用户 CRUD → 日志校验）。
 - `pnpm --filter @vben/api typecheck`、`pnpm --filter @vben/web-admin typecheck`：通过。
 - 本地 Playwright 打开 `http://127.0.0.1:4173/#/auth/login`：无 page error，登录页无角色下拉，默认值为 `vben / 123456`。
 - 服务器侧：Nginx 静态页、`/api/health`、登录、动态菜单和系统管理页面已跑通。
@@ -199,11 +201,11 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 
 ### 9.4 仍需处理
 
-- [ ] 腾讯云安全组只放行 22/80，确认 5320、5432、6379 未对公网开放。
-- [ ] API 当前仍监听 `0.0.0.0:5320`，建议改为 `127.0.0.1:5320`，只让 Nginx 本机反代。
+- [ ] 腾讯云安全组只放行 22/80。数据库和 Redis 已确认仅监听 `127.0.0.1`，无需对外。
+- [ ] API 监听已改为 `HOST` 可配、默认 `127.0.0.1`（提交见生产加固记录）；用新发布包替换后执行 `ss -tlnp | grep 5320` 确认。
 - [ ] 数据库、Redis、JWT 均为演示凭据；默认账号 `vben/admin/jack` 密码仍为 `123456`，公开演示前必须轮换或禁用。
 - [ ] `apps/web-admin/.env.production` 被 gitignore，新环境依赖打包脚本的 `/api` 默认值和 `VITE_GLOB_API_URL` 兜底。
-- [ ] 如需长期使用，补 HTTPS、域名、数据库备份和日志容量监控。
+- [ ] 如需长期使用，补 HTTPS、域名、数据库备份和日志容量监控；仓库已提供 `scripts/deploy/production/` 下的脚本和 Nginx 示例。
 
 ### 9.5 正式环境还需确认
 
