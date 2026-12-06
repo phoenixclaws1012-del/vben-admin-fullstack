@@ -15,6 +15,8 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=5320
+# 容器内必须监听所有网卡，端口映射才能生效
+ENV HOST=0.0.0.0
 
 COPY --from=builder /out ./
 

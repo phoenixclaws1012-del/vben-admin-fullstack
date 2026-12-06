@@ -75,6 +75,8 @@ export interface UserListQuery {
   remark?: string;
   /** 部门 ID */
   deptId?: string;
+  /** 是否包含下级部门：'1' 包含、'0' 仅当前部门 */
+  includeChildDept?: string;
   /** 状态字符串 */
   status?: string;
   /** 性别字符串 */

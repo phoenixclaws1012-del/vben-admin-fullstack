@@ -120,6 +120,7 @@ export class LogInterceptor implements NestInterceptor {
       status: number,
       httpStatus: number,
       errorMessage?: string,
+      result?: any,
     ) => {
       const data: Partial<LogEntity> = {
         action,
@@ -133,6 +134,12 @@ export class LogInterceptor implements NestInterceptor {
         params: buildParams(request.body),
         path: cleanPath,
         status,
+        targetIds: this.extractTargetIds(
+          cleanPath,
+          method,
+          request.body,
+          result,
+        ),
         userId: user.id ?? null,
         username: user.username ?? null,
       };
@@ -141,7 +148,8 @@ export class LogInterceptor implements NestInterceptor {
 
     return next.handle().pipe(
       tap({
-        next: () => write(1, response.statusCode ?? 200),
+        next: (result) =>
+          write(1, response.statusCode ?? 200, undefined, result),
         error: (error) => {
           const httpStatus = Number(
             error?.getStatus?.() ?? error?.status ?? 500,
@@ -150,6 +158,38 @@ export class LogInterceptor implements NestInterceptor {
         },
       }),
     );
+  }
+
+  /**
+   * 提取本次操作影响的用户 ID。
+   *
+   * 单条新增从响应体取 ID；单条修改/删除从路径取 ID；
+   * 批量操作从请求体 `ids` 取数组。其他模块返回空数组。
+   *
+   * @param path 去掉 /api 的请求路径
+   * @param method HTTP 方法
+   * @param body 请求体
+   * @param result 控制器返回值
+   */
+  private extractTargetIds(
+    path: string,
+    method: string,
+    body: any,
+    result: any,
+  ): string[] {
+    if (!path.startsWith('/system/user')) return [];
+    if (path === '/system/user' && method === 'POST') {
+      const id = result?.id ?? result?.data?.id;
+      return id ? [String(id)] : [];
+    }
+    if (
+      path === '/system/user/batch/status' ||
+      path === '/system/user/batch/delete'
+    ) {
+      return Array.isArray(body?.ids) ? body.ids.map(String) : [];
+    }
+    const match = /^\/system\/user\/([0-9a-fA-F-]{36})(?:\/|$)/.exec(path);
+    return match ? [match[1].toLowerCase()] : [];
   }
 
   /**

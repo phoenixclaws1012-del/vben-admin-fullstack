@@ -25,7 +25,27 @@ export interface SystemRole {
   dataScope: DataScope;
   /** 自定义数据范围下的部门 ID 列表 */
   deptIds: string[];
+  /** 角色成员数量，列表接口回填 */
+  memberCount?: number;
   /** 创建时间，ISO 字符串 */
+  createTime: string;
+}
+
+/** 角色成员 */
+export interface RoleMember {
+  /** 用户 ID */
+  id: string;
+  /** 登录账号 */
+  username: string;
+  /** 用户姓名 */
+  name: string;
+  /** 所属部门 ID */
+  deptId: null | string;
+  /** 所属部门名称 */
+  deptName: null | string;
+  /** 状态 */
+  status: Status;
+  /** 创建时间 */
   createTime: string;
 }
 
@@ -49,6 +69,15 @@ export interface CreateRoleInput {
 
 /** 更新角色入参 */
 export type UpdateRoleInput = Partial<CreateRoleInput>;
+
+/** 角色成员查询参数 */
+export interface RoleMemberQuery {
+  page?: number;
+  pageSize?: number;
+  name?: string;
+  username?: string;
+  status?: string;
+}
 
 /** 角色列表查询参数 */
 export interface RoleListQuery {

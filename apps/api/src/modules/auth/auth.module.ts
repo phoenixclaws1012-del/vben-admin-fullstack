@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 
+import { LogModule } from '../log/log.module';
 import { MenuModule } from '../menu/menu.module';
 import { UsersModule } from '../users/users.module';
 import { AuthController, UserInfoController } from './auth.controller';
@@ -10,7 +11,7 @@ import { AuthService } from './auth.service';
 import { PermissionsGuard } from './permissions.guard';
 
 @Module({
-  imports: [JwtModule.register({}), UsersModule, MenuModule],
+  imports: [JwtModule.register({}), UsersModule, MenuModule, LogModule],
   controllers: [AuthController, UserInfoController],
   providers: [
     AuthService,

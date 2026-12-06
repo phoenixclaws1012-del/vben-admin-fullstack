@@ -14,8 +14,11 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions } from '../../common/decorators';
+import { DataScopeService } from '../data-scope/data-scope.service';
 import { CreateRoleDto } from './dto/create-role.dto';
+import { RoleCompareQueryDto } from './dto/role-compare-query.dto';
 import { RoleListQueryDto } from './dto/role-list-query.dto';
+import { RoleMemberQueryDto } from './dto/role-member-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { RolesService } from './roles.service';
 
@@ -26,7 +29,10 @@ import { RolesService } from './roles.service';
 @ApiTags('系统-角色')
 @Controller('system/role')
 export class RolesController {
-  constructor(private readonly roles: RolesService) {}
+  constructor(
+    private readonly roles: RolesService,
+    private readonly dataScope: DataScopeService,
+  ) {}
 
   /** 查询全部角色，用于用户表单的角色选择 */
   @ApiOperation({ summary: '查询全部角色' })
@@ -36,11 +42,29 @@ export class RolesController {
     return this.roles.findAllAssignable(user);
   }
 
+  /** 对比两个角色的权限差异 */
+  @ApiOperation({ summary: '对比角色权限' })
+  @Get('compare')
+  @Permissions('System:Role:List')
+  async compare(@Query() query: RoleCompareQueryDto) {
+    return this.roles.comparePermissions(query.leftId, query.rightId);
+  }
+
+  /** 复制角色 */
+  @ApiOperation({ summary: '复制角色' })
+  @Permissions('System:Role:Create')
+  @Post(':id/copy')
+  async copy(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
+    return this.roles.copy(id);
+  }
+
   /** 创建角色 */
   @ApiOperation({ summary: '创建角色' })
   @Permissions('System:Role:Create')
   @Post()
   async create(@Body() body: CreateRoleDto, @CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.roles.create(body, user);
   }
 
@@ -48,8 +72,26 @@ export class RolesController {
   @ApiOperation({ summary: '分页查询角色列表' })
   @Get('list')
   @Permissions('System:Role:List')
-  async list(@Query() query: RoleListQueryDto) {
-    const { items, total } = await this.roles.list(query);
+  async list(@Query() query: RoleListQueryDto, @CurrentUser() user: AuthUser) {
+    const { items, total } = await this.roles.list(query, user);
+    return {
+      code: 0,
+      data: { items, total },
+      error: null,
+      message: 'ok',
+    };
+  }
+
+  /** 分页查询角色成员 */
+  @ApiOperation({ summary: '分页查询角色成员' })
+  @Get(':id/users')
+  @Permissions('System:Role:List')
+  async members(
+    @Param('id') id: string,
+    @Query() query: RoleMemberQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const { items, total } = await this.roles.listMembers(id, query, user);
     return {
       code: 0,
       data: { items, total },
@@ -62,7 +104,8 @@ export class RolesController {
   @ApiOperation({ summary: '删除角色' })
   @Delete(':id')
   @Permissions('System:Role:Delete')
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.roles.remove(id);
   }
 
@@ -75,6 +118,7 @@ export class RolesController {
     @Body() body: UpdateRoleDto,
     @CurrentUser() user: AuthUser,
   ) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.roles.update(id, body, user);
   }
 }

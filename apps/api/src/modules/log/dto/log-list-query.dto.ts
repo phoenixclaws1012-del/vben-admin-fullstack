@@ -41,6 +41,12 @@ export class LogListQueryDto extends PaginationQueryDto {
   @IsString()
   status?: string;
 
+  /** 被操作对象 ID，用于用户操作历史 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  targetUserId?: string;
+
   /** 操作人账号，模糊匹配 */
   @ApiPropertyOptional()
   @IsOptional()

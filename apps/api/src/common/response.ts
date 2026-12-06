@@ -10,6 +10,7 @@ import { Reflector } from '@nestjs/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 
+import { formatDatesDeep } from './date.util';
 import { SKIP_WRAP_KEY } from './decorators';
 
 export type { ResponseEnvelope } from '@vben/contracts';
@@ -66,18 +67,20 @@ export class ResponseInterceptor implements NestInterceptor {
     ]);
     return next.handle().pipe(
       map((data) => {
+        // 统一把 Date 转成 YYYY-MM-DD HH:mm:ss，避免前端显示 ISO 字符串
+        const formatted = formatDatesDeep(data);
         if (skip) {
-          return data;
+          return formatted;
         }
         if (
-          data &&
-          typeof data === 'object' &&
-          'code' in data &&
-          'data' in data
+          formatted &&
+          typeof formatted === 'object' &&
+          'code' in formatted &&
+          'data' in formatted
         ) {
-          return data;
+          return formatted;
         }
-        return success(data === undefined ? null : data);
+        return success(formatted === undefined ? null : formatted);
       }),
     );
   }

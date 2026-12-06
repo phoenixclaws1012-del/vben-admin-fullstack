@@ -87,6 +87,21 @@ export class DataScopeService {
   }
 
   /**
+   * 校验是否具备管理全局配置的数据范围。
+   *
+   * 角色、菜单、字典属于全局配置，没有部门归属；只有全部数据范围
+   * 的管理员可以查看和修改，避免部门管理员改动全站配置。
+   *
+   * @param operator 当前操作人
+   */
+  async assertGlobalConfigAccess(operator: AuthUser): Promise<void> {
+    const scope = await this.resolve(operator);
+    if (!scope.all) {
+      throw new ForbiddenException('当前数据范围仅能查看，不能管理全局配置');
+    }
+  }
+
+  /**
    * 校验目标用户是否在数据范围内，越权时抛出 403。
    *
    * @param scope 数据范围

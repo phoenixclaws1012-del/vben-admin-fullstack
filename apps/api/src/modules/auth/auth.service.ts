@@ -4,6 +4,7 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -11,6 +12,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 
 import { RedisService } from '../../redis/redis.service';
+import { LoginLogService } from '../log/login-log.service';
 import { MenuService } from '../menu/menu.service';
 import { UserEntity } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
@@ -44,6 +46,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly redis: RedisService,
+    @Optional() private readonly loginLogs?: LoginLogService,
   ) {}
 
   /**
@@ -112,16 +115,39 @@ export class AuthService {
    * @param username 登录用户名
    * @param password 明文密码
    */
-  async login(username: string, password: string, ip = 'unknown') {
+  async login(
+    username: string,
+    password: string,
+    ip = 'unknown',
+    userAgent = '',
+  ) {
     const accountKey = `auth:login:fail:account:${username.toLowerCase()}`;
     const ipKey = `auth:login:fail:ip:${ip}`;
-    await this.assertLoginAllowed(accountKey, ipKey);
+    try {
+      await this.assertLoginAllowed(accountKey, ipKey);
+    } catch (error) {
+      await this.recordLoginLog({
+        username,
+        status: 0,
+        message: this.loginErrorMessage(error),
+        ip,
+        userAgent,
+      });
+      throw error;
+    }
 
     let user: UserEntity;
     try {
       user = await this.validateUser(username, password);
     } catch (error) {
       await this.recordLoginFailure(accountKey, ipKey);
+      await this.recordLoginLog({
+        username,
+        status: 0,
+        message: this.loginErrorMessage(error),
+        ip,
+        userAgent,
+      });
       throw error;
     }
 
@@ -133,17 +159,44 @@ export class AuthService {
       tokens.refreshToken,
       this.refreshTtl,
     );
+    await this.recordLoginLog({
+      username: user.username,
+      userId: user.id,
+      name: user.name,
+      status: 1,
+      ip,
+      userAgent,
+    });
     return { user, ...tokens };
   }
 
   /**
-   * 登出：删除服务端保存的 refresh token。
+   * 登出：删除服务端保存的 refresh token，并记录退出日志。
    *
    * @param userId 当前用户 ID
+   * @param user 当前用户信息，用于日志展示
+   * @param ip 客户端 IP
+   * @param userAgent 浏览器 UA
    */
-  async logout(userId?: string) {
+  async logout(
+    userId?: string,
+    user?: { name?: string; username?: string },
+    ip = 'unknown',
+    userAgent = '',
+  ) {
     if (userId) {
       await this.redis.del(`auth:refresh:${userId}`);
+    }
+    if (userId) {
+      await this.recordLoginLog({
+        username: user?.username,
+        userId,
+        name: user?.name,
+        status: 1,
+        message: '退出登录',
+        ip,
+        userAgent,
+      });
     }
     return '';
   }
@@ -152,11 +205,20 @@ export class AuthService {
    * 刷新访问令牌。
    *
    * 校验 refresh token 签名与 Redis 中保存的值，沿用原 refresh token。
+   * 成功与失败都写入登录日志，便于排查会话异常。
    *
    * @param refreshToken Cookie 中的刷新令牌
+   * @param ip 客户端 IP
+   * @param userAgent 浏览器 UA
    */
-  async refresh(refreshToken: string) {
+  async refresh(refreshToken: string, ip = 'unknown', userAgent = '') {
     if (!refreshToken) {
+      await this.recordLoginLog({
+        status: 0,
+        message: '刷新令牌缺失',
+        ip,
+        userAgent,
+      });
       throw new ForbiddenException('Forbidden Exception');
     }
     let payload: any;
@@ -165,16 +227,47 @@ export class AuthService {
         secret: this.refreshSecret,
       });
     } catch {
+      await this.recordLoginLog({
+        status: 0,
+        message: '刷新令牌无效',
+        ip,
+        userAgent,
+      });
       throw new ForbiddenException('Forbidden Exception');
     }
     const cached = await this.redis.get(`auth:refresh:${payload.sub}`);
     if (!cached || cached !== refreshToken) {
+      await this.recordLoginLog({
+        username: payload.username,
+        userId: payload.sub,
+        status: 0,
+        message: '刷新令牌已失效',
+        ip,
+        userAgent,
+      });
       throw new ForbiddenException('Forbidden Exception');
     }
     const user = await this.users.findById(payload.sub);
     if (!user || user.status !== 1) {
+      await this.recordLoginLog({
+        username: payload.username,
+        userId: payload.sub,
+        status: 0,
+        message: '账号已被禁用',
+        ip,
+        userAgent,
+      });
       throw new ForbiddenException('Forbidden Exception');
     }
+    await this.recordLoginLog({
+      username: user.username,
+      userId: user.id,
+      name: user.name,
+      status: 1,
+      message: '刷新令牌成功',
+      ip,
+      userAgent,
+    });
     // 与既有 mock 行为保持一致：复用同一个 refresh token，仅签发新的 access token
     return this.signAccessToken(user);
   }
@@ -229,14 +322,14 @@ export class AuthService {
   async validateUser(username: string, password: string) {
     const user = await this.users.findByUsername(username, true);
     if (!user || !user.password) {
-      throw new ForbiddenException('Username or password is incorrect.');
+      throw new ForbiddenException('账号或密码错误');
     }
     const matched = await bcrypt.compare(password, user.password);
     if (!matched) {
-      throw new ForbiddenException('Username or password is incorrect.');
+      throw new ForbiddenException('账号或密码错误');
     }
     if (user.status !== 1) {
-      throw new ForbiddenException('Account is disabled.');
+      throw new ForbiddenException('账号已被禁用');
     }
     return user;
   }
@@ -260,6 +353,12 @@ export class AuthService {
     }
   }
 
+  /** 把登录异常转换为可读原因。 */
+  private loginErrorMessage(error: unknown) {
+    if (error instanceof HttpException) return error.message;
+    return error instanceof Error ? error.message : '登录失败';
+  }
+
   /**
    * 记录一次登录失败，并设置 10 分钟过期时间。
    *
@@ -271,6 +370,19 @@ export class AuthService {
     if (accountCount === 1) await this.redis.expire(accountKey, 600);
     const ipCount = await this.redis.incr(ipKey);
     if (ipCount === 1) await this.redis.expire(ipKey, 600);
+  }
+
+  /** 写入登录日志，未注入服务时静默跳过（单元测试等场景）。 */
+  private async recordLoginLog(data: {
+    ip?: string;
+    message?: string;
+    name?: null | string;
+    status: 0 | 1;
+    userAgent?: string;
+    userId?: null | string;
+    username?: string;
+  }) {
+    await this.loginLogs?.record(data);
   }
 
   /**

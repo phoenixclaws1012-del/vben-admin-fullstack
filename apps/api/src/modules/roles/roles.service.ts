@@ -10,10 +10,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
 import { firstInt, firstString } from '../../common/query.util';
+import { DataScopeService } from '../data-scope/data-scope.service';
 import { DeptEntity } from '../depts/dept.entity';
+import { MenuEntity } from '../menu/menu.entity';
 import { UserEntity } from '../users/user.entity';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { RoleListQueryDto } from './dto/role-list-query.dto';
+import { RoleMemberQueryDto } from './dto/role-member-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { RoleEntity } from './role.entity';
 
@@ -29,7 +32,100 @@ export class RolesService {
     private readonly userRepo: Repository<UserEntity>,
     @InjectRepository(DeptEntity)
     private readonly deptRepo: Repository<DeptEntity>,
+    @InjectRepository(MenuEntity)
+    private readonly menuRepo: Repository<MenuEntity>,
+    private readonly dataScope: DataScopeService,
   ) {}
+
+  /**
+   * 对比两个角色的菜单/按钮权限差异。
+   *
+   * `*` 视为拥有全部菜单；结果返回新增、移除和交集数量，
+   * 前端可以直接展示“右角色比左角色多了哪些权限”。
+   *
+   * @param leftId 左侧角色 ID
+   * @param rightId 右侧角色 ID
+   */
+  async comparePermissions(leftId: string, rightId: string) {
+    const [left, right] = await Promise.all([
+      this.repo.findOne({ where: { id: leftId } }),
+      this.repo.findOne({ where: { id: rightId } }),
+    ]);
+    if (!left) throw new NotFoundException('左侧角色不存在');
+    if (!right) throw new NotFoundException('右侧角色不存在');
+
+    const menus = await this.menuRepo.find({ order: { sort: 'ASC' } });
+    const allIds = menus.map((menu) => menu.id);
+    const expand = (permissions: string[] | undefined) =>
+      permissions?.includes('*') ? allIds : (permissions ?? []);
+    const leftSet = new Set(expand(left.permissions));
+    const rightSet = new Set(expand(right.permissions));
+    const menuMap = new Map(menus.map((menu) => [menu.id, menu]));
+    const toItem = (id: string) => {
+      const menu = menuMap.get(id);
+      return {
+        id,
+        name: menu?.name ?? id,
+        type: menu?.type ?? 'menu',
+        path: menu?.path ?? null,
+        authCode: menu?.authCode ?? null,
+        title: (menu?.meta?.title as string | undefined) ?? menu?.name ?? id,
+      };
+    };
+    const added = [...rightSet]
+      .filter((id) => !leftSet.has(id))
+      .map((id) => toItem(id));
+    const removed = [...leftSet]
+      .filter((id) => !rightSet.has(id))
+      .map((id) => toItem(id));
+    const common = [...leftSet].filter((id) => rightSet.has(id)).length;
+
+    return {
+      left: {
+        id: left.id,
+        name: left.name,
+        code: left.code,
+        permissionCount: leftSet.size,
+      },
+      right: {
+        id: right.id,
+        name: right.name,
+        code: right.code,
+        permissionCount: rightSet.size,
+      },
+      added,
+      removed,
+      common,
+    };
+  }
+
+  /**
+   * 复制角色：复制权限、数据范围和备注，生成新的角色编码。
+   *
+   * 副本默认禁用，避免复制后立即获得与原角色相同的访问能力；
+   * 内置超级管理员角色不允许复制。
+   *
+   * @param id 源角色 ID
+   */
+  async copy(id: string) {
+    const source = await this.repo.findOne({ where: { id } });
+    if (!source) throw new NotFoundException('角色不存在');
+    if (source.code === 'super') {
+      throw new BadRequestException('内置超级管理员角色不支持复制');
+    }
+    const code = await this.nextCopyCode(source.code);
+    const name = `${source.name} 副本`.slice(0, 64);
+    const entity = this.repo.create({
+      name,
+      code,
+      status: 0,
+      remark: source.remark,
+      permissions: [...(source.permissions ?? [])],
+      dataScope: source.dataScope,
+      deptIds: [...(source.deptIds ?? [])],
+    });
+    return this.repo.save(entity);
+  }
 
   /**
    * 创建角色。
@@ -117,10 +213,21 @@ export class RolesService {
    *
    * @param query 查询参数
    */
-  async list(query: RoleListQueryDto) {
+  async list(query: RoleListQueryDto, operator?: AuthUser) {
     const page = Math.max(1, firstInt(query.page, 1));
     const pageSize = Math.min(200, Math.max(1, firstInt(query.pageSize, 20)));
     const qb = this.repo.createQueryBuilder('role');
+    if (operator) {
+      const scope = await this.dataScope.resolve(operator);
+      if (!scope.all) {
+        qb.andWhere(
+          '(role.code IN (:...ownRoleCodes) OR role.data_scope = 5)',
+          {
+            ownRoleCodes: operator.roles?.length ? operator.roles : [''],
+          },
+        );
+      }
+    }
 
     const name = firstString(query.name);
     if (name) qb.andWhere('role.name ILIKE :name', { name: `%${name}%` });
@@ -143,7 +250,80 @@ export class RolesService {
       .take(pageSize)
       .getManyAndCount();
 
-    return { items, total };
+    const counts = await this.countMembers(items.map((role) => role.code));
+    return {
+      items: items.map((role) => ({
+        ...role,
+        memberCount: counts.get(role.code) ?? 0,
+      })),
+      total,
+    };
+  }
+
+  /**
+   * 分页查询角色成员。
+   *
+   * 成员列表会叠加当前操作人的数据范围，避免通过角色成员接口越权看到其他部门用户。
+   *
+   * @param id 角色 ID
+   * @param query 查询参数
+   * @param operator 当前登录用户
+   */
+  async listMembers(id: string, query: RoleMemberQueryDto, operator: AuthUser) {
+    const role = await this.repo.findOne({ where: { id } });
+    if (!role) throw new NotFoundException('角色不存在');
+
+    const page = Math.max(1, firstInt(query.page, 1));
+    const pageSize = Math.min(200, Math.max(1, firstInt(query.pageSize, 20)));
+    const qb = this.userRepo
+      .createQueryBuilder('user')
+      .where('user.roles @> CAST(:roleCodes AS jsonb)', {
+        roleCodes: JSON.stringify([role.code]),
+      });
+
+    const scope = await this.dataScope.resolve(operator);
+    if (!this.dataScope.applyUserQuery(qb, 'user', scope)) {
+      return { items: [], total: 0 };
+    }
+
+    const name = firstString(query.name);
+    if (name) qb.andWhere('user.name ILIKE :name', { name: `%${name}%` });
+    const username = firstString(query.username);
+    if (username)
+      qb.andWhere('user.username ILIKE :username', {
+        username: `%${username}%`,
+      });
+    const status = firstString(query.status);
+    if (['0', '1'].includes(status))
+      qb.andWhere('user.status = :status', { status: Number(status) });
+
+    qb.orderBy('user.create_time', 'DESC').addOrderBy('user.id', 'ASC');
+    const [users, total] = await qb
+      .skip((page - 1) * pageSize)
+      .take(pageSize)
+      .getManyAndCount();
+
+    const deptIds = [
+      ...new Set(users.map((user) => user.deptId).filter(Boolean)),
+    ] as string[];
+    const depts =
+      deptIds.length > 0
+        ? await this.deptRepo.find({ where: { id: In(deptIds) } })
+        : [];
+    const deptMap = new Map(depts.map((dept) => [dept.id, dept.name]));
+
+    return {
+      items: users.map((user) => ({
+        id: user.id,
+        username: user.username,
+        name: user.name,
+        deptId: user.deptId,
+        deptName: user.deptId ? (deptMap.get(user.deptId) ?? null) : null,
+        status: user.status,
+        createTime: user.createTime,
+      })),
+      total,
+    };
   }
 
   /**
@@ -231,9 +411,46 @@ export class RolesService {
     }
   }
 
+  /**
+   * 统计每个角色下的用户数量。
+   *
+   * 使用 jsonb 展开 + GROUP BY 一次聚合，避免按角色遍历全量用户。
+   *
+   * @param codes 角色编码列表
+   */
+  private async countMembers(codes: string[]) {
+    const counts = new Map<string, number>();
+    if (codes.length === 0) return counts;
+    const rows: Array<{ count: number | string; roleCode: string }> =
+      await this.userRepo.query(
+        `SELECT t.role_code AS "roleCode", COUNT(*)::int AS "count"
+         FROM "sys_user" u
+         CROSS JOIN LATERAL jsonb_array_elements_text(u.roles) AS t(role_code)
+         WHERE t.role_code = ANY($1::text[])
+         GROUP BY t.role_code`,
+        [codes],
+      );
+    for (const row of rows) {
+      counts.set(row.roleCode, Number(row.count));
+    }
+    return counts;
+  }
+
   /** 判断操作人是否超级管理员 */
   private isSuper(operator: AuthUser): boolean {
     return operator?.roles?.includes('super') ?? false;
+  }
+
+  /** 生成不重复的角色副本编码 */
+  private async nextCopyCode(base: string): Promise<string> {
+    const prefix = `${base.slice(0, 54)}_copy`;
+    let candidate = prefix;
+    let index = 2;
+    while (await this.repo.findOne({ where: { code: candidate } })) {
+      candidate = `${prefix}${index}`;
+      index += 1;
+    }
+    return candidate;
   }
 
   /** 校验并归一化数据范围 */

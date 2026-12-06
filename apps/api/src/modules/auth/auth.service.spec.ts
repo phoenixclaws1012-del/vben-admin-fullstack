@@ -5,7 +5,8 @@ import { AuthService } from './auth.service';
 
 describe('auth service', () => {
   let config: { get: jest.Mock };
-  let jwt: { signAsync: jest.Mock };
+  let jwt: { signAsync: jest.Mock; verifyAsync: jest.Mock };
+  let loginLogs: { record: jest.Mock };
   let menus: Record<string, never>;
   let redis: {
     del: jest.Mock;
@@ -34,7 +35,11 @@ describe('auth service', () => {
       updatePassword: jest.fn(),
     };
     menus = {};
-    jwt = { signAsync: jest.fn().mockResolvedValue('signed-token') };
+    jwt = {
+      signAsync: jest.fn().mockResolvedValue('signed-token'),
+      verifyAsync: jest.fn(),
+    };
+    loginLogs = { record: jest.fn().mockResolvedValue(undefined) };
     config = { get: jest.fn((_key: string, fallback: string) => fallback) };
     redis = {
       del: jest.fn().mockResolvedValue(1),
@@ -49,6 +54,7 @@ describe('auth service', () => {
       jwt as any,
       config as any,
       redis as any,
+      loginLogs as any,
     );
   });
 
@@ -135,6 +141,49 @@ describe('auth service', () => {
     redis.get.mockResolvedValue('20');
     await expect(service.login('admin', '123456', '1.1.1.1')).rejects.toThrow(
       HttpException,
+    );
+  });
+
+  it('退出登录记录登录日志并吊销 refresh token', async () => {
+    await service.logout(
+      'u1',
+      { name: '管理员', username: 'admin' },
+      '1.1.1.1',
+      'jest',
+    );
+
+    expect(redis.del).toHaveBeenCalledWith('auth:refresh:u1');
+    expect(loginLogs.record).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '退出登录', status: 1, userId: 'u1' }),
+    );
+  });
+
+  it('刷新令牌缺失时记录失败日志', async () => {
+    await expect(service.refresh('', '1.1.1.1')).rejects.toBeDefined();
+    expect(loginLogs.record).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '刷新令牌缺失', status: 0 }),
+    );
+  });
+
+  it('刷新令牌成功时记录成功日志', async () => {
+    jwt.verifyAsync.mockResolvedValue({ sub: 'u1', username: 'admin' });
+    redis.get.mockResolvedValue('refresh-token');
+    users.findById.mockResolvedValue({
+      id: 'u1',
+      name: '管理员',
+      status: 1,
+      username: 'admin',
+    });
+
+    await expect(
+      service.refresh('refresh-token', '1.1.1.1', 'jest'),
+    ).resolves.toBe('signed-token');
+    expect(loginLogs.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: '刷新令牌成功',
+        status: 1,
+        userId: 'u1',
+      }),
     );
   });
 });

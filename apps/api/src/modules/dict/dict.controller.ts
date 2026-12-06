@@ -1,3 +1,5 @@
+import type { AuthUser } from '../../common/current-user.decorator';
+
 import {
   Body,
   Controller,
@@ -10,7 +12,9 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions } from '../../common/decorators';
+import { DataScopeService } from '../data-scope/data-scope.service';
 import { DictService } from './dict.service';
 import { CreateDictDataDto } from './dto/create-dict-data.dto';
 import { CreateDictTypeDto } from './dto/create-dict-type.dto';
@@ -26,13 +30,21 @@ import { UpdateDictTypeDto } from './dto/update-dict-type.dto';
 @ApiTags('系统-字典')
 @Controller('system/dict')
 export class SystemDictController {
-  constructor(private readonly dict: DictService) {}
+  constructor(
+    private readonly dict: DictService,
+    private readonly dataScope: DataScopeService,
+  ) {}
 
   /** 校验字典编码是否已存在 */
   @ApiOperation({ summary: '校验字典编码是否存在' })
   @Get('type/code-exists')
   @Permissions('System:Dict:List')
-  async codeExists(@Query('code') code: string, @Query('id') id?: string) {
+  async codeExists(
+    @Query('code') code: string,
+    @Query('id') id?: string,
+    @CurrentUser() user?: AuthUser,
+  ) {
+    if (user) await this.dataScope.assertGlobalConfigAccess(user);
     return this.dict.codeExists(code, id);
   }
 
@@ -40,7 +52,11 @@ export class SystemDictController {
   @ApiOperation({ summary: '创建字典数据' })
   @Permissions('System:Dict:Create')
   @Post('data')
-  async createData(@Body() body: CreateDictDataDto) {
+  async createData(
+    @Body() body: CreateDictDataDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.dict.createData(body);
   }
 
@@ -48,7 +64,11 @@ export class SystemDictController {
   @ApiOperation({ summary: '创建字典类型' })
   @Permissions('System:Dict:Create')
   @Post('type')
-  async createType(@Body() body: CreateDictTypeDto) {
+  async createType(
+    @Body() body: CreateDictTypeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.dict.createType(body);
   }
 
@@ -57,7 +77,11 @@ export class SystemDictController {
   /** 分页查询字典数据 */
   @Get('data/list')
   @Permissions('System:Dict:List')
-  async dataList(@Query() query: DictDataListQueryDto) {
+  async dataList(
+    @Query() query: DictDataListQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     const { items, total } = await this.dict.dataList(query);
     return { code: 0, data: { items, total }, error: null, message: 'ok' };
   }
@@ -66,7 +90,8 @@ export class SystemDictController {
   @ApiOperation({ summary: '删除字典数据' })
   @Delete('data/:id')
   @Permissions('System:Dict:Delete')
-  async deleteData(@Param('id') id: string) {
+  async deleteData(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.dict.deleteData(id);
   }
 
@@ -74,7 +99,8 @@ export class SystemDictController {
   @ApiOperation({ summary: '删除字典类型' })
   @Delete('type/:id')
   @Permissions('System:Dict:Delete')
-  async deleteType(@Param('id') id: string) {
+  async deleteType(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.dict.deleteType(id);
   }
 
@@ -83,7 +109,11 @@ export class SystemDictController {
   /** 分页查询字典类型 */
   @Get('type/list')
   @Permissions('System:Dict:List')
-  async typeList(@Query() query: DictTypeListQueryDto) {
+  async typeList(
+    @Query() query: DictTypeListQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     const { items, total } = await this.dict.typeList(query);
     return { code: 0, data: { items, total }, error: null, message: 'ok' };
   }
@@ -92,7 +122,12 @@ export class SystemDictController {
   @ApiOperation({ summary: '更新字典数据' })
   @Permissions('System:Dict:Edit')
   @Put('data/:id')
-  async updateData(@Param('id') id: string, @Body() body: UpdateDictDataDto) {
+  async updateData(
+    @Param('id') id: string,
+    @Body() body: UpdateDictDataDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.dict.updateData(id, body);
   }
 
@@ -100,7 +135,12 @@ export class SystemDictController {
   @ApiOperation({ summary: '更新字典类型' })
   @Permissions('System:Dict:Edit')
   @Put('type/:id')
-  async updateType(@Param('id') id: string, @Body() body: UpdateDictTypeDto) {
+  async updateType(
+    @Param('id') id: string,
+    @Body() body: UpdateDictTypeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.dict.updateType(id, body);
   }
 }
@@ -111,7 +151,10 @@ export class SystemDictController {
 @ApiTags('字典')
 @Controller('dict')
 export class DictController {
-  constructor(private readonly dict: DictService) {}
+  constructor(
+    private readonly dict: DictService,
+    private readonly dataScope: DataScopeService,
+  ) {}
 
   /** 查询全部启用字典，按编码分组 */
   @ApiOperation({ summary: '查询全部启用字典' })

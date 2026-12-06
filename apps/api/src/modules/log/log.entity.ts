@@ -73,6 +73,10 @@ export class LogEntity {
   @Column({ type: 'int', default: 1 })
   status!: number;
 
+  /** 被操作对象 ID 列表，用于按用户等对象查询操作历史 */
+  @Column({ name: 'target_ids', type: 'jsonb', default: () => "'[]'::jsonb" })
+  targetIds!: string[];
+
   /** 操作人 ID */
   @Column({ name: 'user_id', type: 'uuid', nullable: true })
   userId!: null | string;

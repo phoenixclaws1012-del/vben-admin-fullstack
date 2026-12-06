@@ -105,9 +105,11 @@ async function bootstrap() {
   }
 
   const port = Number(config.get('PORT', 5320));
-  await app.listen(port, '0.0.0.0');
+  // 默认只监听本机，生产由 Nginx 反代；容器内需显式设置 HOST=0.0.0.0
+  const host = config.get<string>('HOST', '127.0.0.1');
+  await app.listen(port, host);
   Logger.log(
-    `Backend is running on http://localhost:${port}/api${swaggerEnabled ? `, docs at /api/docs` : ', swagger disabled'}`,
+    `Backend is running on http://${host}:${port}/api${swaggerEnabled ? `, docs at /api/docs` : ', swagger disabled'}`,
     'Bootstrap',
   );
 }

@@ -32,6 +32,13 @@ export class UserListQueryDto extends PaginationQueryDto {
   @IsString()
   id?: string;
 
+  /** 是否包含下级部门：1 包含、0 仅当前部门 */
+  @ApiPropertyOptional({ enum: ['0', '1'], default: '1' })
+  @IsIn(['0', '1'])
+  @IsOptional()
+  @IsString()
+  includeChildDept?: string;
+
   /** 用户姓名，模糊匹配 */
   @ApiPropertyOptional()
   @IsOptional()

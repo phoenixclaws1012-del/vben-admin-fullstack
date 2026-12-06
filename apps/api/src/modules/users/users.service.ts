@@ -2,14 +2,21 @@ import type { AuthUser } from '../../common/current-user.decorator';
 
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { In, Repository } from 'typeorm';
+import * as XLSX from 'xlsx';
 
-import { firstInt, firstString } from '../../common/query.util';
+import { formatDateTime } from '../../common/date.util';
+import {
+  PASSWORD_PATTERN,
+  PASSWORD_POLICY_MESSAGE,
+} from '../../common/password-policy';
+import { firstBool, firstInt, firstString } from '../../common/query.util';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { DeptEntity } from '../depts/dept.entity';
 import { RoleEntity } from '../roles/role.entity';
@@ -35,6 +42,81 @@ export class UsersService {
     private readonly roleRepo: Repository<RoleEntity>,
     private readonly dataScope: DataScopeService,
   ) {}
+
+  /**
+   * 批量删除用户。
+   *
+   * 跳过当前登录用户，并逐个校验数据范围。
+   *
+   * @param ids 用户 ID 列表
+   * @param operator 当前操作人
+   */
+  async batchRemove(ids: string[], operator: AuthUser) {
+    const unique = [...new Set(ids)];
+    const scope = await this.dataScope.resolve(operator);
+    const users = await this.repo.find({ where: { id: In(unique) } });
+    const map = new Map(users.map((user) => [user.id, user]));
+    const errors: Array<{ id: string; message: string }> = [];
+    let success = 0;
+
+    for (const id of unique) {
+      const user = map.get(id);
+      if (!user) {
+        errors.push({ id, message: '用户不存在' });
+        continue;
+      }
+      if (user.id === operator.id) {
+        errors.push({ id, message: '不能删除当前登录用户' });
+        continue;
+      }
+      try {
+        this.dataScope.assertUserAccessible(scope, user);
+        await this.repo.remove(user);
+        success += 1;
+      } catch (error) {
+        errors.push({ id, message: this.errorMessage(error) });
+      }
+    }
+    return { total: unique.length, success, failed: errors.length, errors };
+  }
+
+  /**
+   * 批量修改用户状态。
+   *
+   * 逐个校验数据范围并统计成功/失败，允许部分成功。
+   *
+   * @param ids 用户 ID 列表
+   * @param status 目标状态
+   * @param operator 当前操作人
+   */
+  async batchUpdateStatus(ids: string[], status: 0 | 1, operator: AuthUser) {
+    const unique = [...new Set(ids)];
+    const scope = await this.dataScope.resolve(operator);
+    const users = await this.repo.find({ where: { id: In(unique) } });
+    const map = new Map(users.map((user) => [user.id, user]));
+    const errors: Array<{ id: string; message: string }> = [];
+    let success = 0;
+
+    for (const id of unique) {
+      const user = map.get(id);
+      if (!user) {
+        errors.push({ id, message: '用户不存在' });
+        continue;
+      }
+      if (user.id === operator.id) {
+        errors.push({ id, message: '不能修改当前登录用户的状态' });
+        continue;
+      }
+      try {
+        this.dataScope.assertUserAccessible(scope, user);
+        await this.repo.update(id, { status });
+        success += 1;
+      } catch (error) {
+        errors.push({ id, message: this.errorMessage(error) });
+      }
+    }
+    return { total: unique.length, success, failed: errors.length, errors };
+  }
 
   /**
    * 创建用户，密码使用 bcrypt 加密。
@@ -70,6 +152,7 @@ export class UsersService {
     const password = await bcrypt.hash(String(body.password), 10);
     const roles = Array.isArray(body?.roles) ? body.roles : ['user'];
     await this.assertAssignableRoles(roles);
+    await this.assertRoleAssignmentAllowed(roles, operator);
     const entity = this.repo.create({
       username,
       password,
@@ -85,6 +168,71 @@ export class UsersService {
     });
     const saved = await this.repo.save(entity);
     return this.toListItem(saved);
+  }
+
+  /**
+   * 查询用户详情，返回部门名称与角色名称。
+   *
+   * @param id 用户 ID
+   * @param operator 当前登录用户，用于数据范围校验
+   */
+  async detail(id: string, operator: AuthUser) {
+    const user = await this.repo.findOne({ where: { id } });
+    if (!user) throw new NotFoundException('用户不存在');
+    const scope = await this.dataScope.resolve(operator);
+    this.dataScope.assertUserAccessible(scope, user);
+    const deptMap = await this.buildDeptMap([user]);
+    const roleMap = await this.buildRoleMap([user]);
+    return this.toListItem(user, deptMap, roleMap);
+  }
+
+  /**
+   * 按当前筛选条件导出用户 CSV。
+   *
+   * 最多导出 5000 条，避免一次性占用过多内存；数据权限与列表一致。
+   *
+   * @param query 查询参数
+   * @param operator 当前登录用户
+   */
+  async exportCsv(query: UserListQuery, operator: AuthUser) {
+    const qb = await this.createListQuery(query, operator);
+    const header = [
+      '用户ID',
+      '登录账号',
+      '姓名',
+      '性别',
+      '状态',
+      '部门',
+      '角色',
+      '备注',
+      '创建时间',
+    ];
+    if (!qb) return `\uFEFF${header.join(',')}\r\n`;
+
+    const items = await qb.take(5000).getMany();
+    const deptMap = await this.buildDeptMap(items);
+    const roleMap = await this.buildRoleMap(items);
+    const genderText: Record<number, string> = { 0: '未知', 1: '男', 2: '女' };
+    const statusText: Record<number, string> = { 0: '禁用', 1: '启用' };
+
+    const rows = items.map((item) => {
+      const record = this.toListItem(item, deptMap, roleMap);
+      return [
+        record.id,
+        record.username,
+        record.name,
+        genderText[record.gender] ?? '',
+        statusText[record.status] ?? '',
+        record.deptName ?? '',
+        (record.roleNames ?? []).join('、'),
+        record.remark ?? '',
+        formatDateTime(item.createTime),
+      ]
+        .map((value) => this.csvCell(value))
+        .join(',');
+    });
+
+    return `\uFEFF${[header.join(','), ...rows].join('\r\n')}\r\n`;
   }
 
   /**
@@ -137,6 +285,108 @@ export class UsersService {
   }
 
   /**
+   * 批量导入用户。
+   *
+   * 逐行校验并复用单条创建逻辑，保证部门数据权限、角色校验、密码强度
+   * 与手工创建完全一致。允许部分成功，失败行返回行号和原因。
+   *
+   * @param buffer 上传的 CSV 文件内容
+   * @param operator 当前登录用户
+   */
+  async importCsv(buffer: Buffer, operator: AuthUser) {
+    const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
+    return this.importRows(this.parseCsv(text), operator);
+  }
+
+  /**
+   * 批量导入用户（CSV 或 XLSX）。
+   *
+   * @param buffer 文件内容
+   * @param filename 原始文件名
+   * @param operator 当前登录用户
+   */
+  async importFile(buffer: Buffer, filename: string, operator: AuthUser) {
+    const lower = filename.toLowerCase();
+    if (lower.endsWith('.xlsx')) {
+      const workbook = XLSX.read(buffer, { type: 'buffer' });
+      const sheetName = workbook.SheetNames[0];
+      if (!sheetName) {
+        throw new BadRequestException('Excel 文件没有工作表');
+      }
+      const raw = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+        defval: '',
+        header: 1,
+      }) as unknown[][];
+      const rows = raw
+        .map((row) => row.map((cell) => this.cellText(cell).trim()))
+        .filter((row) => row.some((cell) => cell !== ''));
+      return this.importRows(rows, operator);
+    }
+    if (lower.endsWith('.csv')) {
+      return this.importCsv(buffer, operator);
+    }
+    throw new BadRequestException('仅支持 CSV 或 XLSX 文件，请先下载模板');
+  }
+
+  /**
+   * 用户导入模板 CSV。
+   *
+   * 模板只提供表头与一行示例，用户删除示例行后填写。
+   */
+  importTemplate() {
+    const header = [
+      '登录账号',
+      '姓名',
+      '初始密码',
+      '部门名称',
+      '角色编码',
+      '性别',
+      '状态',
+      '备注',
+    ];
+    const sample = [
+      'zhangsan',
+      '张三',
+      'Abc12345',
+      '研发中心',
+      'user',
+      '男',
+      '启用',
+      '示例行，导入前请删除',
+    ];
+    return `\uFEFF${[header.join(','), sample.map((v) => this.csvCell(v)).join(',')].join('\r\n')}\r\n`;
+  }
+
+  /** 生成 XLSX 导入模板。 */
+  importTemplateXlsx() {
+    const header = [
+      '登录账号',
+      '姓名',
+      '初始密码',
+      '部门名称',
+      '角色编码',
+      '性别',
+      '状态',
+      '备注',
+    ];
+    const sample = [
+      'zhangsan',
+      '张三',
+      'Abc12345',
+      '研发中心',
+      'user',
+      '男',
+      '启用',
+      '示例行，导入前请删除',
+    ];
+    const sheet = XLSX.utils.aoa_to_sheet([header, sample]);
+    sheet['!cols'] = header.map(() => ({ wch: 16 }));
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, '用户导入');
+    return XLSX.write(book, { bookType: 'xlsx', type: 'buffer' }) as Buffer;
+  }
+
+  /**
    * 分页查询用户列表。
    *
    * 支持按姓名、ID、备注、部门、状态、性别和创建时间范围筛选。
@@ -147,47 +397,9 @@ export class UsersService {
   async list(query: UserListQuery, operator: AuthUser) {
     const page = Math.max(1, firstInt(query.page, 1));
     const pageSize = Math.min(200, Math.max(1, firstInt(query.pageSize, 20)));
-    const qb = this.repo.createQueryBuilder('user');
+    const qb = await this.createListQuery(query, operator);
+    if (!qb) return { items: [], total: 0 };
 
-    const scope = await this.dataScope.resolve(operator);
-    if (!this.dataScope.applyUserQuery(qb, 'user', scope)) {
-      return { items: [], total: 0 };
-    }
-
-    const name = firstString(query.name);
-    if (name) qb.andWhere('user.name ILIKE :name', { name: `%${name}%` });
-
-    const username = firstString(query.username);
-    if (username)
-      qb.andWhere('user.username ILIKE :username', {
-        username: `%${username}%`,
-      });
-
-    const id = firstString(query.id);
-    if (id) qb.andWhere('user.id = :id', { id });
-
-    const remark = firstString(query.remark);
-    if (remark)
-      qb.andWhere('user.remark ILIKE :remark', { remark: `%${remark}%` });
-
-    const deptId = firstString(query.deptId);
-    if (deptId) qb.andWhere('user.dept_id = :deptId', { deptId });
-
-    const status = firstString(query.status);
-    if (['0', '1'].includes(status))
-      qb.andWhere('user.status = :status', { status: Number(status) });
-
-    const gender = firstString(query.gender);
-    if (['0', '1', '2'].includes(gender))
-      qb.andWhere('user.gender = :gender', { gender: Number(gender) });
-
-    const startTime = firstString(query.startTime);
-    if (startTime) qb.andWhere('user.create_time >= :startTime', { startTime });
-
-    const endTime = firstString(query.endTime);
-    if (endTime) qb.andWhere('user.create_time <= :endTime', { endTime });
-
-    qb.orderBy('user.create_time', 'DESC').addOrderBy('user.id', 'ASC');
     const [items, total] = await qb
       .skip((page - 1) * pageSize)
       .take(pageSize)
@@ -327,6 +539,39 @@ export class UsersService {
   }
 
   /**
+   * 校验操作人是否有权分配这些角色。
+   *
+   * 控制器已有同类校验，这里再做一层服务级兜底，避免批量导入等
+   * 绕过控制器直接调用 create 的入口造成提权。
+   *
+   * @param roles 待分配角色编码
+   * @param operator 当前操作人
+   */
+  private async assertRoleAssignmentAllowed(
+    roles: string[],
+    operator: AuthUser,
+  ) {
+    if (roles.includes('super') && !operator.roles?.includes('super')) {
+      throw new ForbiddenException('只有超级管理员可以分配超级管理员角色');
+    }
+    const scope = await this.dataScope.resolve(operator);
+    if (scope.all) return;
+    const own = new Set(operator.roles);
+    const targets = await this.roleRepo.find({
+      where: { code: In([...new Set(roles)]) },
+    });
+    const unsafe = targets.filter(
+      (role) =>
+        role.code !== 'super' &&
+        Number(role.dataScope) !== 5 &&
+        !own.has(role.code),
+    );
+    if (unsafe.length > 0) {
+      throw new ForbiddenException('不能分配超出自身数据范围的角色');
+    }
+  }
+
+  /**
    * 批量查询用户所属部门名称，避免前端只显示部门 ID。
    *
    * @param users 当前页用户
@@ -362,6 +607,357 @@ export class UsersService {
       map.set(role.code, role.name);
     }
     return map;
+  }
+
+  /**
+   * 把 XLSX/CSV 单元格安全转成字符串，避免对象被拼成 [object Object]。
+   *
+   * @param value 单元格原始值
+   */
+  private cellText(value: unknown): string {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'string') return value;
+    if (
+      typeof value === 'number' ||
+      typeof value === 'boolean' ||
+      typeof value === 'bigint'
+    ) {
+      return String(value);
+    }
+    if (value instanceof Date) return value.toISOString();
+    return JSON.stringify(value);
+  }
+
+  /**
+   * 构造带数据权限与筛选条件的用户查询。
+   *
+   * @param query 查询参数
+   * @param operator 当前登录用户
+   * @returns 查询构造器；无数据权限时返回 null
+   */
+  private async createListQuery(
+    query: UserListQuery,
+    operator: AuthUser,
+  ): Promise<null | ReturnType<Repository<UserEntity>['createQueryBuilder']>> {
+    const qb = this.repo.createQueryBuilder('user');
+    const scope = await this.dataScope.resolve(operator);
+    if (!this.dataScope.applyUserQuery(qb, 'user', scope)) {
+      return null;
+    }
+
+    const name = firstString(query.name);
+    if (name) qb.andWhere('user.name ILIKE :name', { name: `%${name}%` });
+
+    const username = firstString(query.username);
+    if (username)
+      qb.andWhere('user.username ILIKE :username', {
+        username: `%${username}%`,
+      });
+
+    const id = firstString(query.id);
+    if (id) qb.andWhere('user.id = :id', { id });
+
+    const remark = firstString(query.remark);
+    if (remark)
+      qb.andWhere('user.remark ILIKE :remark', { remark: `%${remark}%` });
+
+    const deptId = firstString(query.deptId);
+    if (deptId) {
+      const includeChild =
+        query.includeChildDept === undefined ||
+        firstBool(query.includeChildDept);
+      if (includeChild) {
+        const deptIds = await this.expandDeptIds(deptId);
+        qb.andWhere('user.dept_id IN (:...deptIds)', { deptIds });
+      } else {
+        qb.andWhere('user.dept_id = :deptId', { deptId });
+      }
+    }
+
+    const status = firstString(query.status);
+    if (['0', '1'].includes(status))
+      qb.andWhere('user.status = :status', { status: Number(status) });
+
+    const gender = firstString(query.gender);
+    if (['0', '1', '2'].includes(gender))
+      qb.andWhere('user.gender = :gender', { gender: Number(gender) });
+
+    const startTime = firstString(query.startTime);
+    if (startTime) qb.andWhere('user.create_time >= :startTime', { startTime });
+
+    const endTime = firstString(query.endTime);
+    if (endTime) qb.andWhere('user.create_time <= :endTime', { endTime });
+
+    qb.orderBy('user.create_time', 'DESC').addOrderBy('user.id', 'ASC');
+    return qb;
+  }
+
+  /**
+   * CSV 单元格转义，避免逗号、引号和换行破坏列结构。
+   *
+   * @param value 原始值
+   */
+  private csvCell(value: unknown): string {
+    const text = this.cellText(value);
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  }
+
+  /**
+   * 提取业务异常中的可读原因。
+   *
+   * @param error 捕获到的异常
+   */
+  private errorMessage(error: unknown): string {
+    if (error && typeof error === 'object') {
+      const response = (error as { getResponse?: () => unknown }).getResponse;
+      if (typeof response === 'function') {
+        const body = response.call(error);
+        if (typeof body === 'string') return body;
+        if (body && typeof body === 'object' && 'message' in body) {
+          const message = body.message;
+          if (Array.isArray(message)) return message.join('；');
+          if (typeof message === 'string') return message;
+        }
+      }
+      if ('message' in error && typeof error.message === 'string') {
+        return error.message;
+      }
+    }
+    return '导入失败';
+  }
+
+  /**
+   * 展开部门及其全部下级部门 ID。
+   *
+   * 部门数量有限，直接在内存里构建父子映射并广度遍历，
+   * 避免为一次筛选引入递归 SQL。
+   *
+   * @param rootId 根部门 ID
+   */
+  private async expandDeptIds(rootId: string): Promise<string[]> {
+    const rows = await this.deptRepo.find({
+      select: { id: true, pid: true },
+    });
+    const children = new Map<string, string[]>();
+    for (const row of rows) {
+      if (!row.pid) continue;
+      const list = children.get(row.pid) ?? [];
+      list.push(row.id);
+      children.set(row.pid, list);
+    }
+    const result: string[] = [];
+    const queue = [rootId];
+    const seen = new Set<string>();
+    while (queue.length > 0) {
+      const id = queue.shift();
+      if (!id) break;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      result.push(id);
+      queue.push(...(children.get(id) ?? []));
+    }
+    return result;
+  }
+
+  /**
+   * 校验并逐行创建用户。
+   *
+   * 失败行会带原始数据，前端可据此生成失败明细文件。
+   *
+   * @param rows 二维表格数据，第一行为表头
+   * @param operator 当前登录用户
+   */
+  private async importRows(rows: string[][], operator: AuthUser) {
+    if (rows.length === 0) {
+      throw new BadRequestException('文件为空，请使用导入模板填写');
+    }
+    const header = rows[0].map((cell) => cell.trim());
+    const expected = [
+      '登录账号',
+      '姓名',
+      '初始密码',
+      '部门名称',
+      '角色编码',
+      '性别',
+      '状态',
+      '备注',
+    ];
+    const missing = expected.filter((name) => !header.includes(name));
+    if (missing.length > 0) {
+      throw new BadRequestException(
+        `模板表头不正确，缺少：${missing.join('、')}；请下载最新模板`,
+      );
+    }
+    if (rows.length > 201) {
+      throw new BadRequestException('单次最多导入 200 条用户');
+    }
+
+    const columns = new Map(header.map((name, index) => [name, index]));
+    const depts = await this.deptRepo.find({
+      select: { id: true, name: true },
+    });
+    const deptByName = new Map(depts.map((dept) => [dept.name.trim(), dept]));
+    const roles = await this.roleRepo.find();
+    const roleByCode = new Map(roles.map((role) => [role.code, role]));
+
+    const errors: Array<{
+      data: Record<string, string>;
+      message: string;
+      row: number;
+      username?: string;
+    }> = [];
+    let success = 0;
+    const bodyRows = rows.slice(1);
+    for (const [index, row] of bodyRows.entries()) {
+      const rowNumber = index + 2;
+      const value = (name: string) => {
+        const col = columns.get(name);
+        return col === undefined ? '' : String(row[col] ?? '').trim();
+      };
+      const raw = Object.fromEntries(
+        expected.map((name) => [name, value(name)]),
+      );
+      const username = raw['登录账号'];
+      const name = raw['姓名'];
+      const password = raw['初始密码'];
+      const deptName = raw['部门名称'];
+      const roleText = raw['角色编码'];
+      const genderText = raw['性别'];
+      const statusText = raw['状态'];
+      const remark = raw['备注'];
+
+      try {
+        if (!username) throw new BadRequestException('登录账号不能为空');
+        if (!name) throw new BadRequestException('姓名不能为空');
+        if (!password) throw new BadRequestException('初始密码不能为空');
+        if (!PASSWORD_PATTERN.test(password)) {
+          throw new BadRequestException(PASSWORD_POLICY_MESSAGE);
+        }
+        if (username.length > 64) {
+          throw new BadRequestException('登录账号不能超过 64 个字符');
+        }
+        if (name.length > 64) {
+          throw new BadRequestException('姓名不能超过 64 个字符');
+        }
+
+        let deptId: null | string = null;
+        if (deptName) {
+          const dept = deptByName.get(deptName);
+          if (!dept) {
+            throw new BadRequestException(`部门不存在：${deptName}`);
+          }
+          deptId = dept.id;
+        }
+
+        const roleCodes = roleText
+          ? [...new Set(roleText.split(/[,，、;；\s]+/).filter(Boolean))]
+          : ['user'];
+        for (const code of roleCodes) {
+          const role = roleByCode.get(code);
+          if (!role) throw new BadRequestException(`角色不存在：${code}`);
+          if (Number(role.status) !== 1) {
+            throw new BadRequestException(`角色已禁用：${code}`);
+          }
+        }
+
+        const genderMap: Record<string, 0 | 1 | 2> = {
+          '': 0,
+          '0': 0,
+          '1': 1,
+          '2': 2,
+          男: 1,
+          女: 2,
+          未知: 0,
+        };
+        if (!(genderText in genderMap)) {
+          throw new BadRequestException('性别只能是 男/女/未知 或 1/2/0');
+        }
+        const statusMap: Record<string, 0 | 1> = {
+          '': 1,
+          '0': 0,
+          '1': 1,
+          启用: 1,
+          正常: 1,
+          禁用: 0,
+          停用: 0,
+        };
+        if (!(statusText in statusMap)) {
+          throw new BadRequestException('状态只能是 启用/禁用 或 1/0');
+        }
+
+        const dto: CreateUserDto = {
+          username,
+          name,
+          password,
+          deptId,
+          roles: roleCodes,
+          gender: genderMap[genderText],
+          status: statusMap[statusText],
+          remark: remark || null,
+        };
+        await this.create(dto, operator);
+        success += 1;
+      } catch (error) {
+        errors.push({
+          row: rowNumber,
+          username: username || undefined,
+          message: this.errorMessage(error),
+          data: raw,
+        });
+      }
+    }
+
+    return {
+      total: bodyRows.length,
+      success,
+      failed: errors.length,
+      errors: errors.slice(0, 100),
+    };
+  }
+
+  /**
+   * 解析 CSV 文本，支持双引号包裹、转义双引号和单元格内换行。
+   *
+   * @param text CSV 文本
+   */
+  private parseCsv(text: string): string[][] {
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let cell = '';
+    let quoted = false;
+    for (let i = 0; i < text.length; i += 1) {
+      const char = text[i];
+      if (quoted) {
+        if (char === '"') {
+          if (text[i + 1] === '"') {
+            cell += '"';
+            i += 1;
+          } else {
+            quoted = false;
+          }
+        } else {
+          cell += char;
+        }
+        continue;
+      }
+      if (char === '"') {
+        quoted = true;
+      } else if (char === ',') {
+        row.push(cell);
+        cell = '';
+      } else if (char === '\n' || char === '\r') {
+        if (char === '\r' && text[i + 1] === '\n') i += 1;
+        row.push(cell);
+        if (row.some((value) => value.trim() !== '')) rows.push(row);
+        row = [];
+        cell = '';
+      } else {
+        cell += char;
+      }
+    }
+    row.push(cell);
+    if (row.some((value) => value.trim() !== '')) rows.push(row);
+    return rows;
   }
 
   /**

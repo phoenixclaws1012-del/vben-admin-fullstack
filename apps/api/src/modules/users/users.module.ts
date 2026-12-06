@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { DeptEntity } from '../depts/dept.entity';
+import { LogModule } from '../log/log.module';
 import { MenuModule } from '../menu/menu.module';
 import { RoleEntity } from '../roles/role.entity';
 import { UserEntity } from './user.entity';
@@ -13,6 +14,7 @@ import { UsersService } from './users.service';
   imports: [
     TypeOrmModule.forFeature([UserEntity, DeptEntity, RoleEntity]),
     MenuModule,
+    LogModule,
     DataScopeModule,
   ],
   controllers: [UsersController],

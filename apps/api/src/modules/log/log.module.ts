@@ -2,24 +2,31 @@ import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { DataScopeModule } from '../data-scope/data-scope.module';
 import { LogController } from './log.controller';
 import { LogEntity } from './log.entity';
 import { LogInterceptor } from './log.interceptor';
 import { LogService } from './log.service';
+import { LoginLogEntity } from './login-log.entity';
+import { LoginLogService } from './login-log.service';
 
 /**
  * 操作日志模块：注册日志实体、接口、全局拦截器。
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([LogEntity])],
+  imports: [
+    TypeOrmModule.forFeature([LogEntity, LoginLogEntity]),
+    DataScopeModule,
+  ],
   controllers: [LogController],
   providers: [
     LogService,
+    LoginLogService,
     {
       provide: APP_INTERCEPTOR,
       useClass: LogInterceptor,
     },
   ],
-  exports: [LogService],
+  exports: [LoginLogService, LogService],
 })
 export class LogModule {}

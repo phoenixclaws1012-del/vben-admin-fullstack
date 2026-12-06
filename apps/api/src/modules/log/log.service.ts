@@ -1,3 +1,5 @@
+import type { AuthUser } from '../../common/current-user.decorator';
+
 import {
   Injectable,
   Logger,
@@ -9,6 +11,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { firstInt, firstString } from '../../common/query.util';
+import { DataScopeService } from '../data-scope/data-scope.service';
 import { LogListQueryDto } from './dto/log-list-query.dto';
 import { LogEntity } from './log.entity';
 
@@ -24,6 +27,7 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
     @InjectRepository(LogEntity)
     private readonly repo: Repository<LogEntity>,
     private readonly config: ConfigService,
+    private readonly dataScope: DataScopeService,
   ) {}
 
   /**
@@ -64,10 +68,27 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
    *
    * @param query 查询条件
    */
-  async list(query: LogListQueryDto) {
+  async list(query: LogListQueryDto, operator?: AuthUser) {
     const page = Math.max(1, firstInt(query.page, 1));
     const pageSize = Math.min(200, Math.max(1, firstInt(query.pageSize, 20)));
     const qb = this.repo.createQueryBuilder('log');
+    const scope = operator
+      ? await this.dataScope.resolve(operator)
+      : { all: true, deptIds: [], selfOnly: false, userId: '' };
+    if (!scope.all) {
+      if (scope.selfOnly) {
+        qb.andWhere('log.user_id = :scopeUserId', {
+          scopeUserId: scope.userId,
+        });
+      } else if (scope.deptIds.length === 0) {
+        return { items: [], total: 0 };
+      } else {
+        qb.andWhere(
+          `(log.user_id IN (SELECT id FROM sys_user WHERE dept_id IN (:...scopeDeptIds)) OR log.user_id = :scopeUserId)`,
+          { scopeDeptIds: scope.deptIds, scopeUserId: scope.userId },
+        );
+      }
+    }
 
     const username = firstString(query.username);
     if (username) {
@@ -79,6 +100,12 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
     if (module) qb.andWhere('log.module = :module', { module });
     const action = firstString(query.action);
     if (action) qb.andWhere('log.action = :action', { action });
+    const targetUserId = firstString(query.targetUserId);
+    if (targetUserId) {
+      qb.andWhere('log.target_ids @> CAST(:targetIds AS jsonb)', {
+        targetIds: JSON.stringify([targetUserId]),
+      });
+    }
     const status = firstString(query.status);
     if (['0', '1'].includes(status)) {
       qb.andWhere('log.status = :status', { status: Number(status) });

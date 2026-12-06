@@ -12,6 +12,10 @@ export interface ResponseEnvelope<T = unknown> {
   error: null | string;
   /** 提示信息 */
   message: string;
+  /** 错误明细：校验错误数组或数据库错误上下文，成功时不返回 */
+  details?: unknown;
+  /** 请求 ID，用于对照服务端日志，成功时不返回 */
+  requestId?: string;
 }
 
 /** 分页结果 */

@@ -5,6 +5,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Ip,
   Post,
   Put,
@@ -71,6 +72,7 @@ export class AuthController {
   async login(
     @Body() body: LoginDto,
     @Ip() ip: string,
+    @Headers('user-agent') userAgent: string,
     @Res({ passthrough: true }) res: Response,
   ) {
     const username = String(body.username ?? '');
@@ -82,6 +84,7 @@ export class AuthController {
       username,
       password,
       ip,
+      userAgent,
     );
     res.cookie(REFRESH_COOKIE, refreshToken, {
       httpOnly: true,
@@ -98,9 +101,11 @@ export class AuthController {
   @Post('logout')
   async logout(
     @CurrentUser() user: AuthUser,
+    @Ip() ip: string,
+    @Headers('user-agent') userAgent: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    await this.auth.logout(user?.id);
+    await this.auth.logout(user?.id, user, ip, userAgent);
     res.clearCookie(REFRESH_COOKIE, { path: '/' });
     return '';
   }
@@ -114,7 +119,9 @@ export class AuthController {
   @SkipWrap()
   async refresh(@Req() req: any, @Res({ passthrough: true }) res: Response) {
     const refreshToken = req?.cookies?.[REFRESH_COOKIE];
-    const accessToken = await this.auth.refresh(refreshToken);
+    const ip = String(req?.ip ?? req?.socket?.remoteAddress ?? 'unknown');
+    const userAgent = String(req?.headers?.['user-agent'] ?? '');
+    const accessToken = await this.auth.refresh(refreshToken, ip, userAgent);
     // 续期 cookie，refresh token 本身不变
     res.cookie(REFRESH_COOKIE, refreshToken, {
       httpOnly: true,

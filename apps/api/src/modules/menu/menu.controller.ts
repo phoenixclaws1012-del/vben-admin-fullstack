@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions } from '../../common/decorators';
+import { DataScopeService } from '../data-scope/data-scope.service';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
 import { MenuService } from './menu.service';
@@ -25,13 +26,17 @@ import { MenuService } from './menu.service';
 @ApiTags('系统-菜单')
 @Controller('system/menu')
 export class SystemMenuController {
-  constructor(private readonly menus: MenuService) {}
+  constructor(
+    private readonly menus: MenuService,
+    private readonly dataScope: DataScopeService,
+  ) {}
 
   /** 创建菜单 */
   @ApiOperation({ summary: '创建菜单' })
   @Permissions('System:Menu:Create')
   @Post()
-  async create(@Body() body: CreateMenuDto) {
+  async create(@Body() body: CreateMenuDto, @CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.menus.create(body);
   }
 
@@ -39,7 +44,8 @@ export class SystemMenuController {
   @ApiOperation({ summary: '查询完整菜单树' })
   @Get('list')
   @Permissions('System:Menu:List')
-  async list() {
+  async list(@CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.menus.tree();
   }
 
@@ -47,7 +53,12 @@ export class SystemMenuController {
   @ApiOperation({ summary: '校验菜单名称是否存在' })
   @Get('name-exists')
   @Permissions('System:Menu:List')
-  async nameExists(@Query('name') name: string, @Query('id') id?: string) {
+  async nameExists(
+    @Query('name') name: string,
+    @Query('id') id?: string,
+    @CurrentUser() user?: AuthUser,
+  ) {
+    if (user) await this.dataScope.assertGlobalConfigAccess(user);
     return this.menus.nameExists(name, id);
   }
 
@@ -55,7 +66,12 @@ export class SystemMenuController {
   @ApiOperation({ summary: '校验路由地址是否存在' })
   @Get('path-exists')
   @Permissions('System:Menu:List')
-  async pathExists(@Query('path') path: string, @Query('id') id?: string) {
+  async pathExists(
+    @Query('path') path: string,
+    @Query('id') id?: string,
+    @CurrentUser() user?: AuthUser,
+  ) {
+    if (user) await this.dataScope.assertGlobalConfigAccess(user);
     return this.menus.pathExists(path, id);
   }
 
@@ -63,7 +79,8 @@ export class SystemMenuController {
   @ApiOperation({ summary: '删除菜单及其子菜单' })
   @Delete(':id')
   @Permissions('System:Menu:Delete')
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.menus.remove(id);
   }
 
@@ -71,7 +88,12 @@ export class SystemMenuController {
   @ApiOperation({ summary: '更新菜单' })
   @Permissions('System:Menu:Edit')
   @Put(':id')
-  async update(@Param('id') id: string, @Body() body: UpdateMenuDto) {
+  async update(
+    @Param('id') id: string,
+    @Body() body: UpdateMenuDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.dataScope.assertGlobalConfigAccess(user);
     return this.menus.update(id, body);
   }
 }
@@ -83,7 +105,10 @@ export class SystemMenuController {
 @ApiTags('菜单')
 @Controller('menu')
 export class MenuController {
-  constructor(private readonly menus: MenuService) {}
+  constructor(
+    private readonly menus: MenuService,
+    private readonly dataScope: DataScopeService,
+  ) {}
 
   /** 登录用户可见的菜单（用于动态路由与侧边栏） */
   @ApiOperation({ summary: '查询当前用户可见菜单' })

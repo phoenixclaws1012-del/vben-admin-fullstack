@@ -1,22 +1,30 @@
 import type { AuthUser } from '../../common/current-user.decorator';
 
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   ForbiddenException,
   Get,
+  Header,
   Param,
   Post,
   Put,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions } from '../../common/decorators';
+import { Permissions, SkipWrap } from '../../common/decorators';
 import { DataScopeService } from '../data-scope/data-scope.service';
+import { LogListQueryDto } from '../log/dto/log-list-query.dto';
+import { LogService } from '../log/log.service';
 import { MenuService } from '../menu/menu.service';
+import { BatchUserDeleteDto, BatchUserStatusDto } from './dto/batch-user.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserListQueryDto } from './dto/user-list-query.dto';
@@ -33,7 +41,30 @@ export class UsersController {
     private readonly users: UsersService,
     private readonly menus: MenuService,
     private readonly dataScope: DataScopeService,
+    private readonly logs: LogService,
   ) {}
+
+  /** 批量删除用户 */
+  @ApiOperation({ summary: '批量删除用户' })
+  @Permissions('System:User:Delete')
+  @Post('batch/delete')
+  async batchDelete(
+    @Body() body: BatchUserDeleteDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.users.batchRemove(body.ids, user);
+  }
+
+  /** 批量修改用户状态 */
+  @ApiOperation({ summary: '批量修改用户状态' })
+  @Permissions('System:User:Edit')
+  @Post('batch/status')
+  async batchStatus(
+    @Body() body: BatchUserStatusDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.users.batchUpdateStatus(body.ids, body.status, user);
+  }
 
   /** 创建用户 */
   @ApiOperation({ summary: '创建用户' })
@@ -42,6 +73,96 @@ export class UsersController {
   async create(@Body() body: CreateUserDto, @CurrentUser() user: AuthUser) {
     await this.assertCanAssignRoles(user, body.roles);
     return this.users.create(body, user);
+  }
+
+  /** 查询用户详情 */
+  @ApiOperation({ summary: '查询用户详情' })
+  @Get(':id')
+  @Permissions('System:User:List')
+  async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.users.detail(id, user);
+  }
+
+  /** 按当前筛选条件导出用户 CSV */
+  @ApiOperation({ summary: '导出用户 CSV' })
+  @Get('export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="users.csv"')
+  @Permissions('System:User:List')
+  @SkipWrap()
+  async export(
+    @Query() query: UserListQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.users.exportCsv(query, user);
+  }
+
+  /** 查询指定用户的操作历史 */
+  @ApiOperation({ summary: '查询用户操作历史' })
+  @Get(':id/history')
+  @Permissions('System:User:List')
+  async history(
+    @Param('id') id: string,
+    @Query() query: LogListQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    // 先校验目标用户是否在当前操作人的数据范围内，避免借历史接口越权
+    await this.users.detail(id, user);
+    return this.logs.list({ ...query, targetUserId: id }, user);
+  }
+
+  /** 批量导入用户 */
+  @ApiOperation({ summary: '批量导入用户' })
+  @Permissions('System:User:Create')
+  @Post('import')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
+  async import(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!file) throw new BadRequestException('请选择 CSV 文件');
+    if (!/\.(csv|xlsx)$/i.test(file.originalname)) {
+      throw new BadRequestException('仅支持 CSV 或 XLSX 文件，请先下载模板');
+    }
+    // 导入包含角色列，必须同时具备分配角色的权限，避免借导入提权
+    const codes = await this.menus.codesForUser(user.roles ?? []);
+    if (!codes.includes('System:Role:Edit')) {
+      throw new ForbiddenException('没有分配角色的权限');
+    }
+    return this.users.importFile(file.buffer, file.originalname, user);
+  }
+
+  /** 下载用户导入模板 */
+  @ApiOperation({ summary: '下载用户导入模板' })
+  @Get('import-template')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header(
+    'Content-Disposition',
+    'attachment; filename="user-import-template.csv"',
+  )
+  @Permissions('System:User:List')
+  @SkipWrap()
+  importTemplate() {
+    return this.users.importTemplate();
+  }
+
+  /** 下载 XLSX 用户导入模板 */
+  @ApiOperation({ summary: '下载用户导入模板（XLSX）' })
+  @Get('import-template/xlsx')
+  @Header(
+    'Content-Type',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  )
+  @Header(
+    'Content-Disposition',
+    'attachment; filename="user-import-template.xlsx"',
+  )
+  @Permissions('System:User:List')
+  @SkipWrap()
+  importTemplateXlsx() {
+    return this.users.importTemplateXlsx();
   }
 
   /** 分页查询用户列表 */

@@ -1,13 +1,17 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { DataScopeModule } from '../data-scope/data-scope.module';
 import { RoleEntity } from '../roles/role.entity';
 import { MenuController, SystemMenuController } from './menu.controller';
 import { MenuEntity } from './menu.entity';
 import { MenuService } from './menu.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([MenuEntity, RoleEntity])],
+  imports: [
+    TypeOrmModule.forFeature([MenuEntity, RoleEntity]),
+    DataScopeModule,
+  ],
   controllers: [SystemMenuController, MenuController],
   providers: [MenuService],
   exports: [MenuService],
