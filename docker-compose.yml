@@ -40,6 +40,8 @@ services:
         condition: service_healthy
     environment:
       PORT: 5320
+      # 容器内必须监听所有网卡，端口映射才能生效
+      HOST: 0.0.0.0
       PUBLIC_BASE_URL: http://localhost:5320
       DB_HOST: postgres
       DB_PORT: 5432

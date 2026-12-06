@@ -131,6 +131,7 @@ openssl rand -base64 48
 ```env
 NODE_ENV=production
 PORT=5320
+HOST=127.0.0.1
 PUBLIC_BASE_URL=http://<服务器IP>
 CORS_ORIGIN=http://<服务器IP>
 COOKIE_SECURE=false
@@ -347,5 +348,6 @@ sudo systemctl restart vben-api
 
 仍需处理：
 
-- 腾讯云安全组只放行 22/80；API 当前监听 `0.0.0.0:5320`，建议改为 `127.0.0.1:5320`。
+- 腾讯云安全组只放行 22/80。数据库和 Redis 已确认仅监听 `127.0.0.1`。
+- API 监听已改为 `HOST` 可配、默认 `127.0.0.1`；用新发布包替换后执行 `ss -tlnp | grep 5320` 确认不再监听 `0.0.0.0`。
 - 数据库、Redis、JWT 和默认账号密码均为演示值，公开前必须轮换或禁用。
