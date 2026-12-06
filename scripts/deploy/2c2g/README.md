@@ -4,6 +4,7 @@
 > Nginx 监听 80，静态前端直接托管，`/api/` 反向代理到 `127.0.0.1:5320`。
 > 访问方式：`http://<服务器IP>/`，不使用域名和 HTTPS，仅用于演示。
 > 构建方式：本地/CI 打包，服务器只解压和启动，不执行 `pnpm build`。
+> 2026-12-06 已按本手册在腾讯云 Ubuntu 22.04 / 2C2G 上完成一次部署：Nginx 1.18、PostgreSQL 14、Redis 6.0.16、Node 22，发布包 `vben-2c2g-20261206-234323`。
 
 ## 1. 本地打包
 
@@ -63,15 +64,17 @@ sudo chown -R vben:vben /opt/vben
 本地把 `<版本>`、`<服务器IP>` 替换成实际值：
 
 ```bash
-scp release/vben-2c2g-<版本>.tar.gz* root@<服务器IP>:/tmp/
+# 先建上传目录，避免直接写 /tmp
+ssh ubuntu@<服务器IP> 'mkdir -p ~/vben-upload'
+scp release/vben-2c2g-<版本>.tar.gz* ubuntu@<服务器IP>:~/vben-upload/
 ```
 
 服务器：
 
 ```bash
-cd /tmp
+cd ~/vben-upload
 sha256sum -c vben-2c2g-<版本>.tar.gz.sha256
-tar -xzf vben-2c2g-<版本>.tar.gz -C /opt/vben/releases
+sudo tar -xzf vben-2c2g-<版本>.tar.gz -C /opt/vben/releases
 ls /opt/vben/releases
 ```
 
@@ -275,3 +278,74 @@ sudo systemctl restart vben-api
 - 备份使用 `pg_dump`，放在低峰期执行。
 - 上线后观察 `free -h`、`systemctl status vben-api`、`journalctl -u vben-api` 和 swap 使用量。
 - 这是演示配置：没有 HTTPS、没有域名、没有 WAF。演示结束建议关机或加访问控制。
+
+## 11. 本次部署已处理问题（2026-12-06）
+
+### 11.1 登录报 `selectAccount` / `captcha` 不允许
+
+现象：
+
+```text
+property selectAccount should not exist
+property captcha should not exist
+```
+
+原因：全局 `ValidationPipe` 开启了 `forbidNonWhitelisted`，而登录 DTO 只有 `username/password`，旧演示前端还提交了角色下拉和滑块字段。
+
+处理：
+
+- 前端登录提交只保留 `username/password`；
+- 后端 `LoginDto` 用 `@Allow()` 兼容可选的 `selectAccount`、`captcha`，不关闭全局校验；
+- 登录页已移除 Super/Admin/User 角色下拉，只保留用户名、密码、滑块验证码。
+
+### 11.2 API 启动报 `Cannot find module '@vben/contracts'`
+
+原因：发布包里 `contracts/package.json` 权限为 `600`，而 `chown -R` 直接作用在 `/opt/vben/current` 软链上时，GNU chown 默认不会进入软链目标，文件仍归 root 所有，Node 以 `vben` 身份读取失败。
+
+处理：
+
+```bash
+RELEASE="$(readlink -f /opt/vben/current)"
+sudo chown -R vben:vben "$RELEASE"
+sudo chmod -R u+rwX,go+rX "$RELEASE"
+sudo systemctl restart vben-api
+```
+
+不要对 `/opt/vben/current` 本身执行 `chown -R`。
+
+### 11.3 登录后菜单为空 / 进入 404 fallback
+
+现象：前端 fallback 报 `Cannot destructure property 'push' of 'x(...)' as it is undefined`，侧边栏没有 Dashboard、系统管理等菜单。
+
+原因：迁移先写入了日志菜单 `207`，旧 `SeedService.seedMenus()` 看到菜单表已有数据就整体跳过，其余种子菜单没有写入；登录后跳转 `/dashboard/workspace` 找不到路由。
+
+处理：`seedMenus()` 改为按菜单 ID 补齐缺失项，不再以“表里是否已有菜单”作为整体跳过条件。重启 API 会自动补菜单，不需要手工 SQL。
+
+### 11.4 控制台报 `Cannot read properties of undefined (reading 'beforeEach')`
+
+原因：pnpm 工作区把 `vue-router` 解析成多个 peer 变体，运行时存在两份路由实例，组件里的 `useRouter()` 拿到 `undefined`。
+
+处理：
+
+- `apps/web-admin/vite.config.ts` 用 `createRequire` 解析应用侧 `vue-router`，通过 `resolve.alias` 固定到单一实例；
+- 增加 `dedupe: ['vue', 'vue-router', 'pinia']`；
+- fallback 返回按钮增加路由实例为空时整页跳转的保护。
+
+这是构建侧修复，服务器只需部署新包，不需要额外操作。
+
+## 12. 本次部署记录
+
+- 部署日期：2026-12-06
+- 发布包：`vben-2c2g-20261206-234323.tar.gz`
+- 当前 release：`/opt/vben/releases/vben-2c2g-20261206-234323`
+- 当前软链：`/opt/vben/current`
+- 上传临时目录：`/home/ubuntu/vben-upload`
+- Nginx 主配置：`/etc/nginx/nginx.conf`，备份 `/etc/nginx/nginx.conf.bak`
+- systemd：`vben-api.service`、`vben-api-migrate.service`
+- 验证：后端 38 个测试通过，前后端类型检查通过；本地 Playwright 登录页无 page error；服务器登录、动态菜单和系统管理页面已跑通。
+- git：`3b9066c feat(deploy): add 2C2G single-server demo deployment`，尚未 `push`。
+
+仍需处理：
+
+- 腾讯云安全组只放行 22/80；API 当前监听 `0.0.0.0:5320`，建议改为 `127.0.0.1:5320`。
+- 数据库、Redis、JWT 和默认账号密码均为演示值，公开前必须轮换或禁用。

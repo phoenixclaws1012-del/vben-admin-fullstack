@@ -39,7 +39,7 @@ openssl rand -base64 48
 - 一台服务器跑 Nginx、Node API、PostgreSQL、Redis；
 - Nginx 监听 80，作为唯一入口，静态前端和 `/api/` 反代都在这里；
 - 直接用 `http://<服务器IP>/` 访问，不使用域名和 HTTPS；
-- 只开放 22/80，5320、5432、6379 只监听本机或绑定 `127.0.0.1`；
+- 目标只开放 22/80；5320、5432、6379 不应公网开放。当前 API 仍监听 `0.0.0.0:5320`，需按第 9.4 节收紧；
 - 环境变量使用 `deploy/demo-api.env.example`，其中 `COOKIE_SECURE=false` 仅适用于 HTTP 演示。
 
 ```bash
@@ -160,16 +160,55 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 3. 数据库迁移优先使用向前兼容变更；发布包不带源码和 `tsx`，服务器不执行 `migration:revert`。确需回滚迁移时，在构建机连接备份库/目标库执行，并先备份。
 4. 回滚后重新执行冒烟测试，重点检查登录、权限码、数据范围。
 
-## 9. 需要你确认 / 提供的信息
+## 9. 2026-12-06 演示环境实施记录
 
-以下内容无法由代码单方面决定，部署前需要你补充：
+演示环境已按本文方案完成一次完整部署，构建、上传、迁移、启动、登录和动态菜单验证均已走通。
 
-- 演示服务器 IP（或生产前端域名、API 域名），用于 `CORS_ORIGIN`、`PUBLIC_BASE_URL`
-- PostgreSQL / Redis 的实际地址、端口、账号、密码
-- 服务器操作系统与 init 系统（当前方案默认 Ubuntu 22.04 + systemd）
-- 是否已有 Nginx、PostgreSQL、Redis，版本分别是多少
-- TLS 证书由谁签发、由哪层终止 HTTPS（纯 IP 演示可暂不配置）
-- 操作日志保留天数（演示默认 30 天，正式默认 180 天）
+### 9.1 环境与版本
+
+| 项         | 实际值                                                 |
+| ---------- | ------------------------------------------------------ |
+| 云服务器   | 腾讯云 Ubuntu 22.04，2 核 2G，40G 系统盘，2G swap      |
+| Nginx      | 1.18，监听 80，`server_name _`                         |
+| PostgreSQL | 14，本机 5432                                          |
+| Redis      | 6.0.16，本机 6379，`maxmemory 128mb`                   |
+| Node.js    | 22，API 单进程                                         |
+| 发布包     | `vben-2c2g-20261206-234323.tar.gz`                     |
+| 发布目录   | `/opt/vben/releases/vben-2c2g-20261206-234323`         |
+| 当前软链   | `/opt/vben/current`                                    |
+| 共享目录   | `/opt/vben/shared/uploads`、`/opt/vben/shared/api.env` |
+
+实际公网 IP、数据库/Redis 密码和 JWT 密钥不写入仓库，统一保存在服务器 `/opt/vben/shared/api.env`（权限 `600`，属主 `vben:vben`）。
+
+### 9.2 本次部署修复
+
+- **登录接口兼容**：前端不再提交 `selectAccount`、`captcha`；后端 `LoginDto` 仍用 `@Allow()` 兼容旧版演示前端，避免全局 `forbidNonWhitelisted` 报 `property selectAccount should not exist`。
+- **登录页精简**：移除 Super/Admin/User 演示账号下拉，只保留用户名、密码、滑块验证码；默认值为 `vben / 123456`。
+- **发布包权限**：必须对 `readlink -f /opt/vben/current` 得到的真实 release 目录执行 `chown/chmod`，不要直接对 `current` 软链执行 `chown -R`。否则 `contracts/package.json` 仍归 root 且权限为 `600`，API 会报 `Cannot find module '@vben/contracts'`。
+- **菜单种子**：`SeedService.seedMenus()` 改为按菜单 ID 补齐缺失项，不再因为日志菜单 `207` 已存在就整体跳过，导致 Dashboard、系统管理等菜单缺失、登录后进入 404 fallback。
+- **路由实例**：`apps/web-admin/vite.config.ts` 固定 `vue-router` 单实例，并 dedupe `vue/pinia`，修复 `Cannot read properties of undefined (reading 'beforeEach')`。
+- **Fallback 保护**：路由实例为空时，返回按钮改为整页跳转，避免二次异常。
+
+### 9.3 验证结果
+
+- `pnpm --filter @vben/api test`：8 个测试套件、38 个用例通过。
+- `pnpm --filter @vben/api typecheck`、`pnpm --filter @vben/web-admin typecheck`：通过。
+- 本地 Playwright 打开 `http://127.0.0.1:4173/#/auth/login`：无 page error，登录页无角色下拉，默认值为 `vben / 123456`。
+- 服务器侧：Nginx 静态页、`/api/health`、登录、动态菜单和系统管理页面已跑通。
+- git：部署与修复提交为 `3b9066c feat(deploy): add 2C2G single-server demo deployment`，尚未 `push`。
+
+### 9.4 仍需处理
+
+- [ ] 腾讯云安全组只放行 22/80，确认 5320、5432、6379 未对公网开放。
+- [ ] API 当前仍监听 `0.0.0.0:5320`，建议改为 `127.0.0.1:5320`，只让 Nginx 本机反代。
+- [ ] 数据库、Redis、JWT 均为演示凭据；默认账号 `vben/admin/jack` 密码仍为 `123456`，公开演示前必须轮换或禁用。
+- [ ] `apps/web-admin/.env.production` 被 gitignore，新环境依赖打包脚本的 `/api` 默认值和 `VITE_GLOB_API_URL` 兜底。
+- [ ] 如需长期使用，补 HTTPS、域名、数据库备份和日志容量监控。
+
+### 9.5 正式环境还需确认
+
+- 正式前端域名、API 域名，以及 TLS 证书签发和 HTTPS 终止层
+- 正式 PostgreSQL / Redis 地址、账号、密码和备份策略
+- 操作日志保留天数是否按 180 天执行
 - 是否保留 Swagger，以及访问控制方式
-- 种子账号 `vben/admin/jack` 的生产密码策略：首次登录强制改密，还是直接禁用演示账号
-- 数据库备份频率、保留周期、恢复演练责任人
+- 种子账号是首次登录强制改密，还是直接禁用
