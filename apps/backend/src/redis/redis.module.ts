@@ -7,4 +7,5 @@ import { RedisService } from './redis.service';
   providers: [RedisService],
   exports: [RedisService],
 })
+/** Redis 模块：向全局提供 RedisService。 */
 export class RedisModule {}

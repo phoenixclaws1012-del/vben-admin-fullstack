@@ -13,6 +13,9 @@ import { UsersModule } from './modules/users/users.module';
 import { RedisModule } from './redis/redis.module';
 import { SeedModule } from './seed/seed.module';
 
+/**
+ * 应用根模块：装配配置、数据库、Redis、种子数据以及所有业务模块。
+ */
 @Module({
   imports: [
     ConfigModule.forRoot({

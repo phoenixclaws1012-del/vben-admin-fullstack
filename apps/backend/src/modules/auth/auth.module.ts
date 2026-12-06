@@ -19,4 +19,5 @@ import { AuthService } from './auth.service';
     },
   ],
 })
+/** 认证模块：装配 JWT 守卫、认证服务与用户菜单依赖。 */
 export class AuthModule {}

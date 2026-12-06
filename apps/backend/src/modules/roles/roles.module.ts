@@ -12,4 +12,5 @@ import { RolesService } from './roles.service';
   providers: [RolesService],
   exports: [RolesService],
 })
+/** 角色模块：注册角色与用户实体、控制器与服务。 */
 export class RolesModule {}

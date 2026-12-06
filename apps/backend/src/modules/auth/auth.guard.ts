@@ -11,6 +11,12 @@ import { JwtService } from '@nestjs/jwt';
 import { IS_PUBLIC_KEY } from '../../common/decorators';
 import { UsersService } from '../users/users.service';
 
+/**
+ * JWT 登录守卫。
+ *
+ * 校验 Authorization: Bearer token，把用户信息挂到 request.user；
+ * 标注 @Public() 的接口直接放行。
+ */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
@@ -20,6 +26,11 @@ export class JwtAuthGuard implements CanActivate {
     private readonly users: UsersService,
   ) {}
 
+  /**
+   * 判断当前请求是否允许访问。
+   *
+   * @param context 执行上下文
+   */
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),

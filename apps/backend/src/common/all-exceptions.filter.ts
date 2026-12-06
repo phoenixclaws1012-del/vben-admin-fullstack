@@ -8,10 +8,22 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 
+/**
+ * 全局异常过滤器。
+ *
+ * 把任意异常转换为统一的 { code, data, error, message } 响应；
+ * 5xx 会额外记录错误日志，便于排查服务端问题。
+ */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger('Exception');
 
+  /**
+   * 捕获异常并写出统一错误响应。
+   *
+   * @param exception 抛出的异常对象
+   * @param host 当前请求上下文
+   */
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();

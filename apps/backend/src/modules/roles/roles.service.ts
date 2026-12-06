@@ -10,6 +10,9 @@ import { firstInt, firstString } from '../../common/query.util';
 import { UserEntity } from '../users/user.entity';
 import { RoleEntity } from './role.entity';
 
+/**
+ * 角色服务：负责角色查询、创建、修改与删除。
+ */
 @Injectable()
 export class RolesService {
   constructor(
@@ -19,6 +22,11 @@ export class RolesService {
     private readonly userRepo: Repository<UserEntity>,
   ) {}
 
+  /**
+   * 分页查询角色列表。
+   *
+   * @param query 查询参数
+   */
   async list(query: Record<string, any>) {
     const page = Math.max(1, firstInt(query.page, 1));
     const pageSize = Math.min(200, Math.max(1, firstInt(query.pageSize, 20)));
@@ -35,8 +43,7 @@ export class RolesService {
     if (['0', '1'].includes(status))
       qb.andWhere('role.status = :status', { status: Number(status) });
     const startTime = firstString(query.startTime);
-    if (startTime)
-      qb.andWhere('role.create_time >= :startTime', { startTime });
+    if (startTime) qb.andWhere('role.create_time >= :startTime', { startTime });
     const endTime = firstString(query.endTime);
     if (endTime) qb.andWhere('role.create_time <= :endTime', { endTime });
 
@@ -49,16 +56,27 @@ export class RolesService {
     return { items, total };
   }
 
+  /** 查询全部角色，按创建时间升序 */
   async findAll() {
     return this.repo.find({ order: { createTime: 'ASC' } });
   }
 
+  /**
+   * 按角色编码批量查询角色。
+   *
+   * @param codes 角色编码列表
+   */
   async findByCodes(codes: string[]) {
     if (!codes?.length) return [];
     const all = await this.repo.find();
     return all.filter((role) => codes.includes(role.code));
   }
 
+  /**
+   * 创建角色。
+   *
+   * @param body 角色信息与权限 ID 列表
+   */
   async create(body: Record<string, any>) {
     const name = String(body?.name ?? '').trim();
     if (!name) throw new BadRequestException('角色名称不能为空');
@@ -81,6 +99,12 @@ export class RolesService {
     return this.repo.save(entity);
   }
 
+  /**
+   * 更新角色；super 角色状态会被强制为启用。
+   *
+   * @param id 角色 ID
+   * @param body 待更新字段
+   */
   async update(id: string, body: Record<string, any>) {
     const role = await this.repo.findOne({ where: { id } });
     if (!role) throw new NotFoundException('角色不存在');
@@ -97,6 +121,11 @@ export class RolesService {
     return this.repo.save(role);
   }
 
+  /**
+   * 删除角色；内置 super 角色或仍被用户引用的角色不可删除。
+   *
+   * @param id 角色 ID
+   */
   async remove(id: string) {
     const role = await this.repo.findOne({ where: { id } });
     if (!role) throw new NotFoundException('角色不存在');

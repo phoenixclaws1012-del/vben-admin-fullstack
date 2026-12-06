@@ -1,16 +1,28 @@
 /* 初始化数据：等价于原 backend-mock 的 MOCK_* 数据，落在 PostgreSQL 中 */
 
+/** 菜单种子节点，字段与 MenuEntity 对齐，children 表示子菜单 */
 export interface MenuSeedNode {
+  /** 菜单 ID */
   id: string;
+  /** 上级菜单 ID */
   pid?: null | string;
+  /** 路由名称 */
   name: string;
+  /** 路由地址 */
   path?: string;
+  /** 页面组件路径 */
   component?: string;
+  /** 重定向地址 */
   redirect?: string;
+  /** 菜单类型 */
   type: 'button' | 'catalog' | 'embedded' | 'link' | 'menu';
+  /** 权限标识 */
   authCode?: string;
+  /** 状态：1 启用、0 禁用 */
   status?: number;
+  /** 路由元信息 */
   meta?: Record<string, any>;
+  /** 子菜单 */
   children?: MenuSeedNode[];
 }
 
@@ -273,7 +285,18 @@ export const DEPT_SEED = [
   },
 ];
 
-const LIST_IDS = ['1', '101', '102', '2', '201', '202', '203', '204', '205', '206'];
+const LIST_IDS = [
+  '1',
+  '101',
+  '102',
+  '2',
+  '201',
+  '202',
+  '203',
+  '204',
+  '205',
+  '206',
+];
 
 export const ROLE_SEED = [
   {
@@ -369,16 +392,18 @@ const demoProfiles: Array<[string, string, number]> = [
 
 const deptIds = DEPT_SEED.map((item) => item.id);
 
-export const DEMO_USER_SEED = demoProfiles.map(([username, name, gender], index) => ({
-  username,
-  name,
-  gender,
-  roles: ['user'],
-  homePath: '/dashboard/workspace',
-  deptId: deptIds[(index % (deptIds.length - 1)) + 1],
-  status: index % 7 === 6 ? 0 : 1,
-  remark: index % 3 === 0 ? '演示账号' : '',
-}));
+export const DEMO_USER_SEED = demoProfiles.map(
+  ([username, name, gender], index) => ({
+    username,
+    name,
+    gender,
+    roles: ['user'],
+    homePath: '/dashboard/workspace',
+    deptId: deptIds[(index % (deptIds.length - 1)) + 1],
+    status: index % 7 === 6 ? 0 : 1,
+    remark: index % 3 === 0 ? '演示账号' : '',
+  }),
+);
 
 export const DICT_SEED = [
   {

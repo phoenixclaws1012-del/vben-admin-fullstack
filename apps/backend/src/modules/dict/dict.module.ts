@@ -12,4 +12,5 @@ import { DictService } from './dict.service';
   providers: [DictService],
   exports: [DictService],
 })
+/** 字典模块：注册字典类型与数据实体、控制器与服务。 */
 export class DictModule {}

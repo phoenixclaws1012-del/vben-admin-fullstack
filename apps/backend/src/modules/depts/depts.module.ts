@@ -12,4 +12,5 @@ import { DeptsService } from './depts.service';
   providers: [DeptsService],
   exports: [DeptsService],
 })
+/** 部门模块：注册部门与用户实体、控制器与服务。 */
 export class DeptsModule {}

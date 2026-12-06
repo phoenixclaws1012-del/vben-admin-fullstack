@@ -1,10 +1,12 @@
-import {
-  Injectable,
-  OnModuleDestroy,
-} from '@nestjs/common';
+import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
+/**
+ * Redis 访问封装。
+ *
+ * 提供字符串、JSON 读写和自增等常用操作，并在模块销毁时关闭连接。
+ */
 @Injectable()
 export class RedisService implements OnModuleDestroy {
   private readonly client: Redis;
@@ -23,14 +25,25 @@ export class RedisService implements OnModuleDestroy {
     });
   }
 
+  /** 获取原始 ioredis 客户端，供特殊场景使用 */
   get raw() {
     return this.client;
   }
 
+  /**
+   * 读取字符串值。
+   *
+   * @param key 缓存键
+   */
   async get(key: string): Promise<string | null> {
     return this.client.get(key);
   }
 
+  /**
+   * 读取并反序列化 JSON；解析失败返回 null。
+   *
+   * @param key 缓存键
+   */
   async getJson<T = any>(key: string): Promise<T | null> {
     const value = await this.client.get(key);
     if (!value) return null;
@@ -41,6 +54,13 @@ export class RedisService implements OnModuleDestroy {
     }
   }
 
+  /**
+   * 写入字符串，可选过期时间。
+   *
+   * @param key 缓存键
+   * @param value 缓存值
+   * @param ttlSeconds 过期秒数
+   */
   async set(key: string, value: string, ttlSeconds?: number) {
     if (ttlSeconds) {
       await this.client.set(key, value, 'EX', ttlSeconds);
@@ -49,20 +69,38 @@ export class RedisService implements OnModuleDestroy {
     }
   }
 
+  /**
+   * 序列化并写入 JSON。
+   *
+   * @param key 缓存键
+   * @param value 任意可序列化值
+   * @param ttlSeconds 过期秒数
+   */
   async setJson(key: string, value: unknown, ttlSeconds?: number) {
     await this.set(key, JSON.stringify(value), ttlSeconds);
   }
 
+  /**
+   * 删除一个或多个缓存键。
+   *
+   * @param keys 缓存键列表
+   */
   async del(...keys: string[]) {
     if (keys.length) {
       await this.client.del(...keys);
     }
   }
 
+  /**
+   * 原子自增。
+   *
+   * @param key 缓存键
+   */
   async incr(key: string): Promise<number> {
     return this.client.incr(key);
   }
 
+  /** 应用关闭时释放 Redis 连接 */
   async onModuleDestroy() {
     await this.client.quit().catch(() => undefined);
   }

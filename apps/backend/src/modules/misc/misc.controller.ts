@@ -17,36 +17,47 @@ import { randomUUID } from 'node:crypto';
 
 import { Public, SkipWrap } from '../../common/decorators';
 
+/**
+ * 杂项接口：健康检查、状态码调试、测试接口、大整数演示与文件上传。
+ */
 @Controller()
 export class MiscController {
   constructor(private readonly config: ConfigService) {}
 
+  /** 根路径，返回后端运行状态页 */
   @Public()
   @Get()
   index() {
     return `<h1>Vben Admin Backend</h1><p>NestJS + PostgreSQL + Redis is running.</p>`;
   }
 
+  /** 按查询参数返回指定 HTTP 状态码，用于调试 */
   @Public()
   @Get('status')
-  status(@Query('status') status: string, @Res({ passthrough: true }) res: Response) {
+  status(
+    @Query('status') status: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const code = Number(status) || 400;
     res.status(code);
     return { code: -1, data: null, error: status, message: status };
   }
 
+  /** GET 测试接口 */
   @Public()
   @Get('test')
   testGet() {
     return 'Test get handler';
   }
 
+  /** POST 测试接口 */
   @Public()
   @Post('test')
   testPost() {
     return 'Test post handler';
   }
 
+  /** 返回包含超大整数的原始 JSON 文本，用于演示精度处理 */
   @SkipWrap()
   @Get('demo/bigint')
   @Header('Content-Type', 'application/json; charset=utf-8')
@@ -71,6 +82,9 @@ export class MiscController {
 }`;
   }
 
+  /**
+   * 上传文件到本地 uploads 目录，返回可访问 URL。
+   */
   @Post('upload')
   @UseInterceptors(
     FileInterceptor('file', {

@@ -1,6 +1,12 @@
 type QueryValue = unknown;
 
-/** 取查询参数的首个字符串值（兼容同名参数重复的场景） */
+/**
+ * 取查询参数的首个字符串值。
+ *
+ * 同名参数重复出现时取第一个，非字符串返回空串。
+ *
+ * @param value 原始查询值
+ */
 export function firstString(value: QueryValue): string {
   if (Array.isArray(value)) {
     const first = value[0];
@@ -9,19 +15,35 @@ export function firstString(value: QueryValue): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** 取查询参数的首个整数值 */
+/**
+ * 取查询参数的首个整数值。
+ *
+ * @param value 原始查询值
+ * @param defaultValue 无法解析时使用的默认值
+ */
 export function firstInt(value: QueryValue, defaultValue: number): number {
   const parsed = Number.parseInt(firstString(value), 10);
   return Number.isNaN(parsed) ? defaultValue : parsed;
 }
 
-/** 布尔查询参数：'true' / '1' 视为 true */
+/**
+ * 布尔查询参数，true 或 1 视为 true。
+ *
+ * @param value 原始查询值
+ */
 export function firstBool(value: QueryValue): boolean {
   const raw = firstString(value).toLowerCase();
   return raw === 'true' || raw === '1';
 }
 
-/** 解析分页参数，最大 pageSize 保护 */
+/**
+ * 解析分页参数，并对页码和每页条数做边界保护。
+ *
+ * @param page 页码，从 1 开始
+ * @param pageSize 每页条数
+ * @param defaultSize 未传时的默认条数
+ * @param maxSize 允许的最大条数
+ */
 export function parsePaging(
   page: QueryValue,
   pageSize: QueryValue,

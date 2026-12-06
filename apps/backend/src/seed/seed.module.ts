@@ -22,4 +22,5 @@ import { SeedService } from './seed.service';
   ],
   providers: [SeedService],
 })
+/** 种子模块：应用启动时写入演示数据。 */
 export class SeedModule {}

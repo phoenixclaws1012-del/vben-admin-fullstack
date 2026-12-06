@@ -9,6 +9,9 @@ import { Repository } from 'typeorm';
 import { UserEntity } from '../users/user.entity';
 import { DeptEntity } from './dept.entity';
 
+/**
+ * 部门服务：负责部门树的查询与维护。
+ */
 @Injectable()
 export class DeptsService {
   constructor(
@@ -18,6 +21,7 @@ export class DeptsService {
     private readonly userRepo: Repository<UserEntity>,
   ) {}
 
+  /** 查询部门树，按 sort 升序组装父子层级 */
   async tree() {
     const rows = await this.repo.find({ order: { sort: 'ASC' } });
     const nodes = new Map<string, any>();
@@ -46,6 +50,11 @@ export class DeptsService {
     return roots;
   }
 
+  /**
+   * 创建部门。
+   *
+   * @param body 部门信息
+   */
   async create(body: Record<string, any>) {
     const name = String(body?.name ?? '').trim();
     if (!name) throw new BadRequestException('部门名称不能为空');
@@ -59,6 +68,12 @@ export class DeptsService {
     return this.repo.save(entity);
   }
 
+  /**
+   * 更新部门；不允许把上级设置为自己。
+   *
+   * @param id 部门 ID
+   * @param body 待更新字段
+   */
   async update(id: string, body: Record<string, any>) {
     const dept = await this.repo.findOne({ where: { id } });
     if (!dept) throw new NotFoundException('部门不存在');
@@ -73,6 +88,11 @@ export class DeptsService {
     return this.repo.save(dept);
   }
 
+  /**
+   * 删除部门；存在子部门或关联用户时拒绝删除。
+   *
+   * @param id 部门 ID
+   */
   async remove(id: string) {
     const dept = await this.repo.findOne({ where: { id } });
     if (!dept) throw new NotFoundException('部门不存在');

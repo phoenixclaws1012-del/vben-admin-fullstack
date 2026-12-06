@@ -11,4 +11,5 @@ import { UsersService } from './users.service';
   providers: [UsersService],
   exports: [UsersService],
 })
+/** 用户模块：注册用户实体、控制器与服务。 */
 export class UsersModule {}

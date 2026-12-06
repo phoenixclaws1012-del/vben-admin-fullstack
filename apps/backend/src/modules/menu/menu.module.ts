@@ -12,4 +12,5 @@ import { MenuService } from './menu.service';
   providers: [MenuService],
   exports: [MenuService],
 })
+/** 菜单模块：注册菜单与角色实体、控制器与服务。 */
 export class MenuModule {}

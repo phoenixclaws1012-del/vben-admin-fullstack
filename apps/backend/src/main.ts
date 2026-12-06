@@ -11,6 +11,10 @@ import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
 import { ResponseInterceptor } from './common/response';
 
+/**
+ * 启动 NestJS 应用：配置全局前缀、Cookie、CORS、静态资源、
+ * 统一响应拦截器与异常过滤器，然后监听端口。
+ */
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);

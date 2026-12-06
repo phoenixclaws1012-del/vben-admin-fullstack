@@ -2,23 +2,41 @@ import { Controller, Get, Query } from '@nestjs/common';
 
 import { firstInt, firstString, parsePaging } from '../../common/query.util';
 
+/** 高级表格演示行数据 */
 interface TableRow {
+  /** 行 ID */
   id: number;
+  /** 商品图片地址 */
   imageUrl: string;
+  /** 是否展开 */
   open: boolean;
+  /** 状态标签 */
   status: 'error' | 'success' | 'warning';
+  /** 商品名称 */
   productName: string;
+  /** 价格 */
   price: string;
+  /** 币种 */
   currency: string;
+  /** 数量 */
   quantity: number;
+  /** 是否有货 */
   available: boolean;
+  /** 分类 */
   category: string;
+  /** 上架日期 */
   releaseDate: string;
+  /** 评分 */
   rating: number;
+  /** 描述 */
   description: string;
+  /** 重量 */
   weight: number;
+  /** 颜色 */
   color: string;
+  /** 是否在生产中 */
   inProduction: boolean;
+  /** 标签 */
   tags: string[];
 }
 
@@ -47,8 +65,12 @@ const TABLE_DATA: TableRow[] = Array.from({ length: 100 }, (_, index) => ({
   tags: [TAGS[index % TAGS.length], TAGS[(index + 2) % TAGS.length]],
 }));
 
+/**
+ * 高级表格演示接口。
+ */
 @Controller('table')
 export class TableController {
+  /** 分页、排序返回演示数据 */
   @Get('list')
   list(@Query() query: Record<string, any>) {
     const { page, pageSize } = parsePaging(query.page, query.pageSize, 10, 100);
@@ -72,7 +94,10 @@ export class TableController {
     const offset = (page - 1) * pageSize;
     return {
       code: 0,
-      data: { items: rows.slice(offset, offset + pageSize), total: rows.length },
+      data: {
+        items: rows.slice(offset, offset + pageSize),
+        total: rows.length,
+      },
       error: null,
       message: 'ok',
     };
