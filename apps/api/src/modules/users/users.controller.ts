@@ -75,7 +75,12 @@ export class UsersController {
     return this.users.create(body, user);
   }
 
-  /** 查询用户详情 */
+  /**
+   * 查询用户详情。
+   *
+   * 必须放在 `list`、`export` 等静态路由之后，
+   * 否则 `:id` 会先匹配到 `/system/user/list`。
+   */
   @ApiOperation({ summary: '查询用户详情' })
   @Get(':id')
   @Permissions('System:User:List')
