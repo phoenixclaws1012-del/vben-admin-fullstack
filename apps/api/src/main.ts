@@ -21,17 +21,59 @@ import 'reflect-metadata';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
+  const isProduction = config.get('NODE_ENV') === 'production';
+  const swaggerSetting = config.get<boolean | string>('SWAGGER_ENABLED');
+  const swaggerEnabled =
+    swaggerSetting === undefined
+      ? !isProduction
+      : String(swaggerSetting).toLowerCase() !== 'false';
+  const corsOrigins = String(config.get('CORS_ORIGIN', ''))
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  if (isProduction && corsOrigins.length === 0) {
+    throw new Error('生产环境必须配置 CORS_ORIGIN');
+  }
+  if (corsOrigins.includes('*')) {
+    throw new Error('CORS_ORIGIN 不允许使用 *，请配置明确的域名');
+  }
+  if (isProduction) {
+    const secretKeys = [
+      'DB_PASSWORD',
+      'REDIS_PASSWORD',
+      'JWT_ACCESS_SECRET',
+      'JWT_REFRESH_SECRET',
+    ];
+    const placeholders = secretKeys.filter((key) =>
+      String(config.get(key, '')).includes('CHANGE_ME'),
+    );
+    if (placeholders.length > 0) {
+      throw new Error(`生产环境仍在使用模板占位值：${placeholders.join(', ')}`);
+    }
+    if (
+      String(config.get('JWT_ACCESS_SECRET')) ===
+      String(config.get('JWT_REFRESH_SECRET'))
+    ) {
+      throw new Error('JWT_ACCESS_SECRET 与 JWT_REFRESH_SECRET 不能相同');
+    }
+  }
 
   app.setGlobalPrefix('api');
+  if (String(config.get('TRUST_PROXY', 'false')).toLowerCase() === 'true') {
+    // 部署在 Nginx / 网关后时，使用 X-Forwarded-For 记录真实客户端 IP
+    app.set('trust proxy', 1);
+  }
   app.use(
     helmet({
-      // Swagger UI 需要内联脚本，关闭 CSP 以免文档页被拦截
-      contentSecurityPolicy: false,
+      // Swagger UI 依赖内联脚本；仅在开启文档时关闭 CSP
+      contentSecurityPolicy: swaggerEnabled ? false : undefined,
     }),
   );
   app.use(cookieParser());
   app.enableCors({
-    origin: true,
+    // 开发环境未配置白名单时放开；生产环境已在启动阶段强制校验
+    origin: corsOrigins.length > 0 ? corsOrigins : true,
     credentials: true,
     exposedHeaders: ['*'],
   });
@@ -50,20 +92,22 @@ async function bootstrap() {
   app.useGlobalFilters(new AllExceptionsFilter());
   app.enableShutdownHooks();
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Vben Admin API')
-    .setDescription('Vben Admin 管理后台后端接口')
-    .setVersion('1.0.0')
-    .addBearerAuth()
-    .addCookieAuth('jwt')
-    .build();
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document);
+  if (swaggerEnabled) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Vben Admin API')
+      .setDescription('Vben Admin 管理后台后端接口')
+      .setVersion('1.0.0')
+      .addBearerAuth()
+      .addCookieAuth('jwt')
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('api/docs', app, document);
+  }
 
   const port = Number(config.get('PORT', 5320));
   await app.listen(port, '0.0.0.0');
   Logger.log(
-    `Backend is running on http://localhost:${port}/api, docs at /api/docs`,
+    `Backend is running on http://localhost:${port}/api${swaggerEnabled ? `, docs at /api/docs` : ', swagger disabled'}`,
     'Bootstrap',
   );
 }

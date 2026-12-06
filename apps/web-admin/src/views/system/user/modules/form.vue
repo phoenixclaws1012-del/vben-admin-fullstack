@@ -1,18 +1,13 @@
 <script lang="ts" setup>
-import type { DataNode } from 'antdv-next/dist/tree';
-
-import type { Recordable } from '@vben/types';
-
 import type { SystemUserApi } from '#/api/system/user';
 
 import { computed, nextTick, ref } from 'vue';
 
-import { Tree, useVbenDrawer } from '@vben/common-ui';
+import { useVbenDrawer } from '@vben/common-ui';
 
-import { Spin } from 'antdv-next';
+import { message } from 'antdv-next';
 
 import { useVbenForm } from '#/adapter/form';
-import { getMenuList } from '#/api/system/menu';
 import { createUser, updateUser } from '#/api/system/user';
 import { $t } from '#/locales';
 
@@ -27,19 +22,20 @@ const [Form, formApi] = useVbenForm({
   showDefaultActions: false,
 });
 
-const permissions = ref<DataNode[]>([]);
-const loadingPermissions = ref(false);
-
 const id = ref();
 const [Drawer, drawerApi] = useVbenDrawer<null | SystemUserApi.SystemUser>({
   async onConfirm() {
     const { valid } = await formApi.validate();
     if (!valid) return;
     const values = await formApi.getValues();
+    if (!id.value && !values.password) {
+      message.warning($t('system.user.passwordRequired'));
+      return;
+    }
     drawerApi.lock();
     (id.value
-      ? updateUser(id.value, values as SystemUserApi.UpdateUserInput)
-      : createUser(values as SystemUserApi.CreateUserInput)
+      ? updateUser(id.value, normalizeUpdateValues(values))
+      : createUser(normalizeCreateValues(values))
     )
       .then(() => {
         emits('success');
@@ -63,9 +59,6 @@ const [Drawer, drawerApi] = useVbenDrawer<null | SystemUserApi.SystemUser>({
         id.value = undefined;
       }
 
-      if (permissions.value.length === 0) {
-        await loadPermissions();
-      }
       // Wait for Vue to flush DOM updates (form fields mounted)
       await nextTick();
       if (data) {
@@ -77,14 +70,26 @@ const [Drawer, drawerApi] = useVbenDrawer<null | SystemUserApi.SystemUser>({
 
 defineExpose({ drawerApi });
 
-async function loadPermissions() {
-  loadingPermissions.value = true;
-  try {
-    const res = await getMenuList();
-    permissions.value = res as unknown as DataNode[];
-  } finally {
-    loadingPermissions.value = false;
+/**
+ * 编辑时密码留空表示不修改，从提交参数中移除，避免后端按空密码校验。
+ */
+function normalizeUpdateValues(
+  values: Record<string, any>,
+): SystemUserApi.UpdateUserInput {
+  const payload = { ...values } as SystemUserApi.UpdateUserInput;
+  if (!payload.password) {
+    delete payload.password;
   }
+  return payload;
+}
+
+/**
+ * 新建时密码由表单校验保证必填，直接提交。
+ */
+function normalizeCreateValues(
+  values: Record<string, any>,
+): SystemUserApi.CreateUserInput {
+  return { ...values } as SystemUserApi.CreateUserInput;
 }
 
 const getDrawerTitle = computed(() => {
@@ -92,33 +97,9 @@ const getDrawerTitle = computed(() => {
     ? $t('common.edit', $t('system.user.name'))
     : $t('common.create', $t('system.user.name'));
 });
-
-function getNodeClass(node: Recordable<any>) {
-  const classes: string[] = [];
-  if (node.value?.type === 'button') {
-    classes.push('inline-flex');
-  }
-
-  return classes.join(' ');
-}
 </script>
 <template>
   <Drawer :title="getDrawerTitle">
-    <Form>
-      <template #permissions="slotProps">
-        <Spin :spinning="loadingPermissions" :classes="{ root: 'w-full' }">
-          <Tree
-            :tree-data="permissions"
-            multiple
-            bordered
-            :default-expanded-level="2"
-            :get-node-class="getNodeClass"
-            v-bind="slotProps.componentProps"
-            value-field="id"
-            label-field="name"
-          />
-        </Spin>
-      </template>
-    </Form>
+    <Form />
   </Drawer>
 </template>

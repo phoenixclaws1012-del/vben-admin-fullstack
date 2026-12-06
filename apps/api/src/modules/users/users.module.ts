@@ -1,15 +1,23 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { DataScopeModule } from '../data-scope/data-scope.module';
+import { DeptEntity } from '../depts/dept.entity';
+import { MenuModule } from '../menu/menu.module';
+import { RoleEntity } from '../roles/role.entity';
 import { UserEntity } from './user.entity';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserEntity])],
+  imports: [
+    TypeOrmModule.forFeature([UserEntity, DeptEntity, RoleEntity]),
+    MenuModule,
+    DataScopeModule,
+  ],
   controllers: [UsersController],
   providers: [UsersService],
   exports: [UsersService],
 })
-/** 用户模块：注册用户实体、控制器与服务。 */
+/** 用户模块：注册用户、部门与角色实体，供列表回填名称。 */
 export class UsersModule {}

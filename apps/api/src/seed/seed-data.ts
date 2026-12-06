@@ -214,6 +214,28 @@ export const MENU_SEED: MenuSeedNode[] = [
           title: 'system.dict.dataTitle',
         },
       },
+      {
+        id: '207',
+        pid: '2',
+        name: 'SystemLog',
+        path: '/system/log',
+        component: '/system/log/list',
+        type: 'menu',
+        authCode: 'System:Log:List',
+        status: 1,
+        meta: { icon: 'mdi:history', order: 7, title: 'system.log.title' },
+        children: [
+          {
+            id: '20701',
+            pid: '207',
+            name: 'SystemLogClear',
+            type: 'button',
+            authCode: 'System:Log:Delete',
+            status: 1,
+            meta: { title: 'system.log.clear' },
+          },
+        ],
+      },
     ],
   },
 ];
@@ -296,6 +318,7 @@ const LIST_IDS = [
   '204',
   '205',
   '206',
+  '207',
 ];
 
 export const ROLE_SEED = [
@@ -305,6 +328,8 @@ export const ROLE_SEED = [
     status: 1,
     remark: '拥有全部菜单与按钮权限',
     permissions: ['*'],
+    dataScope: 1,
+    deptIds: [],
   },
   {
     code: 'admin',
@@ -320,6 +345,8 @@ export const ROLE_SEED = [
       '20402',
       '20502',
     ],
+    dataScope: 1,
+    deptIds: [],
   },
   {
     code: 'user',
@@ -327,6 +354,8 @@ export const ROLE_SEED = [
     status: 1,
     remark: '仅可访问仪表盘',
     permissions: ['1', '101', '102'],
+    dataScope: 5,
+    deptIds: [],
   },
   {
     code: 'guest',
@@ -334,6 +363,8 @@ export const ROLE_SEED = [
     status: 1,
     remark: '仅可访问工作台',
     permissions: ['1', '102'],
+    dataScope: 5,
+    deptIds: [],
   },
 ];
 
@@ -413,8 +444,8 @@ export const DICT_SEED = [
     remark: '用户性别字典',
     data: [
       { label: '男', value: '1', sort: 1, status: 1, color: null },
-      { label: '女', value: '0', sort: 2, status: 1, color: null },
-      { label: '未知', value: '2', sort: 3, status: 1, color: null },
+      { label: '女', value: '2', sort: 2, status: 1, color: null },
+      { label: '未知', value: '0', sort: 3, status: 1, color: null },
     ],
   },
   {

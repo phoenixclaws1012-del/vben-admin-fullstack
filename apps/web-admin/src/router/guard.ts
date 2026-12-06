@@ -48,6 +48,20 @@ function setupAccessGuard(router: Router) {
     const accessStore = useAccessStore();
     const userStore = useUserStore();
     const authStore = useAuthStore();
+
+    // 初始密码未修改时，强制停留在个人中心改密页
+    if (
+      accessStore.accessToken &&
+      userStore.userInfo?.mustChangePassword &&
+      (to.path !== '/profile' || to.query.forcePassword !== '1')
+    ) {
+      return {
+        path: '/profile',
+        query: { forcePassword: '1' },
+        replace: true,
+      };
+    }
+
     // 基本路由，这些路由不需要进入权限拦截
     if (coreRouteNames.includes(to.name)) {
       if (to.path === LOGIN_PATH && accessStore.accessToken) {
@@ -91,6 +105,16 @@ function setupAccessGuard(router: Router) {
     // 生成路由表
     // 当前登录用户拥有的角色标识列表
     const userInfo = userStore.userInfo || (await authStore.fetchUserInfo());
+    if (
+      userInfo.mustChangePassword &&
+      (to.path !== '/profile' || to.query.forcePassword !== '1')
+    ) {
+      return {
+        path: '/profile',
+        query: { forcePassword: '1' },
+        replace: true,
+      };
+    }
     const userRoles = userInfo.roles ?? [];
 
     // 生成菜单和路由

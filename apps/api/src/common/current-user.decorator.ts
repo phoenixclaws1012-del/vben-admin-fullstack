@@ -2,6 +2,8 @@ import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
 /** 请求上下文中挂载的登录用户信息 */
 export interface AuthUser {
+  /** 所属部门 ID，用于数据权限计算 */
+  deptId?: null | string;
   /** 用户 ID */
   id: string;
   /** 登录用户名 */
@@ -10,6 +12,8 @@ export interface AuthUser {
   name: string;
   /** 角色编码列表 */
   roles: string[];
+  /** 是否必须先修改初始密码 */
+  mustChangePassword?: boolean;
   /** 登录后的默认首页 */
   homePath?: string;
 }

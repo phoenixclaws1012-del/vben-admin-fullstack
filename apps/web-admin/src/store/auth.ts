@@ -52,7 +52,13 @@ export const useAuthStore = defineStore('auth', () => {
 
         accessStore.setAccessCodes(accessCodes);
 
-        if (accessStore.loginExpired) {
+        if (userInfo.mustChangePassword) {
+          // 初始密码未修改时先进入个人中心改密，业务接口由后端同步拦截
+          await router.push({
+            path: '/profile',
+            query: { forcePassword: '1' },
+          });
+        } else if (accessStore.loginExpired) {
           accessStore.setLoginExpired(false);
         } else {
           onSuccess

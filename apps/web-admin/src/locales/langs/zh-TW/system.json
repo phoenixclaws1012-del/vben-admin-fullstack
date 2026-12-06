@@ -12,7 +12,15 @@
     "remark": "備註",
     "createTime": "建立時間",
     "operation": "操作",
-    "placeholder": "搜尋部門..."
+    "placeholder": "搜尋部門...",
+    "account": "登入帳號",
+    "accountHelp": "用於登入後台，全域唯一",
+    "password": "登入密碼",
+    "passwordHelp": "新建時必填；編輯時留空表示不修改；使用者首次登入需自行改密",
+    "passwordRule": "密碼至少 8 位，且需同時包含字母和數字",
+    "passwordRequired": "請設定初始密碼",
+    "roles": "角色",
+    "rolesPlaceholder": "請選擇角色"
   },
   "dict": {
     "title": "字典管理",
@@ -44,7 +52,9 @@
     "parentDept": "上級部門",
     "remark": "備註",
     "status": "狀態",
-    "title": "部門管理"
+    "title": "部門管理",
+    "sort": "排序",
+    "sortHelp": "同級部門依此值升冪排列"
   },
   "menu": {
     "list": "選單列表",
@@ -104,6 +114,47 @@
     "domCached": "快取頁面 DOM",
     "fullPathKey": "使用完整路徑作為標籤 key"
   },
+  "log": {
+    "title": "日誌管理",
+    "list": "操作日誌",
+    "username": "操作帳號",
+    "name": "操作人",
+    "module": "模組",
+    "action": "動作",
+    "method": "請求方法",
+    "path": "請求路徑",
+    "ip": "IP 位址",
+    "status": "狀態",
+    "httpStatus": "HTTP 狀態",
+    "duration": "耗時",
+    "params": "請求參數",
+    "errorMessage": "錯誤訊息",
+    "createTime": "操作時間",
+    "operation": "操作",
+    "detail": "日誌詳情",
+    "clear": "清空日誌",
+    "clearConfirm": "確定清空全部操作日誌嗎？該操作不可復原。",
+    "clearSuccess": "操作日誌已清空",
+    "emptyParams": "無",
+    "success": "成功",
+    "fail": "失敗",
+    "modules": {
+      "user": "使用者管理",
+      "role": "角色管理",
+      "menu": "選單管理",
+      "dept": "部門管理",
+      "dict": "字典管理",
+      "log": "日誌管理",
+      "auth": "帳號安全",
+      "profile": "個人資料"
+    },
+    "actions": {
+      "create": "新增",
+      "update": "修改",
+      "delete": "刪除",
+      "clear": "清空"
+    }
+  },
   "role": {
     "title": "角色管理",
     "list": "角色列表",
@@ -115,6 +166,20 @@
     "createTime": "建立時間",
     "operation": "操作",
     "permissions": "許可權",
-    "setPermissions": "授權"
+    "setPermissions": "授權",
+    "code": "角色編碼",
+    "codeHelp": "小寫字母開頭，可包含數字與底線；建立後不可修改",
+    "codeFormat": "角色編碼需以小寫字母開頭，只能包含小寫字母、數字與底線",
+    "dataScope": "資料範圍",
+    "dataScopeHelp": "控制該角色可檢視與管理的部門資料",
+    "dataScopes": {
+      "1": "全部資料",
+      "2": "自訂部門",
+      "3": "本部門",
+      "4": "本部門及以下",
+      "5": "僅本人"
+    },
+    "deptIds": "可見部門",
+    "deptIdsHelp": "僅「自訂部門」時需要選擇"
   }
 }

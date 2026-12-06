@@ -67,6 +67,10 @@ const [Drawer, drawerApi] = useVbenDrawer<null | SystemRoleApi.SystemRole>({
       if (permissions.value.length === 0) {
         await loadPermissions();
       }
+      // 角色编码被用户引用，创建后不允许修改
+      formApi.updateSchema([
+        { componentProps: { disabled: !!data?.id }, fieldName: 'code' },
+      ]);
       // Wait for Vue to flush DOM updates (form fields mounted)
       await nextTick();
       if (data) {

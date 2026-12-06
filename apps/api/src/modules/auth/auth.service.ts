@@ -1,5 +1,8 @@
 import {
+  BadRequestException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -55,13 +58,75 @@ export class AuthService {
   }
 
   /**
+   * 修改当前用户密码，成功后吊销所有 refresh token。
+   *
+   * @param userId 当前用户 ID
+   * @param oldPassword 原密码
+   * @param newPassword 新密码
+   */
+  async changePassword(
+    userId: string,
+    oldPassword: string,
+    newPassword: string,
+  ) {
+    const user = await this.users.findByIdWithPassword(userId);
+    if (!user?.password)
+      throw new UnauthorizedException('Unauthorized Exception');
+    const matched = await bcrypt.compare(oldPassword, user.password);
+    if (!matched) throw new BadRequestException('原密码不正确');
+    const same = await bcrypt.compare(newPassword, user.password);
+    if (same) throw new BadRequestException('新密码不能与原密码相同');
+    await this.users.updatePassword(
+      userId,
+      await bcrypt.hash(newPassword, 10),
+      false,
+    );
+    await this.redis.del(`auth:refresh:${userId}`);
+  }
+
+  /**
+   * 查询当前用户完整资料（含角色名称）。
+   *
+   * @param userId 当前用户 ID
+   */
+  async getProfile(userId: string) {
+    const user = await this.users.findById(userId);
+    if (!user) throw new UnauthorizedException('Unauthorized Exception');
+    const roles = user.roles ?? [];
+    return {
+      userId: user.id,
+      username: user.username,
+      realName: user.name,
+      avatar: '',
+      introduction: user.introduction ?? '',
+      roles,
+      roleNames: await this.users.roleNames(roles),
+      homePath: user.homePath,
+      mustChangePassword: user.mustChangePassword,
+    };
+  }
+
+  /**
    * 登录：校验账号、签发令牌并缓存 refresh token。
    *
    * @param username 登录用户名
    * @param password 明文密码
    */
-  async login(username: string, password: string) {
-    const user = await this.validateUser(username, password);
+  async login(username: string, password: string, ip = 'unknown') {
+    const accountKey = `auth:login:fail:account:${username.toLowerCase()}`;
+    const ipKey = `auth:login:fail:ip:${ip}`;
+    await this.assertLoginAllowed(accountKey, ipKey);
+
+    let user: UserEntity;
+    try {
+      user = await this.validateUser(username, password);
+    } catch (error) {
+      await this.recordLoginFailure(accountKey, ipKey);
+      throw error;
+    }
+
+    // 登录成功清除该账号的失败计数
+    await this.redis.del(accountKey);
     const tokens = await this.signTokens(user);
     await this.redis.set(
       `auth:refresh:${user.id}`,
@@ -127,7 +192,32 @@ export class AuthService {
       avatar: '',
       roles: user.roles ?? [],
       homePath: user.homePath,
+      mustChangePassword: user.mustChangePassword,
     };
+  }
+
+  /**
+   * 更新当前用户个人资料。
+   *
+   * @param userId 当前用户 ID
+   * @param body 待更新字段
+   */
+  async updateProfile(
+    userId: string,
+    body: { introduction?: string; realName?: string },
+  ) {
+    const user = await this.users.findById(userId);
+    if (!user) throw new UnauthorizedException('Unauthorized Exception');
+    if (body.realName !== undefined) {
+      const realName = body.realName.trim();
+      if (!realName) throw new BadRequestException('姓名不能为空');
+      user.name = realName;
+    }
+    if (body.introduction !== undefined) {
+      user.introduction = body.introduction.trim() || null;
+    }
+    await this.users.save(user);
+    return this.getProfile(userId);
   }
 
   /**
@@ -149,6 +239,38 @@ export class AuthService {
       throw new ForbiddenException('Account is disabled.');
     }
     return user;
+  }
+
+  /**
+   * 登录失败次数限制：同一账号 5 次、同一 IP 20 次，锁定 10 分钟。
+   *
+   * @param accountKey 账号失败计数键
+   * @param ipKey IP 失败计数键
+   */
+  private async assertLoginAllowed(accountKey: string, ipKey: string) {
+    const [accountFails, ipFails] = await Promise.all([
+      this.redis.get(accountKey),
+      this.redis.get(ipKey),
+    ]);
+    if (Number(accountFails ?? 0) >= 5 || Number(ipFails ?? 0) >= 20) {
+      throw new HttpException(
+        '登录失败次数过多，请 10 分钟后再试',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  /**
+   * 记录一次登录失败，并设置 10 分钟过期时间。
+   *
+   * @param accountKey 账号失败计数键
+   * @param ipKey IP 失败计数键
+   */
+  private async recordLoginFailure(accountKey: string, ipKey: string) {
+    const accountCount = await this.redis.incr(accountKey);
+    if (accountCount === 1) await this.redis.expire(accountKey, 600);
+    const ipCount = await this.redis.incr(ipKey);
+    if (ipCount === 1) await this.redis.expire(ipKey, 600);
   }
 
   /**

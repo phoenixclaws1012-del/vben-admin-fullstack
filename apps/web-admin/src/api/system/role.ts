@@ -24,6 +24,13 @@ async function getRoleList(params: Recordable<any>) {
 }
 
 /**
+ * 获取全部角色，用于用户表单的角色选择
+ */
+async function getRoleAll() {
+  return requestClient.get<Array<SystemRoleApi.SystemRole>>('/system/role/all');
+}
+
+/**
  * 创建角色
  * @param data 角色数据
  */
@@ -49,4 +56,4 @@ async function deleteRole(id: string) {
   return requestClient.delete(`/system/role/${id}`);
 }
 
-export { createRole, deleteRole, getRoleList, updateRole };
+export { createRole, deleteRole, getRoleAll, getRoleList, updateRole };

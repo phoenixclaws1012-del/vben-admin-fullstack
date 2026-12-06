@@ -6,23 +6,85 @@ import type { SystemUserApi } from '#/api';
 
 import { h } from 'vue';
 
-import { useDictStore } from '@vben/stores';
+import { useAccess } from '@vben/access';
+import { useDictStore, useUserStore } from '@vben/stores';
 
 import { Tag } from 'antdv-next';
 
+import { z } from '#/adapter/form';
 import { getDeptList } from '#/api';
+import { getRoleAll } from '#/api/system/role';
 import { $t } from '#/locales';
 
 const USER_GENDER_CODE = 'user_gender';
+const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).+$/;
 
 export function useFormSchema(): VbenFormSchema[] {
   const dictStore = useDictStore();
+  const userStore = useUserStore();
+  const { hasAccessByCodes } = useAccess();
+  // 角色赋值需要单独的权限，避免只有用户编辑权限的人提权
+  const canAssignRoles = hasAccessByCodes(['System:Role:Edit']);
+  const isSuper = userStore.userInfo?.roles?.includes('super') ?? false;
+  const fetchAssignableRoles = async () => {
+    const roles = await getRoleAll();
+    // 非超管不能把账号提升为超管
+    return isSuper ? roles : roles.filter((role) => role.code !== 'super');
+  };
+
+  const rolesField: VbenFormSchema = {
+    component: 'ApiSelect',
+    componentProps: {
+      allowClear: true,
+      api: fetchAssignableRoles,
+      class: 'w-full',
+      labelField: 'name',
+      mode: 'multiple',
+      placeholder: $t('system.user.rolesPlaceholder'),
+      valueField: 'code',
+    },
+    defaultValue: ['user'],
+    fieldName: 'roles',
+    label: $t('system.user.roles'),
+  };
+
   return [
     {
       component: 'Input',
       fieldName: 'name',
       label: $t('system.user.name'),
       rules: 'required',
+    },
+    {
+      component: 'Input',
+      fieldName: 'username',
+      help: $t('system.user.accountHelp'),
+      label: $t('system.user.account'),
+      rules: z
+        .string()
+        .min(2, $t('ui.formRules.minLength', [$t('system.user.account'), 2]))
+        .max(64, $t('ui.formRules.maxLength', [$t('system.user.account'), 64])),
+    },
+    {
+      component: 'InputPassword',
+      componentProps: {
+        autocomplete: 'new-password',
+        class: 'w-full',
+      },
+      fieldName: 'password',
+      help: $t('system.user.passwordHelp'),
+      label: $t('system.user.password'),
+      rules: z
+        .string()
+        .max(64, $t('ui.formRules.maxLength', [$t('system.user.password'), 64]))
+        .refine(
+          (value) =>
+            !value || (value.length >= 8 && PASSWORD_PATTERN.test(value)),
+          {
+            message: $t('system.user.passwordRule'),
+          },
+        )
+        .optional(),
     },
     {
       component: 'ApiTreeSelect',
@@ -38,6 +100,7 @@ export function useFormSchema(): VbenFormSchema[] {
       label: $t('system.user.dept'),
       rules: 'required',
     },
+    ...(canAssignRoles ? [rolesField] : []),
     {
       component: 'RadioGroup',
       componentProps: () => ({
@@ -77,6 +140,11 @@ export function useGridFormSchema(): VbenFormSchema[] {
       component: 'Input',
       fieldName: 'name',
       label: $t('system.user.name'),
+    },
+    {
+      component: 'Input',
+      fieldName: 'username',
+      label: $t('system.user.account'),
     },
     { component: 'Input', fieldName: 'id', label: $t('system.user.id') },
     {
@@ -125,8 +193,16 @@ export function useDescriptionItems(
   const enabled = row?.status === 1;
   return [
     { label: $t('system.user.name'), content: row?.name },
+    { label: $t('system.user.account'), content: row?.username },
     { label: $t('system.user.id'), content: row?.id },
-    { label: $t('system.user.dept'), content: row?.deptId ?? '' },
+    {
+      label: $t('system.user.dept'),
+      content: row?.deptName ?? row?.deptId ?? '',
+    },
+    {
+      label: $t('system.user.roles'),
+      content: (row?.roleNames ?? row?.roles ?? []).join('、'),
+    },
     {
       label: $t('system.user.gender'),
       content: dictStore.getDictLabel(USER_GENDER_CODE, row?.gender ?? 0) ?? '',
@@ -160,7 +236,23 @@ export function useColumns(
     {
       field: 'name',
       title: $t('system.user.name'),
-      width: 200,
+      width: 160,
+    },
+    {
+      field: 'username',
+      title: $t('system.user.account'),
+      width: 160,
+    },
+    {
+      field: 'deptName',
+      title: $t('system.user.dept'),
+      width: 140,
+    },
+    {
+      field: 'roles',
+      formatter: ({ row }) => (row.roleNames ?? row.roles ?? []).join('、'),
+      title: $t('system.user.roles'),
+      width: 140,
     },
     {
       field: 'id',

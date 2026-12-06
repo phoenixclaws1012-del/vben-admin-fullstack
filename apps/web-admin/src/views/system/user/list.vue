@@ -220,7 +220,11 @@ watch(inputSearchValue, (value) => {
       <div class="w-5/6 ml-4">
         <Grid :table-title="$t('system.user.list')">
           <template #toolbar-tools>
-            <Button type="primary" @click="onCreate">
+            <Button
+              v-access:code="'System:User:Create'"
+              type="primary"
+              @click="onCreate"
+            >
               <Plus class="size-5" />
               {{ $t('ui.actionTitle.create', [$t('system.user.name')]) }}
             </Button>
@@ -231,11 +235,13 @@ watch(inputSearchValue, (value) => {
                 {
                   text: $t('common.detail'),
                   icon: 'lucide:eye',
+                  auth: ['System:User:List'],
                   onClick: () => onDetail(row),
                 },
                 {
                   text: $t('common.edit'),
                   icon: 'lucide:edit',
+                  auth: ['System:User:Edit'],
                   onClick: () => onEdit(row),
                 },
               ]"
@@ -248,7 +254,7 @@ watch(inputSearchValue, (value) => {
                     title: $t('ui.actionMessage.deleteConfirm', [row.name]),
                     confirm: () => onDelete(row),
                   },
-                  auth: ['AC_100100'],
+                  auth: ['System:User:Delete'],
                 },
               ]"
               align="center"

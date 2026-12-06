@@ -12,7 +12,15 @@
     "remark": "备注",
     "createTime": "创建时间",
     "operation": "操作",
-    "placeholder": "搜索部门..."
+    "placeholder": "搜索部门...",
+    "account": "登录账号",
+    "accountHelp": "用于登录后台，全局唯一",
+    "password": "登录密码",
+    "passwordHelp": "新建时必填；编辑时留空表示不修改；用户首次登录需自行改密",
+    "passwordRule": "密码至少 8 位，且需同时包含字母和数字",
+    "passwordRequired": "请设置初始密码",
+    "roles": "角色",
+    "rolesPlaceholder": "请选择角色"
   },
   "dict": {
     "title": "字典管理",
@@ -44,7 +52,9 @@
     "parentDept": "上级部门",
     "remark": "备注",
     "status": "状态",
-    "title": "部门管理"
+    "title": "部门管理",
+    "sort": "排序",
+    "sortHelp": "同级部门按该值升序排列"
   },
   "menu": {
     "list": "菜单列表",
@@ -104,6 +114,47 @@
     "domCached": "缓存页面 DOM",
     "fullPathKey": "使用完整路径作为标签 key"
   },
+  "log": {
+    "title": "日志管理",
+    "list": "操作日志",
+    "username": "操作账号",
+    "name": "操作人",
+    "module": "模块",
+    "action": "动作",
+    "method": "请求方法",
+    "path": "请求路径",
+    "ip": "IP 地址",
+    "status": "状态",
+    "httpStatus": "HTTP 状态",
+    "duration": "耗时",
+    "params": "请求参数",
+    "errorMessage": "错误信息",
+    "createTime": "操作时间",
+    "operation": "操作",
+    "detail": "日志详情",
+    "clear": "清空日志",
+    "clearConfirm": "确定清空全部操作日志吗？该操作不可恢复。",
+    "clearSuccess": "操作日志已清空",
+    "emptyParams": "无",
+    "success": "成功",
+    "fail": "失败",
+    "modules": {
+      "user": "用户管理",
+      "role": "角色管理",
+      "menu": "菜单管理",
+      "dept": "部门管理",
+      "dict": "字典管理",
+      "log": "日志管理",
+      "auth": "账号安全",
+      "profile": "个人资料"
+    },
+    "actions": {
+      "create": "新增",
+      "update": "修改",
+      "delete": "删除",
+      "clear": "清空"
+    }
+  },
   "role": {
     "title": "角色管理",
     "list": "角色列表",
@@ -115,6 +166,20 @@
     "createTime": "创建时间",
     "operation": "操作",
     "permissions": "权限",
-    "setPermissions": "授权"
+    "setPermissions": "授权",
+    "code": "角色编码",
+    "codeHelp": "小写字母开头，可包含数字和下划线；创建后不可修改",
+    "codeFormat": "角色编码需以小写字母开头，只能包含小写字母、数字和下划线",
+    "dataScope": "数据范围",
+    "dataScopeHelp": "控制该角色可查看和管理的部门数据",
+    "dataScopes": {
+      "1": "全部数据",
+      "2": "自定义部门",
+      "3": "本部门",
+      "4": "本部门及以下",
+      "5": "仅本人"
+    },
+    "deptIds": "可见部门",
+    "deptIdsHelp": "仅“自定义部门”时需要选择"
   }
 }

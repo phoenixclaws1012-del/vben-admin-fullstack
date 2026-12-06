@@ -8,6 +8,7 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -22,6 +23,22 @@ export class CreateRoleDto implements CreateRoleInput {
   @IsString()
   @MaxLength(64)
   code?: string;
+
+  /** 数据范围：1 全部、2 自定义部门、3 本部门、4 本部门及以下、5 仅本人 */
+  @ApiPropertyOptional({ enum: [1, 2, 3, 4, 5], default: 5 })
+  @IsIn([1, 2, 3, 4, 5])
+  @IsInt()
+  @IsOptional()
+  @Type(() => Number)
+  dataScope?: 1 | 2 | 3 | 4 | 5;
+
+  /** 自定义数据范围下的部门 ID 列表 */
+  @ApiPropertyOptional({ type: [String] })
+  @IsArray()
+  @IsOptional()
+  @IsString({ each: true })
+  @IsUUID('all', { each: true })
+  deptIds?: string[];
 
   /** 角色名称 */
   @ApiProperty({ example: '管理员' })

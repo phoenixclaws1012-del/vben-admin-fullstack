@@ -39,6 +39,17 @@ export function useSchema(): VbenFormSchema[] {
       label: $t('system.dept.parentDept'),
     },
     {
+      component: 'InputNumber',
+      componentProps: {
+        class: 'w-full',
+        min: 0,
+      },
+      defaultValue: 0,
+      fieldName: 'sort',
+      help: $t('system.dept.sortHelp'),
+      label: $t('system.dept.sort'),
+    },
+    {
       component: 'RadioGroup',
       componentProps: {
         buttonStyle: 'solid',
@@ -114,10 +125,15 @@ export function useColumns(
           {
             code: 'append',
             text: '新增下级',
+            auth: 'System:Dept:Create',
           },
-          'edit', // 默认的编辑按钮
+          {
+            code: 'edit', // 默认的编辑按钮
+            auth: 'System:Dept:Edit',
+          },
           {
             code: 'delete', // 默认的删除按钮
+            auth: 'System:Dept:Delete',
             disabled: (row: SystemDeptApi.SystemDept) => {
               return !!(row.children && row.children.length > 0);
             },

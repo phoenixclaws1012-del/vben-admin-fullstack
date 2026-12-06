@@ -176,6 +176,7 @@ export class MenuService {
     if (!current) throw new NotFoundException('菜单不存在');
     const ids = [id, ...(await this.collectDescendantIds(id))];
     await this.repo.delete({ id: In(ids) });
+    await this.removeFromRolePermissions(ids);
     await this.invalidateCache();
     return null;
   }
@@ -341,6 +342,31 @@ export class MenuService {
       meta,
       sort: Number(meta.order ?? body?.sort ?? 0),
     };
+  }
+
+  /**
+   * 菜单删除后，同步清理角色权限里残留的菜单 ID。
+   *
+   * 超级管理员使用 `['*']`，不需要处理。
+   *
+   * @param removedIds 被删除的菜单 ID（含子级）
+   */
+  private async removeFromRolePermissions(removedIds: string[]) {
+    const removed = new Set(removedIds);
+    const roles = await this.roleRepo.find();
+    const changed: RoleEntity[] = [];
+    for (const role of roles) {
+      if (role.code === 'super') continue;
+      const current = role.permissions ?? [];
+      const next = current.filter((item) => !removed.has(item));
+      if (next.length !== current.length) {
+        role.permissions = next;
+        changed.push(role);
+      }
+    }
+    if (changed.length > 0) {
+      await this.roleRepo.save(changed);
+    }
   }
 
   /**

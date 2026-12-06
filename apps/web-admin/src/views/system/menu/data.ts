@@ -100,9 +100,16 @@ export function useColumns(
           {
             code: 'append',
             text: '新增下级',
+            auth: 'System:Menu:Create',
           },
-          'edit', // 默认的编辑按钮
-          'delete', // 默认的删除按钮
+          {
+            code: 'edit', // 默认的编辑按钮
+            auth: 'System:Menu:Edit',
+          },
+          {
+            code: 'delete', // 默认的删除按钮
+            auth: 'System:Menu:Delete',
+          },
         ],
       },
       field: 'operation',

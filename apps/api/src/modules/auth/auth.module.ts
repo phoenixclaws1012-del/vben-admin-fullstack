@@ -7,17 +7,25 @@ import { UsersModule } from '../users/users.module';
 import { AuthController, UserInfoController } from './auth.controller';
 import { JwtAuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
+import { PermissionsGuard } from './permissions.guard';
 
 @Module({
   imports: [JwtModule.register({}), UsersModule, MenuModule],
   controllers: [AuthController, UserInfoController],
   providers: [
     AuthService,
+    JwtAuthGuard,
+    PermissionsGuard,
+    // 先校验登录，再校验权限；PermissionsGuard 内部也会兜底执行登录校验
     {
       provide: APP_GUARD,
-      useClass: JwtAuthGuard,
+      useExisting: JwtAuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useExisting: PermissionsGuard,
     },
   ],
 })
-/** 认证模块：装配 JWT 守卫、认证服务与用户菜单依赖。 */
+/** 认证模块：装配 JWT 守卫、权限守卫、认证服务与用户菜单依赖。 */
 export class AuthModule {}

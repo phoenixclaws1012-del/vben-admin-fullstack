@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { Permissions } from '../../common/decorators';
 import { DictService } from './dict.service';
 import { CreateDictDataDto } from './dto/create-dict-data.dto';
 import { CreateDictTypeDto } from './dto/create-dict-type.dto';
@@ -30,12 +31,14 @@ export class SystemDictController {
   /** 校验字典编码是否已存在 */
   @ApiOperation({ summary: '校验字典编码是否存在' })
   @Get('type/code-exists')
+  @Permissions('System:Dict:List')
   async codeExists(@Query('code') code: string, @Query('id') id?: string) {
     return this.dict.codeExists(code, id);
   }
 
   /** 创建字典数据 */
   @ApiOperation({ summary: '创建字典数据' })
+  @Permissions('System:Dict:Create')
   @Post('data')
   async createData(@Body() body: CreateDictDataDto) {
     return this.dict.createData(body);
@@ -43,6 +46,7 @@ export class SystemDictController {
 
   /** 创建字典类型 */
   @ApiOperation({ summary: '创建字典类型' })
+  @Permissions('System:Dict:Create')
   @Post('type')
   async createType(@Body() body: CreateDictTypeDto) {
     return this.dict.createType(body);
@@ -52,6 +56,7 @@ export class SystemDictController {
   @ApiOperation({ summary: '分页查询字典数据' })
   /** 分页查询字典数据 */
   @Get('data/list')
+  @Permissions('System:Dict:List')
   async dataList(@Query() query: DictDataListQueryDto) {
     const { items, total } = await this.dict.dataList(query);
     return { code: 0, data: { items, total }, error: null, message: 'ok' };
@@ -60,6 +65,7 @@ export class SystemDictController {
   /** 删除字典数据 */
   @ApiOperation({ summary: '删除字典数据' })
   @Delete('data/:id')
+  @Permissions('System:Dict:Delete')
   async deleteData(@Param('id') id: string) {
     return this.dict.deleteData(id);
   }
@@ -67,6 +73,7 @@ export class SystemDictController {
   /** 删除字典类型 */
   @ApiOperation({ summary: '删除字典类型' })
   @Delete('type/:id')
+  @Permissions('System:Dict:Delete')
   async deleteType(@Param('id') id: string) {
     return this.dict.deleteType(id);
   }
@@ -75,6 +82,7 @@ export class SystemDictController {
   @ApiOperation({ summary: '分页查询字典类型' })
   /** 分页查询字典类型 */
   @Get('type/list')
+  @Permissions('System:Dict:List')
   async typeList(@Query() query: DictTypeListQueryDto) {
     const { items, total } = await this.dict.typeList(query);
     return { code: 0, data: { items, total }, error: null, message: 'ok' };
@@ -82,6 +90,7 @@ export class SystemDictController {
 
   /** 更新字典数据 */
   @ApiOperation({ summary: '更新字典数据' })
+  @Permissions('System:Dict:Edit')
   @Put('data/:id')
   async updateData(@Param('id') id: string, @Body() body: UpdateDictDataDto) {
     return this.dict.updateData(id, body);
@@ -89,6 +98,7 @@ export class SystemDictController {
 
   /** 更新字典类型 */
   @ApiOperation({ summary: '更新字典类型' })
+  @Permissions('System:Dict:Edit')
   @Put('type/:id')
   async updateType(@Param('id') id: string, @Body() body: UpdateDictTypeDto) {
     return this.dict.updateType(id, body);

@@ -1,3 +1,5 @@
+import type { AuthUser } from '../../common/current-user.decorator';
+
 import {
   BadRequestException,
   Injectable,
@@ -6,6 +8,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { DataScopeService } from '../data-scope/data-scope.service';
 import { UserEntity } from '../users/user.entity';
 import { DeptEntity } from './dept.entity';
 import { CreateDeptDto } from './dto/create-dept.dto';
@@ -21,14 +24,24 @@ export class DeptsService {
     private readonly repo: Repository<DeptEntity>,
     @InjectRepository(UserEntity)
     private readonly userRepo: Repository<UserEntity>,
+    private readonly dataScope: DataScopeService,
   ) {}
 
   /**
    * 创建部门。
    *
    * @param body 部门信息
+   * @param operator 当前登录用户，用于数据范围校验
    */
-  async create(body: CreateDeptDto) {
+  async create(body: CreateDeptDto, operator: AuthUser) {
+    const scope = await this.dataScope.resolve(operator);
+    if (!scope.all) {
+      this.dataScope.assertDeptAccessible(
+        scope,
+        body?.pid,
+        '只能在自己可见的部门下创建子部门',
+      );
+    }
     const name = String(body?.name ?? '').trim();
     if (!name) throw new BadRequestException('部门名称不能为空');
     const entity = this.repo.create({
@@ -45,10 +58,13 @@ export class DeptsService {
    * 删除部门；存在子部门或关联用户时拒绝删除。
    *
    * @param id 部门 ID
+   * @param operator 当前登录用户，用于数据范围校验
    */
-  async remove(id: string) {
+  async remove(id: string, operator: AuthUser) {
     const dept = await this.repo.findOne({ where: { id } });
     if (!dept) throw new NotFoundException('部门不存在');
+    const scope = await this.dataScope.resolve(operator);
+    this.dataScope.assertDeptAccessible(scope, dept.id);
     const children = await this.repo.count({ where: { pid: id } });
     if (children > 0) {
       throw new BadRequestException('该部门下存在子部门，无法删除');
@@ -61,9 +77,19 @@ export class DeptsService {
     return null;
   }
 
-  /** 查询部门树，按 sort 升序组装父子层级 */
-  async tree() {
-    const rows = await this.repo.find({ order: { sort: 'ASC' } });
+  /**
+   * 查询部门树，按 sort 升序组装父子层级。
+   *
+   * 非全部数据范围只返回可见部门；父节点不可见时，该部门作为根节点展示。
+   *
+   * @param operator 当前登录用户
+   */
+  async tree(operator: AuthUser) {
+    const scope = await this.dataScope.resolve(operator);
+    let rows = await this.repo.find({ order: { sort: 'ASC' } });
+    if (!scope.all) {
+      rows = rows.filter((row) => scope.deptIds.includes(row.id));
+    }
     const nodes = new Map<string, any>();
     for (const row of rows) {
       nodes.set(row.id, { ...row, children: [] });
@@ -95,18 +121,50 @@ export class DeptsService {
    *
    * @param id 部门 ID
    * @param body 待更新字段
+   * @param operator 当前登录用户，用于数据范围校验
    */
-  async update(id: string, body: UpdateDeptDto) {
+  async update(id: string, body: UpdateDeptDto, operator: AuthUser) {
     const dept = await this.repo.findOne({ where: { id } });
     if (!dept) throw new NotFoundException('部门不存在');
+    const scope = await this.dataScope.resolve(operator);
+    this.dataScope.assertDeptAccessible(scope, dept.id);
     if (body?.name !== undefined) dept.name = String(body.name).trim();
     if (body?.pid !== undefined) {
       if (body.pid === id) throw new BadRequestException('上级部门不能是自己');
+      if (!scope.all) {
+        this.dataScope.assertDeptAccessible(
+          scope,
+          body.pid,
+          '无权把部门移动到该上级部门',
+        );
+      }
+      if (body.pid) await this.assertNotDescendant(id, body.pid);
       dept.pid = body.pid || null;
     }
     if (body?.status !== undefined) dept.status = Number(body.status);
     if (body?.remark !== undefined) dept.remark = body.remark || null;
     if (body?.sort !== undefined) dept.sort = Number(body.sort);
     return this.repo.save(dept);
+  }
+
+  /**
+   * 校验新的上级部门不是当前部门的下级，避免形成环。
+   *
+   * @param id 当前部门 ID
+   * @param pid 新上级部门 ID
+   */
+  private async assertNotDescendant(id: string, pid: string) {
+    const rows = await this.repo.find({ select: ['id', 'pid'] });
+    const parentMap = new Map(rows.map((row) => [row.id, row.pid]));
+    let current: null | string = pid;
+    const visited = new Set<string>();
+    while (current) {
+      if (current === id) {
+        throw new BadRequestException('上级部门不能是自己的下级部门');
+      }
+      if (visited.has(current)) break;
+      visited.add(current);
+      current = parentMap.get(current) ?? null;
+    }
   }
 }

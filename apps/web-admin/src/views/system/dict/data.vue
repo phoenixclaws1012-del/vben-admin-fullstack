@@ -140,7 +140,11 @@ function refreshGrid() {
         <Button class="mr-2" @click="onClose">
           {{ $t('preferences.tabbar.contextMenu.close') }}
         </Button>
-        <Button type="primary" @click="onCreate">
+        <Button
+          v-access:code="'System:Dict:Create'"
+          type="primary"
+          @click="onCreate"
+        >
           <Plus class="size-5" />
           {{ $t('ui.actionTitle.create', [$t('system.dict.label')]) }}
         </Button>

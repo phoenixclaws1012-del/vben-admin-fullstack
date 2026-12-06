@@ -39,6 +39,14 @@ export class UserEntity {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  /** 个人简介 */
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  introduction!: null | string;
+
+  /** 是否必须先修改初始密码；管理员创建/重置密码后为 true */
+  @Column({ name: 'must_change_password', type: 'boolean', default: false })
+  mustChangePassword!: boolean;
+
   /** 用户昵称/姓名 */
   @Column({ type: 'varchar', length: 64 })
   name!: string;

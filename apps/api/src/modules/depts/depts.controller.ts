@@ -1,3 +1,5 @@
+import type { AuthUser } from '../../common/current-user.decorator';
+
 import {
   Body,
   Controller,
@@ -9,6 +11,8 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { CurrentUser } from '../../common/current-user.decorator';
+import { Permissions } from '../../common/decorators';
 import { DeptsService } from './depts.service';
 import { CreateDeptDto } from './dto/create-dept.dto';
 import { UpdateDeptDto } from './dto/update-dept.dto';
@@ -24,29 +28,37 @@ export class DeptsController {
 
   /** 创建部门 */
   @ApiOperation({ summary: '创建部门' })
+  @Permissions('System:Dept:Create')
   @Post()
-  async create(@Body() body: CreateDeptDto) {
-    return this.depts.create(body);
+  async create(@Body() body: CreateDeptDto, @CurrentUser() user: AuthUser) {
+    return this.depts.create(body, user);
   }
 
   /** 查询部门树 */
   @ApiOperation({ summary: '查询部门树' })
   @Get('list')
-  async list() {
-    return this.depts.tree();
+  @Permissions('System:Dept:List')
+  async list(@CurrentUser() user: AuthUser) {
+    return this.depts.tree(user);
   }
 
   /** 删除部门 */
   @ApiOperation({ summary: '删除部门' })
   @Delete(':id')
-  async remove(@Param('id') id: string) {
-    return this.depts.remove(id);
+  @Permissions('System:Dept:Delete')
+  async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.depts.remove(id, user);
   }
 
   /** 更新部门 */
   @ApiOperation({ summary: '更新部门' })
+  @Permissions('System:Dept:Edit')
   @Put(':id')
-  async update(@Param('id') id: string, @Body() body: UpdateDeptDto) {
-    return this.depts.update(id, body);
+  async update(
+    @Param('id') id: string,
+    @Body() body: UpdateDeptDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.depts.update(id, body, user);
   }
 }

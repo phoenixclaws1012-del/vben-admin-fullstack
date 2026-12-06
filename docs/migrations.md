@@ -1,0 +1,105 @@
+# 数据库迁移与初始化
+
+> 数据源：`apps/api/src/database/data-source.ts`
+> 迁移目录：`apps/api/src/database/migrations/`
+> 原则：生产环境 `DB_SYNCHRONIZE=false`，所有表结构变更必须通过迁移
+
+## 1. 迁移列表
+
+| 迁移 | 作用 | 说明 |
+| --- | --- | --- |
+| `1796554214154-InitialSchema.ts` | 初始表结构 | 用户、角色、菜单、部门、字典 |
+| `1796554300000-FixUserGenderDict.ts` | 修正性别字典 | 旧库：0 女/2 未知 → 0 未知/2 女，并交换存量用户 |
+| `1796554400000-AddUserIntroduction.ts` | 用户简介 | `sys_user.introduction` |
+| `1796554500000-CreateSysLogAndMenu.ts` | 操作日志 | `sys_log` 表、日志菜单和权限点 |
+| `1796554600000-AddRoleDataScope.ts` | 角色数据范围 | `data_scope`、`dept_ids` |
+| `1796554700000-AddUserMustChangePassword.ts` | 首次改密标记 | `sys_user.must_change_password` |
+
+## 2. 新库初始化
+
+```bash
+# 1. 配置 apps/api/.env，确保 DB_SYNCHRONIZE=false
+# 2. 执行全部迁移
+pnpm --filter @vben/api migration:run
+
+# 3. 启动 API，SeedService 在空表时写入种子数据
+pnpm --filter @vben/api start:prod
+```
+
+顺序不能反：
+
+- 先迁移，后启动 API；
+- SeedService 只写数据，不建表；
+- 如果先启动 API，表不存在会直接失败。
+
+## 3. 旧库升级
+
+```bash
+# 升级前备份
+pg_dump -h 127.0.0.1 -p 55432 -U vben -d vben_admin -Fc -f backup_before_migration.dump
+
+# 查看待执行迁移
+pnpm --filter @vben/api migration:show
+
+# 执行迁移
+pnpm --filter @vben/api migration:run
+```
+
+重点：
+
+- `FixUserGenderDict` 已是幂等迁移：如果字典 0 已经是“未知”，不会再次交换用户性别。
+- 旧库如果手工执行过性别数据修正，但 `migrations` 表没有记录，执行本迁移会先检查字典状态，避免二次翻转。
+- 生产执行前必须在备份库演练一次，并核对 `sys_user.gender` 的数量分布。
+
+## 4. 种子数据
+
+SeedService 在应用启动时执行，按表是否为空判断，幂等：
+
+| 数据 | 行为                                     |
+| ---- | ---------------------------------------- |
+| 菜单 | `sys_menu` 为空时写入                    |
+| 部门 | `sys_dept` 为空时写入                    |
+| 角色 | `sys_role` 为空时写入                    |
+| 用户 | `sys_user` 为空时写入，默认密码 `123456` |
+| 字典 | `sys_dict_type` 为空时写入               |
+
+种子账号：
+
+- `vben`：超级管理员
+- `admin`：管理员
+- `jack`：普通用户
+- 默认密码均为 `123456`
+
+**生产要求**：首次登录后立即修改默认密码。新建用户现在必须设置至少 8 位、包含字母和数字的初始密码，并在首次登录时强制改密；种子账号的 `must_change_password` 默认是 `false`，需要人工处理或禁用演示账号。
+
+## 5. 回滚
+
+```bash
+# 只回滚最近一个迁移
+pnpm --filter @vben/api migration:revert
+```
+
+注意：
+
+- 回滚前先备份；
+- 一次只回滚一个迁移，确认业务兼容后再继续；
+- `FixUserGenderDict` 的 `down` 也会先判断字典状态，避免重复翻转；
+- 生产回滚迁移属于高风险操作，需要人工审批。
+
+## 6. 常见问题
+
+**Q：启动时报“relation sys_user does not exist”？**
+
+A：没有先执行迁移。生产环境不能靠 `DB_SYNCHRONIZE=true` 建表。
+
+**Q：执行迁移后种子数据没有写入？**
+
+A：SeedService 只在对应表为空时写入。已有数据不会覆盖，需要手动补数据。
+
+**Q：迁移记录表 `migrations` 是空的，但表已经存在？**
+
+A：不要直接执行 `migration:run`，否则初始迁移可能重复建表。先核对实际表结构，手工登记已执行的迁移，或在备份库重建后重新迁移。
+
+**Q：为什么生产必须关闭 `DB_SYNCHRONIZE`？**
+
+A：自动同步可能在不确认的情况下改列、删列或改类型，且无法回滚。生产必须使用可审计的迁移文件。

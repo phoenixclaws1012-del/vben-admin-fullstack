@@ -1,3 +1,4 @@
+/* oxlint-disable unicorn/no-thenable -- Joi.when 的 then/otherwise 是配置字段 */
 import Joi from 'joi';
 
 /**
@@ -15,6 +16,20 @@ export const envValidationSchema = Joi.object({
   PORT: Joi.number().port().default(5320),
   /** 对外访问地址，用于拼接上传文件 URL */
   PUBLIC_BASE_URL: Joi.string().uri().default('http://localhost:5320'),
+  /** 允许跨域的前端地址，多个用逗号分隔；生产环境必填且不能为 * */
+  CORS_ORIGIN: Joi.string()
+    .allow('')
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().min(1).required(),
+      otherwise: Joi.string().allow('').default(''),
+    }),
+  /** 是否启用 Swagger 文档；未配置时生产环境默认关闭 */
+  SWAGGER_ENABLED: Joi.boolean().optional(),
+  /** refresh token Cookie 是否只允许 HTTPS；未配置时生产环境默认开启 */
+  COOKIE_SECURE: Joi.boolean().optional(),
+  /** 是否信任反向代理的 X-Forwarded-For，部署在 Nginx/网关后时开启 */
+  TRUST_PROXY: Joi.boolean().default(false),
 
   /** PostgreSQL 主机 */
   DB_HOST: Joi.string().default('127.0.0.1'),
@@ -23,25 +38,51 @@ export const envValidationSchema = Joi.object({
   /** PostgreSQL 用户名 */
   DB_USER: Joi.string().default('vben'),
   /** PostgreSQL 密码 */
-  DB_PASSWORD: Joi.string().default('vben123456'),
+  DB_PASSWORD: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.string().min(12).invalid('vben123456').required(),
+    otherwise: Joi.string().default('vben123456'),
+  }),
   /** PostgreSQL 数据库名 */
   DB_NAME: Joi.string().default('vben_admin'),
-  /** 是否自动同步表结构；生产环境应关闭并改用 migration */
-  DB_SYNCHRONIZE: Joi.boolean().default(true),
+  /** 是否自动同步表结构；生产环境必须关闭并改用 migration */
+  DB_SYNCHRONIZE: Joi.boolean()
+    .default(true)
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.boolean().valid(false).required(),
+    }),
 
   /** Redis 主机 */
   REDIS_HOST: Joi.string().default('127.0.0.1'),
   /** Redis 端口 */
   REDIS_PORT: Joi.number().port().default(56_379),
   /** Redis 密码，可为空 */
-  REDIS_PASSWORD: Joi.string().allow('').default('vben123456'),
+  REDIS_PASSWORD: Joi.string()
+    .allow('')
+    .default('vben123456')
+    .when('NODE_ENV', {
+      is: 'production',
+      then: Joi.string().min(8).invalid('vben123456').required(),
+    }),
 
   /** access token 签名密钥 */
-  JWT_ACCESS_SECRET: Joi.string().default('access_token_secret'),
+  JWT_ACCESS_SECRET: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.string().min(32).invalid('access_token_secret').required(),
+    otherwise: Joi.string().default('access_token_secret'),
+  }),
   /** refresh token 签名密钥 */
-  JWT_REFRESH_SECRET: Joi.string().default('refresh_token_secret'),
+  JWT_REFRESH_SECRET: Joi.string().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.string().min(32).invalid('refresh_token_secret').required(),
+    otherwise: Joi.string().default('refresh_token_secret'),
+  }),
   /** access token 有效期 */
   JWT_ACCESS_EXPIRES: Joi.string().default('7d'),
   /** refresh token 有效期 */
   JWT_REFRESH_EXPIRES: Joi.string().default('30d'),
+
+  /** 操作日志保留天数，0 表示不自动清理 */
+  LOG_RETENTION_DAYS: Joi.number().integer().min(0).default(180),
 });

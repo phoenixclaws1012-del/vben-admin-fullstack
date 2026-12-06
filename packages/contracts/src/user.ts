@@ -18,12 +18,18 @@ export interface SystemUser {
   status: Status;
   /** 所属部门 ID */
   deptId: null | string;
+  /** 所属部门名称，列表接口回填 */
+  deptName?: null | string;
   /** 备注 */
   remark: null | string;
   /** 角色编码列表 */
   roles: string[];
+  /** 角色名称列表，列表接口回填 */
+  roleNames?: string[];
   /** 登录后的默认首页 */
   homePath: string;
+  /** 是否必须先修改初始密码 */
+  mustChangePassword?: boolean;
   /** 创建时间，ISO 字符串 */
   createTime: string;
 }
@@ -32,8 +38,8 @@ export interface SystemUser {
 export interface CreateUserInput {
   /** 登录用户名；不传时后端自动生成 */
   username?: string;
-  /** 登录密码；不传时默认 123456 */
-  password?: string;
+  /** 初始登录密码；至少 8 位且同时包含字母和数字，首次登录必须修改 */
+  password: string;
   /** 用户姓名 */
   name: string;
   /** 性别 */
@@ -61,6 +67,8 @@ export interface UserListQuery {
   pageSize?: number;
   /** 用户姓名，模糊匹配 */
   name?: string;
+  /** 登录账号，模糊匹配 */
+  username?: string;
   /** 用户 ID */
   id?: string;
   /** 备注，模糊匹配 */

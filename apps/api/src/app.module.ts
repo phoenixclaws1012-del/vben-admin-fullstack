@@ -7,6 +7,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { DeptsModule } from './modules/depts/depts.module';
 import { DictModule } from './modules/dict/dict.module';
 import { HealthModule } from './modules/health/health.module';
+import { LogModule } from './modules/log/log.module';
 import { MenuModule } from './modules/menu/menu.module';
 import { MiscModule } from './modules/misc/misc.module';
 import { RolesModule } from './modules/roles/roles.module';
@@ -53,6 +54,7 @@ import { SeedModule } from './seed/seed.module';
     MenuModule,
     DeptsModule,
     DictModule,
+    LogModule,
     TimezoneModule,
     MiscModule,
   ],

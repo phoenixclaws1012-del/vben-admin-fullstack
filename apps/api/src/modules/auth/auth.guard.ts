@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -62,13 +63,40 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Unauthorized Exception');
     }
 
+    // 初始密码未修改前，只允许访问改密、登出、权限码和当前用户信息
+    if (
+      user.mustChangePassword &&
+      !this.isAllowedBeforePasswordChange(request)
+    ) {
+      throw new ForbiddenException('请先修改初始密码');
+    }
+
     request.user = {
       id: user.id,
+      deptId: user.deptId,
       username: user.username,
       name: user.name,
       roles: user.roles ?? [],
       homePath: user.homePath,
+      mustChangePassword: user.mustChangePassword,
     };
     return true;
+  }
+
+  /**
+   * 判断“首次登录必须改密”的用户能否访问当前接口。
+   *
+   * 只放行完成改密所必需的最小接口集合，避免用初始密码调用业务接口。
+   *
+   * @param request 当前 HTTP 请求
+   */
+  private isAllowedBeforePasswordChange(request: any): boolean {
+    const path = String(request?.path ?? request?.url ?? '').split('?')[0];
+    return [
+      /\/auth\/password$/,
+      /\/auth\/logout$/,
+      /\/auth\/codes$/,
+      /\/user\/info$/,
+    ].some((pattern) => pattern.test(path));
   }
 }

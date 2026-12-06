@@ -1,0 +1,137 @@
+<script lang="ts" setup>
+import type { Dayjs } from 'dayjs';
+
+import type { Recordable } from '@vben/types';
+
+import type {
+  OnActionClickParams,
+  VxeTableGridOptions,
+} from '#/adapter/vxe-table';
+import type { SystemLogApi } from '#/api';
+
+import { Page, useVbenDrawer } from '@vben/common-ui';
+
+import { Button, message, Modal, Tag } from 'antdv-next';
+
+import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { clearLogs, getLogList } from '#/api';
+import { $t } from '#/locales';
+import { createDateRangeCodec } from '#/utils/date-range-codec';
+
+import {
+  getActionLabel,
+  getModuleLabel,
+  useColumns,
+  useGridFormSchema,
+} from './data';
+import Detail from './modules/detail.vue';
+
+interface LogSearchFormValues extends Record<string, unknown> {
+  createTime?: [Dayjs, Dayjs];
+}
+
+const searchCodec = createDateRangeCodec<LogSearchFormValues>()({
+  endField: 'endTime',
+  rangeField: 'createTime',
+  startField: 'startTime',
+});
+
+type LogSearchSubmitValues = ReturnType<typeof searchCodec.encode>;
+
+const ACTION_COLORS: Recordable<string> = {
+  clear: 'warning',
+  create: 'success',
+  delete: 'error',
+  update: 'processing',
+};
+
+const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
+  connectedComponent: Detail,
+  destroyOnClose: true,
+});
+
+const [Grid, gridApi] = useVbenVxeGrid({
+  formOptions: {
+    codec: searchCodec,
+    schema: useGridFormSchema(),
+    submitOnChange: true,
+  },
+  gridOptions: {
+    columns: useColumns(onActionClick),
+    height: 'auto',
+    keepSource: true,
+    proxyConfig: {
+      ajax: {
+        query: async ({ page }, formValues: LogSearchSubmitValues) => {
+          return await getLogList({
+            page: page.currentPage,
+            pageSize: page.pageSize,
+            ...formValues,
+          });
+        },
+      },
+    },
+    rowConfig: {
+      keyField: 'id',
+    },
+    toolbarConfig: {
+      custom: true,
+      export: false,
+      refresh: true,
+      search: true,
+      zoom: true,
+    },
+  } as VxeTableGridOptions<SystemLogApi.OperationLog>,
+});
+
+function onActionClick({
+  code,
+  row,
+}: OnActionClickParams<SystemLogApi.OperationLog>) {
+  if (code === 'detail') {
+    detailDrawerApi.setData(row).open();
+  }
+}
+
+function onClear() {
+  Modal.confirm({
+    content: $t('system.log.clearConfirm'),
+    okButtonProps: { danger: true },
+    onOk: async () => {
+      await clearLogs();
+      message.success($t('system.log.clearSuccess'));
+      gridApi.query();
+    },
+    title: $t('system.log.clear'),
+  });
+}
+</script>
+
+<template>
+  <Page auto-content-height>
+    <DetailDrawer />
+    <Grid :table-title="$t('system.log.list')">
+      <template #toolbar-tools>
+        <Button v-access:code="'System:Log:Delete'" danger @click="onClear">
+          {{ $t('system.log.clear') }}
+        </Button>
+      </template>
+      <template #module="{ row }">
+        <Tag color="blue">{{ getModuleLabel(row.module) }}</Tag>
+      </template>
+      <template #action="{ row }">
+        <Tag :color="ACTION_COLORS[row.action] ?? 'default'">
+          {{ getActionLabel(row.action) }}
+        </Tag>
+      </template>
+      <template #status="{ row }">
+        <Tag :color="row.status === 1 ? 'success' : 'error'">
+          {{
+            row.status === 1 ? $t('system.log.success') : $t('system.log.fail')
+          }}
+        </Tag>
+      </template>
+      <template #duration="{ row }">{{ row.durationMs }} ms</template>
+    </Grid>
+  </Page>
+</template>

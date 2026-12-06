@@ -5,17 +5,22 @@ import {
   Body,
   Controller,
   Get,
+  Ip,
   Post,
+  Put,
   Req,
   Res,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Public, SkipWrap } from '../../common/decorators';
 import { AuthService } from './auth.service';
+import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 const REFRESH_COOKIE = 'jwt';
 
@@ -25,7 +30,30 @@ const REFRESH_COOKIE = 'jwt';
 @ApiTags('认证')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  /** refresh token Cookie 是否只允许 HTTPS 传输 */
+  private get cookieSecure() {
+    const setting = this.config.get<boolean | string>('COOKIE_SECURE');
+    if (setting === undefined) {
+      return this.config.get('NODE_ENV') === 'production';
+    }
+    return String(setting).toLowerCase() === 'true';
+  }
+
+  constructor(
+    private readonly auth: AuthService,
+    private readonly config: ConfigService,
+  ) {}
+
+  /** 修改当前用户密码 */
+  @ApiOperation({ summary: '修改当前用户密码' })
+  @Put('password')
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() body: ChangePasswordDto,
+  ) {
+    await this.auth.changePassword(user.id, body.oldPassword, body.newPassword);
+    return null;
+  }
 
   /** 查询当前用户的按钮权限码 */
   @ApiOperation({ summary: '查询当前用户权限码' })
@@ -42,6 +70,7 @@ export class AuthController {
   @Public()
   async login(
     @Body() body: LoginDto,
+    @Ip() ip: string,
     @Res({ passthrough: true }) res: Response,
   ) {
     const username = String(body.username ?? '');
@@ -52,12 +81,13 @@ export class AuthController {
     const { user, accessToken, refreshToken } = await this.auth.login(
       username,
       password,
+      ip,
     );
     res.cookie(REFRESH_COOKIE, refreshToken, {
       httpOnly: true,
       path: '/',
       sameSite: 'lax',
-      secure: false,
+      secure: this.cookieSecure,
       maxAge: 1000 * 60 * 60 * 24 * 30,
     });
     return { ...this.auth.toProfile(user), accessToken };
@@ -90,7 +120,7 @@ export class AuthController {
       httpOnly: true,
       path: '/',
       sameSite: 'lax',
-      secure: false,
+      secure: this.cookieSecure,
       maxAge: 1000 * 60 * 60 * 24 * 30,
     });
     return accessToken;
@@ -109,13 +139,16 @@ export class UserInfoController {
   @ApiOperation({ summary: '查询当前登录用户信息' })
   @Get('info')
   async info(@CurrentUser() user: AuthUser) {
-    return {
-      userId: user.id,
-      username: user.username,
-      realName: user.name,
-      avatar: '',
-      roles: user.roles,
-      homePath: user.homePath,
-    };
+    return this.auth.getProfile(user.id);
+  }
+
+  /** 更新当前登录用户个人资料 */
+  @ApiOperation({ summary: '更新当前登录用户个人资料' })
+  @Put('profile')
+  async updateProfile(
+    @CurrentUser() user: AuthUser,
+    @Body() body: UpdateProfileDto,
+  ) {
+    return this.auth.updateProfile(user.id, body);
   }
 }

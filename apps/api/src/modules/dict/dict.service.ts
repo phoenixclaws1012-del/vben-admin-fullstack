@@ -137,7 +137,7 @@ export class DictService {
     const status = firstString(query.status);
     if (['0', '1'].includes(status))
       qb.andWhere('data.status = :status', { status: Number(status) });
-    qb.orderBy('data.sort', 'ASC');
+    qb.orderBy('data.sort', 'ASC').addOrderBy('data.id', 'ASC');
     const [items, total] = await qb
       .skip((page - 1) * pageSize)
       .take(pageSize)
@@ -210,7 +210,7 @@ export class DictService {
     const status = firstString(query.status);
     if (['0', '1'].includes(status))
       qb.andWhere('type.status = :status', { status: Number(status) });
-    qb.orderBy('type.create_time', 'ASC');
+    qb.orderBy('type.create_time', 'ASC').addOrderBy('type.id', 'ASC');
     const [items, total] = await qb
       .skip((page - 1) * pageSize)
       .take(pageSize)

@@ -12,7 +12,15 @@
     "remark": "Remark",
     "createTime": "Creation Time",
     "operation": "Operation",
-    "placeholder": "Search Department..."
+    "placeholder": "Search Department...",
+    "account": "Login account",
+    "accountHelp": "Used to sign in, must be unique",
+    "password": "Password",
+    "passwordHelp": "Required when creating; leave empty to keep unchanged when editing; users must change it on first login",
+    "passwordRule": "Password must be at least 8 characters and contain both letters and numbers",
+    "passwordRequired": "Please set an initial password",
+    "roles": "Roles",
+    "rolesPlaceholder": "Select roles"
   },
   "dict": {
     "title": "Dictionary",
@@ -43,7 +51,9 @@
     "createTime": "Create Time",
     "remark": "Remark",
     "operation": "Operation",
-    "parentDept": "Parent Department"
+    "parentDept": "Parent Department",
+    "sort": "Sort",
+    "sortHelp": "Sibling departments are sorted ascending by this value"
   },
   "menu": {
     "title": "Menu Management",
@@ -102,6 +112,47 @@
     "domCached": "Cache page DOM",
     "fullPathKey": "Use full path as tab key"
   },
+  "log": {
+    "title": "Log Management",
+    "list": "Operation Logs",
+    "username": "Account",
+    "name": "Operator",
+    "module": "Module",
+    "action": "Action",
+    "method": "Method",
+    "path": "Path",
+    "ip": "IP Address",
+    "status": "Status",
+    "httpStatus": "HTTP Status",
+    "duration": "Duration",
+    "params": "Request Params",
+    "errorMessage": "Error Message",
+    "createTime": "Operated At",
+    "operation": "Operation",
+    "detail": "Log Detail",
+    "clear": "Clear Logs",
+    "clearConfirm": "Clear all operation logs? This cannot be undone.",
+    "clearSuccess": "Operation logs cleared",
+    "emptyParams": "None",
+    "success": "Success",
+    "fail": "Failed",
+    "modules": {
+      "user": "Users",
+      "role": "Roles",
+      "menu": "Menus",
+      "dept": "Departments",
+      "dict": "Dictionaries",
+      "log": "Logs",
+      "auth": "Account Security",
+      "profile": "Profile"
+    },
+    "actions": {
+      "create": "Create",
+      "update": "Update",
+      "delete": "Delete",
+      "clear": "Clear"
+    }
+  },
   "role": {
     "title": "Role Management",
     "list": "Role List",
@@ -113,6 +164,20 @@
     "createTime": "Creation Time",
     "operation": "Operation",
     "permissions": "Permissions",
-    "setPermissions": "Permissions"
+    "setPermissions": "Permissions",
+    "code": "Role code",
+    "codeHelp": "Starts with a lowercase letter; letters, digits and underscores only. Cannot be changed after creation",
+    "codeFormat": "Role code must start with a lowercase letter and contain only lowercase letters, digits and underscores",
+    "dataScope": "Data Scope",
+    "dataScopeHelp": "Controls which department data this role can view and manage",
+    "dataScopes": {
+      "1": "All Data",
+      "2": "Custom Departments",
+      "3": "Own Department",
+      "4": "Own Department and Below",
+      "5": "Self Only"
+    },
+    "deptIds": "Visible Departments",
+    "deptIdsHelp": "Required only when the scope is custom departments"
   }
 }

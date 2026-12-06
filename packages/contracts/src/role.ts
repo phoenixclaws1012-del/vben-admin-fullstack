@@ -4,6 +4,9 @@ import type { Status } from './common';
  * 系统角色契约。
  */
 
+/** 数据范围：1 全部、2 自定义部门、3 本部门、4 本部门及以下、5 仅本人 */
+export type DataScope = 1 | 2 | 3 | 4 | 5;
+
 /** 角色 */
 export interface SystemRole {
   /** 角色 ID */
@@ -18,6 +21,10 @@ export interface SystemRole {
   remark: null | string;
   /** 授权的菜单/按钮 ID 列表 */
   permissions: string[];
+  /** 数据范围 */
+  dataScope: DataScope;
+  /** 自定义数据范围下的部门 ID 列表 */
+  deptIds: string[];
   /** 创建时间，ISO 字符串 */
   createTime: string;
 }
@@ -34,6 +41,10 @@ export interface CreateRoleInput {
   remark?: null | string;
   /** 授权 ID 列表 */
   permissions?: string[];
+  /** 数据范围，默认 5（仅本人） */
+  dataScope?: DataScope;
+  /** 自定义数据范围下的部门 ID 列表 */
+  deptIds?: string[];
 }
 
 /** 更新角色入参 */

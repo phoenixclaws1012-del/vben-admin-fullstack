@@ -1,4 +1,5 @@
 import type {
+  ChangePasswordParams,
   LoginParams as LoginParamsContract,
   LoginResult as LoginResultContract,
   RefreshTokenResult as RefreshTokenResultContract,
@@ -52,4 +53,11 @@ export async function logoutApi() {
  */
 export async function getAccessCodesApi() {
   return requestClient.get<string[]>('/auth/codes');
+}
+
+/**
+ * 修改当前用户密码
+ */
+export async function changePasswordApi(data: ChangePasswordParams) {
+  return requestClient.put('/auth/password', data);
 }

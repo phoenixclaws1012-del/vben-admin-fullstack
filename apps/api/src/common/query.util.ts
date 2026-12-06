@@ -18,12 +18,22 @@ export function firstString(value: QueryValue): string {
 /**
  * 取查询参数的首个整数值。
  *
+ * 兼容两类入参：原始查询字符串（如 `"20"`），以及经过 DTO
+ * `@Type(() => Number)` 转换后的数字（如 `20`）。
+ *
  * @param value 原始查询值
  * @param defaultValue 无法解析时使用的默认值
  */
 export function firstInt(value: QueryValue, defaultValue: number): number {
-  const parsed = Number.parseInt(firstString(value), 10);
-  return Number.isNaN(parsed) ? defaultValue : parsed;
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return Math.trunc(raw);
+  }
+  if (typeof raw === 'string') {
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isNaN(parsed) ? defaultValue : parsed;
+  }
+  return defaultValue;
 }
 
 /**

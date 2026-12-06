@@ -23,6 +23,21 @@ export class RoleEntity {
   @CreateDateColumn({ name: 'create_time', type: 'timestamptz' })
   createTime!: Date;
 
+  /**
+   * 数据范围：
+   * 1 全部数据、2 自定义部门、3 本部门、4 本部门及以下、5 仅本人
+   */
+  @Column({ name: 'data_scope', type: 'int', default: 5 })
+  dataScope!: number;
+
+  /** 自定义数据范围下的部门 ID 列表 */
+  @Column({
+    name: 'dept_ids',
+    type: 'jsonb',
+    default: () => "'[]'::jsonb",
+  })
+  deptIds!: string[];
+
   /** 角色主键（UUID） */
   @PrimaryGeneratedColumn('uuid')
   id!: string;

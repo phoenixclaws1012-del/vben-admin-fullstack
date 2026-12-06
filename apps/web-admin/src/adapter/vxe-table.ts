@@ -168,6 +168,8 @@ setupVbenVxeTable({
           renderMode,
           ...props
         } = rawProps ?? {};
+        // 操作列按钮支持通过 `auth` 声明权限码，无权限时直接不渲染
+        const { hasAccessByCodes } = useAccess();
         const defaultProps = { size: 'small', type: 'link', ...props };
         let align: string;
         switch (column.align) {
@@ -215,11 +217,22 @@ setupVbenVxeTable({
           .map((opt) => {
             const optBtn: Recordable<any> = {};
             Object.keys(opt).forEach((key) => {
+              // auth 仅用于权限过滤，不落到按钮 DOM 属性上
+              if (key === 'auth') return;
               optBtn[key] = isFunction(opt[key]) ? opt[key](row) : opt[key];
             });
             return optBtn;
           })
-          .filter((opt) => opt.show !== false);
+          .filter((opt, index) => {
+            if (opt.show === false) return false;
+            const origin = options?.[index];
+            const auth =
+              origin && !isString(origin)
+                ? (origin as Recordable<any>).auth
+                : undefined;
+            if (!auth) return true;
+            return hasAccessByCodes(Array.isArray(auth) ? auth : [auth]);
+          });
 
         function renderBtn(opt: Recordable<any>, listen = true) {
           return h(

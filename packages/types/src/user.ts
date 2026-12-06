@@ -12,6 +12,11 @@ interface UserInfo extends BasicUserInfo {
   homePath: string;
 
   /**
+   * 是否必须先修改初始密码
+   */
+  mustChangePassword?: boolean;
+
+  /**
    * accessToken
    */
   token: string;

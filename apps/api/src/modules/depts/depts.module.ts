@@ -1,13 +1,17 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { DataScopeModule } from '../data-scope/data-scope.module';
 import { UserEntity } from '../users/user.entity';
 import { DeptEntity } from './dept.entity';
 import { DeptsController } from './depts.controller';
 import { DeptsService } from './depts.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([DeptEntity, UserEntity])],
+  imports: [
+    TypeOrmModule.forFeature([DeptEntity, UserEntity]),
+    DataScopeModule,
+  ],
   controllers: [DeptsController],
   providers: [DeptsService],
   exports: [DeptsService],

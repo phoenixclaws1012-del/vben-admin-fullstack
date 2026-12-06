@@ -42,6 +42,16 @@ export class RedisService implements OnModuleDestroy {
   }
 
   /**
+   * 设置键的过期时间（秒）。
+   *
+   * @param key 缓存键
+   * @param seconds 过期秒数
+   */
+  async expire(key: string, seconds: number) {
+    await this.client.expire(key, seconds);
+  }
+
+  /**
    * 读取字符串值。
    *
    * @param key 缓存键

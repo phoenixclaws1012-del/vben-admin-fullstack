@@ -130,7 +130,7 @@ export class SeedService implements OnApplicationBootstrap {
   private async seedRoles() {
     if ((await this.roleRepo.count()) > 0) return;
     await this.roleRepo.save(
-      ROLE_SEED.map((item) => ({ ...item })) as RoleEntity[],
+      ROLE_SEED.map((item) => ({ ...item })) as unknown as RoleEntity[],
     );
     this.logger.log(`Seeded ${ROLE_SEED.length} roles`);
   }

@@ -1,0 +1,245 @@
+import type { AuthUser } from '../../common/current-user.decorator';
+
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository, SelectQueryBuilder } from 'typeorm';
+
+import { DeptEntity } from '../depts/dept.entity';
+import { RoleEntity } from '../roles/role.entity';
+
+/** 解析后的数据范围 */
+export interface ResolvedDataScope {
+  /** 是否可见全部数据 */
+  all: boolean;
+  /** 可见部门 ID；`all=false` 且 `selfOnly=false` 时，空数组表示无任何数据权限 */
+  deptIds: string[];
+  /** 是否只能查看本人数据 */
+  selfOnly: boolean;
+  /** 当前用户 ID，仅本人范围时使用 */
+  userId: string;
+}
+
+/**
+ * 数据权限服务。
+ *
+ * 根据用户角色上的数据范围（全部 / 自定义部门 / 本部门 / 本部门及以下 / 仅本人）
+ * 计算可见部门集合，并提供用户、部门查询与写操作的越权校验。
+ *
+ * 多角色取并集：任一角色为全部数据则可见全部；否则合并各部门范围；
+ * 只要存在部门范围，就不再退化为“仅本人”。
+ */
+@Injectable()
+export class DataScopeService {
+  constructor(
+    @InjectRepository(RoleEntity)
+    private readonly roleRepo: Repository<RoleEntity>,
+    @InjectRepository(DeptEntity)
+    private readonly deptRepo: Repository<DeptEntity>,
+  ) {}
+
+  /**
+   * 把数据范围应用到用户查询。
+   *
+   * @param qb 用户查询构造器
+   * @param alias 用户表别名
+   * @param scope 数据范围
+   * @returns 是否可能查到数据；`false` 表示无权限，应直接返回空结果
+   */
+  applyUserQuery(
+    qb: SelectQueryBuilder<any>,
+    alias: string,
+    scope: ResolvedDataScope,
+  ): boolean {
+    if (scope.all) return true;
+    if (scope.selfOnly) {
+      qb.andWhere(`${alias}.id = :dataScopeUserId`, {
+        dataScopeUserId: scope.userId,
+      });
+      return true;
+    }
+    if (scope.deptIds.length === 0) return false;
+    // 部门范围之外始终允许看到自己，避免自定义部门未包含本部门时列表里找不到自己
+    qb.andWhere(
+      `(${alias}.dept_id IN (:...dataScopeDeptIds) OR ${alias}.id = :dataScopeUserId)`,
+      {
+        dataScopeDeptIds: scope.deptIds,
+        dataScopeUserId: scope.userId,
+      },
+    );
+    return true;
+  }
+
+  /**
+   * 校验部门是否在数据范围内，越权时抛出 403。
+   *
+   * @param scope 数据范围
+   * @param deptId 部门 ID
+   * @param message 错误提示
+   */
+  assertDeptAccessible(
+    scope: ResolvedDataScope,
+    deptId: null | string | undefined,
+    message = '无权访问该部门',
+  ): void {
+    if (!this.canAccessDept(scope, deptId)) {
+      throw new ForbiddenException(message);
+    }
+  }
+
+  /**
+   * 校验目标用户是否在数据范围内，越权时抛出 403。
+   *
+   * @param scope 数据范围
+   * @param user 目标用户
+   * @param message 错误提示
+   */
+  assertUserAccessible(
+    scope: ResolvedDataScope,
+    user: { deptId?: null | string; id: string },
+    message = '无权操作该用户',
+  ): void {
+    if (!this.canAccessUser(scope, user)) {
+      throw new ForbiddenException(message);
+    }
+  }
+
+  /**
+   * 判断当前范围能否访问指定部门。
+   *
+   * @param scope 数据范围
+   * @param deptId 部门 ID
+   */
+  canAccessDept(scope: ResolvedDataScope, deptId?: null | string): boolean {
+    if (scope.all) return true;
+    if (!deptId) return false;
+    return scope.deptIds.includes(deptId);
+  }
+
+  /**
+   * 判断当前范围能否管理指定用户。
+   *
+   * 本人始终可以管理自己；部门范围按用户所属部门判断。
+   *
+   * @param scope 数据范围
+   * @param user 目标用户
+   */
+  canAccessUser(
+    scope: ResolvedDataScope,
+    user: { deptId?: null | string; id: string },
+  ): boolean {
+    if (scope.all) return true;
+    if (user.id === scope.userId) return true;
+    if (scope.selfOnly) return false;
+    return !!user.deptId && scope.deptIds.includes(user.deptId);
+  }
+
+  /**
+   * 计算指定用户的数据范围。
+   *
+   * @param operator 当前登录用户
+   */
+  async resolve(
+    operator: Pick<AuthUser, 'deptId' | 'id' | 'roles'>,
+  ): Promise<ResolvedDataScope> {
+    const userId = operator?.id ?? '';
+    const noAccess: ResolvedDataScope = {
+      all: false,
+      deptIds: [],
+      selfOnly: false,
+      userId,
+    };
+    if (!userId) return noAccess;
+
+    const codes = operator.roles ?? [];
+    if (codes.includes('super')) {
+      return { all: true, deptIds: [], selfOnly: false, userId };
+    }
+    if (codes.length === 0) return noAccess;
+
+    const roles = await this.roleRepo.find({
+      where: { code: In(codes), status: 1 },
+    });
+    if (roles.length === 0) return noAccess;
+    if (roles.some((role) => Number(role.dataScope) === 1)) {
+      return { all: true, deptIds: [], selfOnly: false, userId };
+    }
+
+    const deptIds = new Set<string>();
+    let deptScoped = false;
+    let selfOnly = false;
+
+    for (const role of roles) {
+      switch (Number(role.dataScope)) {
+        case 2: {
+          deptScoped = true;
+          for (const id of role.deptIds ?? []) deptIds.add(String(id));
+          break;
+        }
+        case 3: {
+          deptScoped = true;
+          if (operator.deptId) deptIds.add(operator.deptId);
+          break;
+        }
+        case 4: {
+          deptScoped = true;
+          if (operator.deptId) {
+            deptIds.add(operator.deptId);
+            const descendants = await this.descendantIds(operator.deptId);
+            for (const id of descendants) deptIds.add(id);
+          }
+          break;
+        }
+        case 5: {
+          selfOnly = true;
+          break;
+        }
+      }
+    }
+
+    if (deptScoped) {
+      // 部门范围为空（例如用户没有部门）时退化为仅本人，避免完全看不到自己
+      if (deptIds.size === 0) {
+        return { all: false, deptIds: [], selfOnly: true, userId };
+      }
+      return {
+        all: false,
+        deptIds: [...deptIds],
+        selfOnly: false,
+        userId,
+      };
+    }
+    if (selfOnly) {
+      return { all: false, deptIds: [], selfOnly: true, userId };
+    }
+    return noAccess;
+  }
+
+  /**
+   * 查询指定部门的全部下级部门 ID（不含自身）。
+   *
+   * @param rootId 根部门 ID
+   */
+  private async descendantIds(rootId: string): Promise<string[]> {
+    const rows = await this.deptRepo.find({ select: ['id', 'pid'] });
+    const children = new Map<string, string[]>();
+    for (const row of rows) {
+      if (!row.pid) continue;
+      const list = children.get(row.pid) ?? [];
+      list.push(row.id);
+      children.set(row.pid, list);
+    }
+
+    const result: string[] = [];
+    const queue = [...(children.get(rootId) ?? [])];
+    const visited = new Set<string>([rootId]);
+    while (queue.length > 0) {
+      const id = queue.shift();
+      if (id === undefined) break;
+      if (visited.has(id)) continue;
+      visited.add(id);
+      result.push(id);
+      queue.push(...(children.get(id) ?? []));
+    }
+    return result;
+  }
+}

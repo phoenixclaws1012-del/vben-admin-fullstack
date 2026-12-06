@@ -56,4 +56,10 @@ export class UserListQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   status?: string;
+
+  /** 登录账号，模糊匹配 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  username?: string;
 }

@@ -9,6 +9,16 @@ describe('query.util', () => {
   it('parses integers with fallback', () => {
     expect(firstInt('12', 1)).toBe(12);
     expect(firstInt('abc', 7)).toBe(7);
+    // DTO 开启 transform 后分页参数会变成 number
+    expect(firstInt(12, 1)).toBe(12);
+    expect(firstInt(12.9, 1)).toBe(12);
+  });
+
+  it('clamps paging values passed as numbers', () => {
+    expect(parsePaging(2, 3, 20, 100)).toEqual({
+      page: 2,
+      pageSize: 3,
+    });
   });
 
   it('parses booleans', () => {

@@ -8,9 +8,16 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+
+import {
+  PASSWORD_PATTERN,
+  PASSWORD_POLICY_MESSAGE,
+} from '../../../common/password-policy';
 
 /**
  * 创建用户参数。
@@ -20,6 +27,7 @@ export class CreateUserDto implements CreateUserInput {
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
   @IsString()
+  @IsUUID('all')
   deptId?: null | string;
 
   /** 性别：0 未知、1 男、2 女 */
@@ -44,13 +52,12 @@ export class CreateUserDto implements CreateUserInput {
   @MinLength(1)
   name!: string;
 
-  /** 登录密码；不传时默认 123456 */
-  @ApiPropertyOptional({ example: '123456' })
-  @IsOptional()
+  /** 初始登录密码，创建后首次登录必须修改 */
+  @ApiProperty({ example: 'InitPass123' })
   @IsString()
+  @Matches(PASSWORD_PATTERN, { message: PASSWORD_POLICY_MESSAGE })
   @MaxLength(64)
-  @MinLength(6)
-  password?: string;
+  password!: string;
 
   /** 备注 */
   @ApiPropertyOptional({ nullable: true })
