@@ -1,0 +1,41 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+dist.zip
+.output/
+.nitro/
+.turbo/
+*.tsbuildinfo
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# editor / os
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# test
+coverage/
+playwright-report/
+test-results/
+
+# runtime uploads
+apps/backend/uploads/
+
+# misc
+*.local
+.eslintcache
+.oxlintcache

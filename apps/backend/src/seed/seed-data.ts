@@ -1,0 +1,423 @@
+/* 初始化数据：等价于原 backend-mock 的 MOCK_* 数据，落在 PostgreSQL 中 */
+
+export interface MenuSeedNode {
+  id: string;
+  pid?: null | string;
+  name: string;
+  path?: string;
+  component?: string;
+  redirect?: string;
+  type: 'button' | 'catalog' | 'embedded' | 'link' | 'menu';
+  authCode?: string;
+  status?: number;
+  meta?: Record<string, any>;
+  children?: MenuSeedNode[];
+}
+
+const buttons = (
+  parentId: string,
+  prefix: string,
+  codes: [string, string, string],
+): MenuSeedNode[] => {
+  const actions = [
+    ['Create', 'common.create'],
+    ['Edit', 'common.edit'],
+    ['Delete', 'common.delete'],
+  ] as const;
+  return actions.map(([action, title], index) => ({
+    id: `${parentId}0${index + 1}`,
+    pid: parentId,
+    name: `${prefix}${action}`,
+    type: 'button' as const,
+    authCode: codes[index],
+    status: 1,
+    meta: { title },
+  }));
+};
+
+export const MENU_SEED: MenuSeedNode[] = [
+  {
+    id: '1',
+    name: 'Dashboard',
+    path: '/dashboard',
+    redirect: '/dashboard/analytics',
+    type: 'catalog',
+    status: 1,
+    meta: {
+      icon: 'lucide:layout-dashboard',
+      order: -1,
+      title: 'page.dashboard.title',
+    },
+    children: [
+      {
+        id: '101',
+        pid: '1',
+        name: 'Analytics',
+        path: 'analytics',
+        component: '/dashboard/analytics/index',
+        type: 'menu',
+        status: 1,
+        meta: {
+          affixTab: true,
+          icon: 'lucide:area-chart',
+          keepAlive: true,
+          title: 'page.dashboard.analytics',
+        },
+      },
+      {
+        id: '102',
+        pid: '1',
+        name: 'Workspace',
+        path: 'workspace',
+        component: '/dashboard/workspace/index',
+        type: 'menu',
+        status: 1,
+        meta: {
+          icon: 'carbon:workspace',
+          title: 'page.dashboard.workspace',
+        },
+      },
+    ],
+  },
+  {
+    id: '2',
+    name: 'System',
+    path: '/system',
+    type: 'catalog',
+    status: 1,
+    meta: {
+      badge: 'new',
+      badgeType: 'normal',
+      badgeVariants: 'primary',
+      icon: 'carbon:settings',
+      order: 9997,
+      title: 'system.title',
+    },
+    children: [
+      {
+        id: '204',
+        pid: '2',
+        name: 'SystemUser',
+        path: '/system/user',
+        component: '/system/user/list',
+        type: 'menu',
+        authCode: 'System:User:List',
+        status: 1,
+        meta: { icon: 'mdi:user', order: 1, title: 'system.user.title' },
+        children: buttons('204', 'SystemUser', [
+          'System:User:Create',
+          'System:User:Edit',
+          'System:User:Delete',
+        ]),
+      },
+      {
+        id: '205',
+        pid: '2',
+        name: 'SystemRole',
+        path: '/system/role',
+        component: '/system/role/list',
+        type: 'menu',
+        authCode: 'System:Role:List',
+        status: 1,
+        meta: {
+          icon: 'mdi:account-group',
+          order: 2,
+          title: 'system.role.title',
+        },
+        children: buttons('205', 'SystemRole', [
+          'System:Role:Create',
+          'System:Role:Edit',
+          'System:Role:Delete',
+        ]),
+      },
+      {
+        id: '201',
+        pid: '2',
+        name: 'SystemMenu',
+        path: '/system/menu',
+        component: '/system/menu/list',
+        type: 'menu',
+        authCode: 'System:Menu:List',
+        status: 1,
+        meta: { icon: 'mdi:menu', order: 3, title: 'system.menu.title' },
+        children: buttons('201', 'SystemMenu', [
+          'System:Menu:Create',
+          'System:Menu:Edit',
+          'System:Menu:Delete',
+        ]),
+      },
+      {
+        id: '202',
+        pid: '2',
+        name: 'SystemDept',
+        path: '/system/dept',
+        component: '/system/dept/list',
+        type: 'menu',
+        authCode: 'System:Dept:List',
+        status: 1,
+        meta: {
+          icon: 'charm:organisation',
+          order: 4,
+          title: 'system.dept.title',
+        },
+        children: buttons('202', 'SystemDept', [
+          'System:Dept:Create',
+          'System:Dept:Edit',
+          'System:Dept:Delete',
+        ]),
+      },
+      {
+        id: '203',
+        pid: '2',
+        name: 'SystemDict',
+        path: '/system/dict',
+        component: '/system/dict/list',
+        type: 'menu',
+        authCode: 'System:Dict:List',
+        status: 1,
+        meta: {
+          icon: 'mdi:book-cog-outline',
+          order: 5,
+          title: 'system.dict.title',
+        },
+        children: buttons('203', 'SystemDict', [
+          'System:Dict:Create',
+          'System:Dict:Edit',
+          'System:Dict:Delete',
+        ]),
+      },
+      {
+        id: '206',
+        pid: '2',
+        name: 'SystemDictData',
+        path: '/system/dict/data/:code',
+        component: '/system/dict/data',
+        type: 'menu',
+        authCode: 'System:Dict:Data',
+        status: 1,
+        meta: {
+          activePath: '/system/dict',
+          hideInMenu: true,
+          order: 6,
+          title: 'system.dict.dataTitle',
+        },
+      },
+    ],
+  },
+];
+
+export const DEPT_SEED = [
+  {
+    id: '11111111-1111-4111-8111-111111111101',
+    pid: null,
+    name: '总部',
+    sort: 0,
+    status: 1,
+    remark: '集团总部',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111102',
+    pid: '11111111-1111-4111-8111-111111111101',
+    name: '研发中心',
+    sort: 1,
+    status: 1,
+    remark: '产品研发',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111103',
+    pid: '11111111-1111-4111-8111-111111111101',
+    name: '产品设计部',
+    sort: 2,
+    status: 1,
+    remark: '产品与设计',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111104',
+    pid: '11111111-1111-4111-8111-111111111101',
+    name: '市场运营部',
+    sort: 3,
+    status: 1,
+    remark: '市场推广与运营',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111105',
+    pid: '11111111-1111-4111-8111-111111111101',
+    name: '财务部',
+    sort: 4,
+    status: 1,
+    remark: '财务管理',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111106',
+    pid: '11111111-1111-4111-8111-111111111102',
+    name: '前端组',
+    sort: 1,
+    status: 1,
+    remark: 'Web 前端',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111107',
+    pid: '11111111-1111-4111-8111-111111111102',
+    name: '后端组',
+    sort: 2,
+    status: 1,
+    remark: '服务端',
+  },
+  {
+    id: '11111111-1111-4111-8111-111111111108',
+    pid: '11111111-1111-4111-8111-111111111102',
+    name: '测试组',
+    sort: 3,
+    status: 1,
+    remark: '质量保障',
+  },
+];
+
+const LIST_IDS = ['1', '101', '102', '2', '201', '202', '203', '204', '205', '206'];
+
+export const ROLE_SEED = [
+  {
+    code: 'super',
+    name: '超级管理员',
+    status: 1,
+    remark: '拥有全部菜单与按钮权限',
+    permissions: ['*'],
+  },
+  {
+    code: 'admin',
+    name: '管理员',
+    status: 1,
+    remark: '拥有系统管理查看与编辑权限',
+    permissions: [
+      ...LIST_IDS,
+      '20102',
+      '20103',
+      '20202',
+      '20302',
+      '20402',
+      '20502',
+    ],
+  },
+  {
+    code: 'user',
+    name: '普通用户',
+    status: 1,
+    remark: '仅可访问仪表盘',
+    permissions: ['1', '101', '102'],
+  },
+  {
+    code: 'guest',
+    name: '访客',
+    status: 1,
+    remark: '仅可访问工作台',
+    permissions: ['1', '102'],
+  },
+];
+
+export const USER_SEED = [
+  {
+    username: 'vben',
+    name: 'Vben',
+    roles: ['super'],
+    homePath: '/dashboard/workspace',
+    deptId: '11111111-1111-4111-8111-111111111101',
+    gender: 1,
+    status: 1,
+    remark: '内置超级管理员',
+  },
+  {
+    username: 'admin',
+    name: 'Admin',
+    roles: ['admin'],
+    homePath: '/dashboard/workspace',
+    deptId: '11111111-1111-4111-8111-111111111102',
+    gender: 1,
+    status: 1,
+    remark: '系统管理员',
+  },
+  {
+    username: 'jack',
+    name: 'Jack',
+    roles: ['user'],
+    homePath: '/dashboard/analytics',
+    deptId: '11111111-1111-4111-8111-111111111106',
+    gender: 1,
+    status: 1,
+    remark: '普通用户',
+  },
+];
+
+const demoProfiles: Array<[string, string, number]> = [
+  ['zhangwei', '张伟', 1],
+  ['lina', '李娜', 0],
+  ['wangqiang', '王强', 1],
+  ['liuyang', '刘洋', 1],
+  ['chenjing', '陈静', 0],
+  ['yangfan', '杨帆', 1],
+  ['zhaolei', '赵磊', 1],
+  ['zhoumin', '周敏', 0],
+  ['wuhao', '吴昊', 1],
+  ['xulei', '徐蕾', 0],
+  ['sunhao', '孙浩', 1],
+  ['mali', '马丽', 0],
+  ['zhupeng', '朱鹏', 1],
+  ['huxue', '胡雪', 0],
+  ['guoliang', '郭亮', 1],
+  ['hexin', '何欣', 0],
+  ['gaoyuan', '高远', 1],
+];
+
+const deptIds = DEPT_SEED.map((item) => item.id);
+
+export const DEMO_USER_SEED = demoProfiles.map(([username, name, gender], index) => ({
+  username,
+  name,
+  gender,
+  roles: ['user'],
+  homePath: '/dashboard/workspace',
+  deptId: deptIds[(index % (deptIds.length - 1)) + 1],
+  status: index % 7 === 6 ? 0 : 1,
+  remark: index % 3 === 0 ? '演示账号' : '',
+}));
+
+export const DICT_SEED = [
+  {
+    name: '用户性别',
+    code: 'user_gender',
+    status: 1,
+    remark: '用户性别字典',
+    data: [
+      { label: '男', value: '1', sort: 1, status: 1, color: null },
+      { label: '女', value: '0', sort: 2, status: 1, color: null },
+      { label: '未知', value: '2', sort: 3, status: 1, color: null },
+    ],
+  },
+  {
+    name: '通用状态',
+    code: 'common_status',
+    status: 1,
+    remark: '启用/禁用',
+    data: [
+      { label: '启用', value: '1', sort: 1, status: 1, color: 'success' },
+      { label: '禁用', value: '0', sort: 2, status: 1, color: 'error' },
+    ],
+  },
+  {
+    name: '是否',
+    code: 'yes_no',
+    status: 1,
+    remark: '是否选项',
+    data: [
+      { label: '是', value: '1', sort: 1, status: 1, color: null },
+      { label: '否', value: '0', sort: 2, status: 1, color: null },
+    ],
+  },
+];
+
+export const TIME_ZONE_OPTIONS = [
+  { offset: -5, timezone: 'America/New_York' },
+  { offset: 0, timezone: 'Europe/London' },
+  { offset: 8, timezone: 'Asia/Shanghai' },
+  { offset: 9, timezone: 'Asia/Tokyo' },
+  { offset: 9, timezone: 'Asia/Seoul' },
+];
