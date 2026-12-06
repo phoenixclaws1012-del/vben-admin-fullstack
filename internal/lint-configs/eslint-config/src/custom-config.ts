@@ -126,7 +126,7 @@ const customConfig: Linter.Config[] = [
   },
   // 后端模拟代码，不需要太多规则
   {
-    files: ['apps/backend/**/**', 'docs/**/**'],
+    files: ['apps/api/**/**', 'docs/**/**'],
     rules: {
       'no-console': 'off',
     },

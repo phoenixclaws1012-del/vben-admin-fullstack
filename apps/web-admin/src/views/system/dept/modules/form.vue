@@ -45,8 +45,8 @@ const [Modal, modalApi] = useVbenModal<DeptModalData>({
       const data = await formApi.getValues();
       try {
         await (formData.value?.id
-          ? updateDept(formData.value.id, data)
-          : createDept(data));
+          ? updateDept(formData.value.id, data as SystemDeptApi.UpdateDeptInput)
+          : createDept(data as SystemDeptApi.CreateDeptInput));
         modalApi.close();
         emit('success');
       } finally {
@@ -61,7 +61,7 @@ const [Modal, modalApi] = useVbenModal<DeptModalData>({
         formData.value = 'id' in data ? data : undefined;
         const formValues = {
           ...data,
-          ...(data.pid === 0 ? { pid: undefined } : {}),
+          ...(data.pid ? {} : { pid: undefined }),
         };
         formApi.setValues(formValues);
       } else {

@@ -1,0 +1,66 @@
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+
+/**
+ * 系统用户。
+ *
+ * 对应表 `sys_user`，保存登录账号、基础资料以及该用户拥有的角色编码。
+ * 密码字段默认不参与查询，登录时需显式 `addSelect`。
+ */
+@Entity('sys_user')
+export class UserEntity {
+  /** 创建时间 */
+  @CreateDateColumn({ name: 'create_time', type: 'timestamptz' })
+  createTime!: Date;
+
+  /** 所属部门 ID，可为空 */
+  @Column({ name: 'dept_id', type: 'varchar', length: 64, nullable: true })
+  deptId!: null | string;
+
+  /** 性别：0 未知、1 男、2 女 */
+  @Column({ type: 'int', default: 0 })
+  gender!: number;
+
+  /** 登录后的默认首页 */
+  @Column({
+    name: 'home_path',
+    type: 'varchar',
+    length: 255,
+    default: '/dashboard/workspace',
+  })
+  homePath!: string;
+
+  /** 用户主键（UUID） */
+  @PrimaryGeneratedColumn('uuid')
+  id!: string;
+
+  /** 用户昵称/姓名 */
+  @Column({ type: 'varchar', length: 64 })
+  name!: string;
+
+  /** bcrypt 加密后的密码，查询时默认不返回 */
+  @Column({ type: 'varchar', length: 128, select: false })
+  password!: string;
+
+  /** 备注 */
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  remark!: null | string;
+
+  /** 角色编码列表，例如 `['super']`、`['admin']` */
+  @Column({ type: 'jsonb', default: () => "'[]'::jsonb" })
+  roles!: string[];
+
+  /** 状态：1 启用、0 禁用。禁用后不能登录 */
+  @Column({ type: 'int', default: 1 })
+  status!: number;
+
+  /** 登录用户名，全局唯一 */
+  @Column({ type: 'varchar', length: 64 })
+  @Index({ unique: true })
+  username!: string;
+}

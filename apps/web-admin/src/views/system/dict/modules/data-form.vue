@@ -44,10 +44,14 @@ const [Modal, modalApi] = useVbenModal<DictDataModalData>({
       SystemDictApi.SystemDictData,
       'createTime' | 'id'
     >;
+    const payload = {
+      ...values,
+      value: String(values.value),
+    };
     try {
       await (formData.value?.id
-        ? updateDictData(formData.value.id, values)
-        : createDictData(values));
+        ? updateDictData(formData.value.id, payload)
+        : createDictData(payload));
       dictStore.refreshDict(values.dictCode);
       modalApi.close();
       emit('success');

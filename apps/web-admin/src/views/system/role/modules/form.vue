@@ -38,7 +38,10 @@ const [Drawer, drawerApi] = useVbenDrawer<null | SystemRoleApi.SystemRole>({
     if (!valid) return;
     const values = await formApi.getValues();
     drawerApi.lock();
-    (id.value ? updateRole(id.value, values) : createRole(values))
+    (id.value
+      ? updateRole(id.value, values as SystemRoleApi.UpdateRoleInput)
+      : createRole(values as SystemRoleApi.CreateRoleInput)
+    )
       .then(() => {
         emits('success');
         drawerApi.close();

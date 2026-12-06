@@ -37,7 +37,10 @@ const [Drawer, drawerApi] = useVbenDrawer<null | SystemUserApi.SystemUser>({
     if (!valid) return;
     const values = await formApi.getValues();
     drawerApi.lock();
-    (id.value ? updateUser(id.value, values) : createUser(values))
+    (id.value
+      ? updateUser(id.value, values as SystemUserApi.UpdateUserInput)
+      : createUser(values as SystemUserApi.CreateUserInput)
+    )
       .then(() => {
         emits('success');
         drawerApi.close();

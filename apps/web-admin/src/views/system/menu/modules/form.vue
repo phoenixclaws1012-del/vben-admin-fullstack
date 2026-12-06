@@ -196,7 +196,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Input',
     dependencies: {
       show: (values) => {
-        return ['catalog', 'embedded', 'menu'].includes(values.type);
+        return ['catalog', 'embedded', 'menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -223,7 +223,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Input',
     dependencies: {
       show: (values) => {
-        return ['catalog', 'embedded', 'menu'].includes(values.type);
+        return ['catalog', 'embedded', 'menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -251,7 +251,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Input',
     dependencies: {
       show: (values) => {
-        return ['embedded', 'menu'].includes(values.type);
+        return ['embedded', 'menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -274,7 +274,9 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     },
     dependencies: {
       show: (values) => {
-        return ['catalog', 'embedded', 'link', 'menu'].includes(values.type);
+        return ['catalog', 'embedded', 'link', 'menu'].includes(
+          values.type ?? '',
+        );
       },
       triggerFields: ['type'],
     },
@@ -288,7 +290,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     },
     dependencies: {
       show: (values) => {
-        return ['catalog', 'embedded', 'menu'].includes(values.type);
+        return ['catalog', 'embedded', 'menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -321,7 +323,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Input',
     dependencies: {
       show: (values) => {
-        return ['embedded', 'link'].includes(values.type);
+        return ['embedded', 'link'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -336,7 +338,9 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
         return values.type === 'button' ? 'required' : null;
       },
       show: (values) => {
-        return ['button', 'catalog', 'embedded', 'menu'].includes(values.type);
+        return ['button', 'catalog', 'embedded', 'menu'].includes(
+          values.type ?? '',
+        );
       },
       triggerFields: ['type'],
     },
@@ -417,7 +421,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Divider',
     dependencies: {
       show: (values) => {
-        return !['button', 'link'].includes(values.type);
+        return !['button', 'link'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -434,7 +438,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Checkbox',
     dependencies: {
       show: (values) => {
-        return ['menu'].includes(values.type);
+        return ['menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -449,7 +453,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Checkbox',
     dependencies: {
       show: (values) => {
-        return ['embedded', 'menu'].includes(values.type);
+        return ['embedded', 'menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -464,7 +468,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Checkbox',
     dependencies: {
       show: (values) => {
-        return !['button'].includes(values.type);
+        return !['button'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -479,7 +483,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Checkbox',
     dependencies: {
       show: (values) => {
-        return ['catalog', 'menu'].includes(values.type);
+        return ['catalog', 'menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -494,7 +498,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Checkbox',
     dependencies: {
       show: (values) => {
-        return !['button', 'link'].includes(values.type);
+        return !['button', 'link'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -509,7 +513,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Checkbox',
     dependencies: {
       show: (values) => {
-        return !['button', 'link'].includes(values.type);
+        return !['button', 'link'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -529,7 +533,8 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     dependencies: {
       show: (values) => {
         return (
-          ['embedded', 'menu'].includes(values.type) && !!values.meta?.affixTab
+          ['embedded', 'menu'].includes(values.type ?? '') &&
+          !!values.meta?.affixTab
         );
       },
       triggerFields: ['meta.affixTab', 'type'],
@@ -556,7 +561,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Checkbox',
     dependencies: {
       show: (values) => {
-        return ['embedded', 'link', 'menu'].includes(values.type);
+        return ['embedded', 'link', 'menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -576,7 +581,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     },
     dependencies: {
       show: (values) => {
-        return ['embedded', 'link', 'menu'].includes(values.type);
+        return ['embedded', 'link', 'menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -591,7 +596,9 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
           if (!value) return true;
           try {
             const parsed = JSON.parse(value);
-            return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed);
+            return (
+              !!parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+            );
           } catch {
             return false;
           }
@@ -618,7 +625,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Checkbox',
     dependencies: {
       show: (values) => {
-        return ['catalog', 'menu'].includes(values.type);
+        return ['catalog', 'menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -633,7 +640,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     component: 'Checkbox',
     dependencies: {
       show: (values) => {
-        return ['embedded', 'menu'].includes(values.type);
+        return ['embedded', 'menu'].includes(values.type ?? '');
       },
       triggerFields: ['type'],
     },
@@ -697,7 +704,7 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
     dependencies: {
       show: (values) => {
         return (
-          ['embedded', 'menu'].includes(values.type) &&
+          ['embedded', 'menu'].includes(values.type ?? '') &&
           !!values.meta?.activePath
         );
       },
@@ -710,7 +717,6 @@ const schema: VbenFormSchema<MenuFormValues>[] = [
       };
     },
   },
-
 ];
 
 const breakpoints = useBreakpoints(breakpointsTailwind);

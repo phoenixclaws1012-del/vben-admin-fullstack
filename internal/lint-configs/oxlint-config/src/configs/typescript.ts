@@ -14,7 +14,7 @@ const typescript: OxlintConfig = {
     'typescript/no-dynamic-delete': 'error',
     'typescript/no-empty-object-type': 'error',
     'typescript/no-extra-non-null-assertion': 'error',
-    'typescript/no-extraneous-class': 'error',
+    'typescript/no-extraneous-class': ['error', { allowWithDecorator: true }],
     'typescript/no-invalid-void-type': 'error',
     'typescript/no-misused-new': 'error',
     'typescript/no-non-null-asserted-nullish-coalescing': 'error',

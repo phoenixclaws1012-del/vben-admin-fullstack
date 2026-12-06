@@ -1,0 +1,52 @@
+import type { Status } from './common';
+
+/**
+ * 系统角色契约。
+ */
+
+/** 角色 */
+export interface SystemRole {
+  /** 角色 ID */
+  id: string;
+  /** 角色名称 */
+  name: string;
+  /** 角色编码 */
+  code: string;
+  /** 状态 */
+  status: Status;
+  /** 备注 */
+  remark: null | string;
+  /** 授权的菜单/按钮 ID 列表 */
+  permissions: string[];
+  /** 创建时间，ISO 字符串 */
+  createTime: string;
+}
+
+/** 创建角色入参 */
+export interface CreateRoleInput {
+  /** 角色名称 */
+  name: string;
+  /** 角色编码；不传时后端自动生成 */
+  code?: string;
+  /** 状态 */
+  status?: Status;
+  /** 备注 */
+  remark?: null | string;
+  /** 授权 ID 列表 */
+  permissions?: string[];
+}
+
+/** 更新角色入参 */
+export type UpdateRoleInput = Partial<CreateRoleInput>;
+
+/** 角色列表查询参数 */
+export interface RoleListQuery {
+  page?: number;
+  pageSize?: number;
+  name?: string;
+  id?: string;
+  remark?: string;
+  status?: string;
+  startTime?: string;
+  endTime?: string;
+}

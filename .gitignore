@@ -33,7 +33,7 @@ playwright-report/
 test-results/
 
 # runtime uploads
-apps/backend/uploads/
+apps/api/uploads/
 
 # misc
 *.local

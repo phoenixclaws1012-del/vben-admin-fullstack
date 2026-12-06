@@ -126,10 +126,10 @@ export function useDescriptionItems(
   return [
     { label: $t('system.user.name'), content: row?.name },
     { label: $t('system.user.id'), content: row?.id },
-    { label: $t('system.user.dept'), content: row?.deptId },
+    { label: $t('system.user.dept'), content: row?.deptId ?? '' },
     {
       label: $t('system.user.gender'),
-      content: dictStore.getDictLabel(USER_GENDER_CODE, row?.gender),
+      content: dictStore.getDictLabel(USER_GENDER_CODE, row?.gender ?? 0) ?? '',
     },
     {
       label: $t('system.user.status'),
@@ -146,7 +146,7 @@ export function useDescriptionItems(
         ),
     },
     { label: $t('system.user.createTime'), content: row?.createTime },
-    { label: $t('system.user.remark'), content: row?.remark },
+    { label: $t('system.user.remark'), content: row?.remark ?? '' },
   ];
 }
 

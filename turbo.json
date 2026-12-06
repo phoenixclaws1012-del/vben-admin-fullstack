@@ -30,7 +30,7 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
-    "@vben/backend#build": {
+    "@vben/api#build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },

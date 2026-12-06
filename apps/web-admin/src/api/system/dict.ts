@@ -1,30 +1,22 @@
+import type {
+  CreateDictDataInput as CreateDictDataContract,
+  CreateDictTypeInput as CreateDictTypeContract,
+  DictData as DictDataContract,
+  DictType as DictTypeContract,
+  UpdateDictDataInput as UpdateDictDataContract,
+  UpdateDictTypeInput as UpdateDictTypeContract,
+} from '@vben/contracts';
 import type { Recordable } from '@vben/types';
 
 import { requestClient } from '#/api/request';
 
 export namespace SystemDictApi {
-  export interface SystemDictType {
-    [key: string]: any;
-    code: string;
-    createTime?: string;
-    id: string;
-    name: string;
-    remark?: string;
-    status: 0 | 1;
-  }
-
-  export interface SystemDictData {
-    [key: string]: any;
-    color?: string;
-    createTime?: string;
-    dictCode: string;
-    id: string;
-    label: string;
-    remark?: string;
-    sort: number;
-    status: 0 | 1;
-    value: number | string;
-  }
+  export type SystemDictType = DictTypeContract;
+  export type SystemDictData = DictDataContract;
+  export type CreateDictTypeInput = CreateDictTypeContract;
+  export type UpdateDictTypeInput = UpdateDictTypeContract;
+  export type CreateDictDataInput = CreateDictDataContract;
+  export type UpdateDictDataInput = UpdateDictDataContract;
 }
 
 /**
@@ -41,9 +33,7 @@ async function getDictTypeList(params: Recordable<any>) {
  * 创建字典类型
  * @param data 字典类型数据
  */
-async function createDictType(
-  data: Omit<SystemDictApi.SystemDictType, 'createTime' | 'id'>,
-) {
+async function createDictType(data: SystemDictApi.CreateDictTypeInput) {
   return requestClient.post('/system/dict/type', data);
 }
 
@@ -54,7 +44,7 @@ async function createDictType(
  */
 async function updateDictType(
   id: string,
-  data: Omit<SystemDictApi.SystemDictType, 'createTime' | 'id'>,
+  data: SystemDictApi.UpdateDictTypeInput,
 ) {
   return requestClient.put(`/system/dict/type/${id}`, data);
 }
@@ -95,9 +85,7 @@ async function getDictDataList(params: Recordable<any>) {
  * 创建字典数据
  * @param data 字典数据
  */
-async function createDictData(
-  data: Omit<SystemDictApi.SystemDictData, 'createTime' | 'id'>,
-) {
+async function createDictData(data: SystemDictApi.CreateDictDataInput) {
   return requestClient.post('/system/dict/data', data);
 }
 
@@ -108,7 +96,7 @@ async function createDictData(
  */
 async function updateDictData(
   id: string,
-  data: Omit<SystemDictApi.SystemDictData, 'createTime' | 'id'>,
+  data: SystemDictApi.UpdateDictDataInput,
 ) {
   return requestClient.put(`/system/dict/data/${id}`, data);
 }

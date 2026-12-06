@@ -19,4 +19,15 @@ export default defineConfig({
   env: oxlintEnv,
   globals: oxlintGlobals,
   settings: tailwindcssSettings,
+  overrides: [
+    {
+      // Nest 服务会把 TypeORM 实体展开成普通对象返回，DTO 已做运行时校验，
+      // 这里保留显式 String/Number 兜底，避免前端规则误报。
+      files: ['apps/api/**/*.ts'],
+      rules: {
+        'typescript/no-misused-spread': 'off',
+        'typescript/no-unnecessary-type-conversion': 'off',
+      },
+    },
+  ],
 });

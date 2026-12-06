@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/coverage
+**/.turbo
+**/.git
+**/.DS_Store
+**/*.log
+apps/api/uploads
+
+**/.env
+**/.env.*

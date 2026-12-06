@@ -1,0 +1,149 @@
+import type { MenuSeedNode } from './seed-data';
+
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import * as bcrypt from 'bcryptjs';
+import { Repository } from 'typeorm';
+
+import { DeptEntity } from '../modules/depts/dept.entity';
+import { DictDataEntity } from '../modules/dict/dict-data.entity';
+import { DictTypeEntity } from '../modules/dict/dict-type.entity';
+import { MenuEntity } from '../modules/menu/menu.entity';
+import { RoleEntity } from '../modules/roles/role.entity';
+import { UserEntity } from '../modules/users/user.entity';
+import { RedisService } from '../redis/redis.service';
+import {
+  DEMO_USER_SEED,
+  DEPT_SEED,
+  DICT_SEED,
+  MENU_SEED,
+  ROLE_SEED,
+  USER_SEED,
+} from './seed-data';
+
+/**
+ * 把菜单种子树拍平成可直接入库的实体数组。
+ *
+ * @param nodes 菜单种子节点
+ * @param result 累加结果
+ */
+function flattenMenus(nodes: MenuSeedNode[], result: MenuEntity[] = []) {
+  for (const node of nodes) {
+    const { children, ...rest } = node;
+    result.push({
+      ...rest,
+      pid: node.pid ?? null,
+      status: node.status ?? 1,
+      sort: node.meta?.order ?? 0,
+      meta: node.meta ?? {},
+      path: node.path ?? null,
+      component: node.component ?? null,
+      redirect: node.redirect ?? null,
+      authCode: node.authCode ?? null,
+    } as MenuEntity);
+    if (children?.length) {
+      flattenMenus(children, result);
+    }
+  }
+  return result;
+}
+
+/**
+ * 启动种子服务。
+ *
+ * 应用启动时检查各表是否为空，仅在空库时写入演示数据，保证幂等。
+ */
+@Injectable()
+export class SeedService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(SeedService.name);
+
+  constructor(
+    @InjectRepository(MenuEntity)
+    private readonly menuRepo: Repository<MenuEntity>,
+    @InjectRepository(UserEntity)
+    private readonly userRepo: Repository<UserEntity>,
+    @InjectRepository(RoleEntity)
+    private readonly roleRepo: Repository<RoleEntity>,
+    @InjectRepository(DeptEntity)
+    private readonly deptRepo: Repository<DeptEntity>,
+    @InjectRepository(DictTypeEntity)
+    private readonly dictTypeRepo: Repository<DictTypeEntity>,
+    @InjectRepository(DictDataEntity)
+    private readonly dictDataRepo: Repository<DictDataEntity>,
+    private readonly redis: RedisService,
+  ) {}
+
+  /** 应用启动后按顺序初始化菜单、部门、角色、用户和字典 */
+  async onApplicationBootstrap() {
+    await this.seedMenus();
+    await this.seedDepts();
+    await this.seedRoles();
+    await this.seedUsers();
+    await this.seedDicts();
+    await this.redis.del('cache:menu:all');
+    const version = await this.redis.get('dict:version');
+    if (!version) {
+      await this.redis.set('dict:version', '1');
+    }
+    this.logger.log('Seed check finished');
+  }
+
+  /** 部门为空时写入部门种子 */
+  private async seedDepts() {
+    if ((await this.deptRepo.count()) > 0) return;
+    await this.deptRepo.save(
+      DEPT_SEED.map((item) => ({ ...item })) as DeptEntity[],
+    );
+    this.logger.log(`Seeded ${DEPT_SEED.length} departments`);
+  }
+
+  /** 字典为空时写入字典类型与字典数据 */
+  private async seedDicts() {
+    if ((await this.dictTypeRepo.count()) > 0) return;
+    for (const dict of DICT_SEED) {
+      const type = await this.dictTypeRepo.save({
+        name: dict.name,
+        code: dict.code,
+        status: dict.status,
+        remark: dict.remark,
+      } as DictTypeEntity);
+      await this.dictDataRepo.save(
+        dict.data.map((item) => ({
+          ...item,
+          dictCode: type.code,
+          remark: null,
+        })) as DictDataEntity[],
+      );
+    }
+    this.logger.log(`Seeded ${DICT_SEED.length} dict types`);
+  }
+
+  /** 菜单为空时写入菜单种子 */
+  private async seedMenus() {
+    if ((await this.menuRepo.count()) > 0) return;
+    const rows = flattenMenus(MENU_SEED);
+    await this.menuRepo.save(rows);
+    this.logger.log(`Seeded ${rows.length} menus`);
+  }
+
+  /** 角色为空时写入角色种子 */
+  private async seedRoles() {
+    if ((await this.roleRepo.count()) > 0) return;
+    await this.roleRepo.save(
+      ROLE_SEED.map((item) => ({ ...item })) as RoleEntity[],
+    );
+    this.logger.log(`Seeded ${ROLE_SEED.length} roles`);
+  }
+
+  /** 用户为空时写入用户种子，默认密码统一为 123456 */
+  private async seedUsers() {
+    if ((await this.userRepo.count()) > 0) return;
+    const password = await bcrypt.hash('123456', 10);
+    const rows = [...USER_SEED, ...DEMO_USER_SEED].map((item) => ({
+      ...item,
+      password,
+    }));
+    await this.userRepo.save(rows as UserEntity[]);
+    this.logger.log(`Seeded ${rows.length} users (default password: 123456)`);
+  }
+}

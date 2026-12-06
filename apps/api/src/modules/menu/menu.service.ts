@@ -1,0 +1,377 @@
+import type { MenuType } from './menu.entity';
+
+import { randomUUID } from 'node:crypto';
+
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
+
+import { RedisService } from '../../redis/redis.service';
+import { RoleEntity } from '../roles/role.entity';
+import { CreateMenuDto } from './dto/create-menu.dto';
+import { UpdateMenuDto } from './dto/update-menu.dto';
+import { MenuEntity } from './menu.entity';
+
+const MENU_TYPES = new Set<MenuType>([
+  'button',
+  'catalog',
+  'embedded',
+  'link',
+  'menu',
+]);
+
+const CACHE_KEY = 'cache:menu:all';
+
+/**
+ * 菜单服务：菜单树查询、用户菜单裁剪、权限码计算与菜单维护。
+ */
+@Injectable()
+export class MenuService {
+  constructor(
+    @InjectRepository(MenuEntity)
+    private readonly repo: Repository<MenuEntity>,
+    @InjectRepository(RoleEntity)
+    private readonly roleRepo: Repository<RoleEntity>,
+    private readonly redis: RedisService,
+  ) {}
+
+  /**
+   * 计算当前用户的按钮权限码。
+   *
+   * 超级管理员返回全部权限码，其他角色按授权菜单 ID 过滤。
+   *
+   * @param roles 当前用户的角色编码
+   */
+  async codesForUser(roles: string[]) {
+    const rows = await this.findAllCached();
+    if (roles?.includes('super')) {
+      return rows.map((item) => item.authCode).filter(Boolean);
+    }
+    const allowed = await this.resolveAllowedIds(roles);
+    const set = new Set(allowed);
+    return rows
+      .filter((item) => set.has(item.id))
+      .map((item) => item.authCode)
+      .filter(Boolean);
+  }
+
+  /**
+   * 创建菜单，并校验名称与路由地址唯一。
+   *
+   * @param body 菜单信息
+   */
+  async create(body: CreateMenuDto) {
+    const payload = await this.normalizePayload(body);
+    if (await this.repo.findOne({ where: { name: payload.name } })) {
+      throw new BadRequestException('菜单名称已存在');
+    }
+    if (
+      payload.path &&
+      (await this.repo.findOne({ where: { path: payload.path } }))
+    ) {
+      throw new BadRequestException('路由地址已存在');
+    }
+    const entity = this.repo.create({
+      ...payload,
+      id: randomUUID(),
+      pid: payload.pid ?? null,
+      status: payload.status ?? 1,
+      sort: payload.meta?.order ?? payload.sort ?? 0,
+    });
+    const saved = await this.repo.save(entity);
+    await this.invalidateCache();
+    return saved;
+  }
+
+  /**
+   * 查询全部菜单，优先读取 Redis 缓存，缓存时间 60 秒。
+   */
+  async findAllCached(): Promise<MenuEntity[]> {
+    const cached = await this.redis.getJson<MenuEntity[]>(CACHE_KEY);
+    if (cached) {
+      return cached.map((item) => ({
+        ...item,
+        createTime: new Date(item.createTime),
+        updateTime: new Date(item.updateTime),
+      }));
+    }
+    const rows = await this.repo.find();
+    await this.redis.setJson(CACHE_KEY, rows, 60);
+    return rows;
+  }
+
+  /** 清除菜单缓存，菜单写操作后调用 */
+  async invalidateCache() {
+    await this.redis.del(CACHE_KEY);
+  }
+
+  /**
+   * 当前用户可访问的菜单树。
+   *
+   * 过滤禁用与按钮类型，并按角色授权的菜单 ID 向上补齐祖先节点。
+   *
+   * @param roles 当前用户的角色编码
+   */
+  async menusForUser(roles: string[]) {
+    const rows = await this.findAllCached();
+    const visible = rows.filter(
+      (item) => item.status === 1 && item.type !== 'button',
+    );
+
+    const isSuper = roles?.includes('super');
+    if (isSuper) {
+      return this.buildTree(this.withIframeComponent(visible));
+    }
+
+    const allowed = await this.resolveAllowedIds(roles);
+    const byId = new Map(visible.map((item) => [item.id, item]));
+    const finalIds = new Set<string>();
+    for (const id of allowed) {
+      let current = byId.get(id);
+      while (current) {
+        if (finalIds.has(current.id)) break;
+        finalIds.add(current.id);
+        current = current.pid ? byId.get(current.pid) : undefined;
+      }
+    }
+    const filtered = visible.filter((item) => finalIds.has(item.id));
+    return this.buildTree(this.withIframeComponent(filtered));
+  }
+
+  /**
+   * 判断菜单名称是否已被其他记录占用。
+   *
+   * @param name 菜单名称
+   * @param id 编辑时排除的记录 ID
+   */
+  async nameExists(name: string, id?: string) {
+    if (!name) return false;
+    const found = await this.repo.findOne({ where: { name } });
+    return !!found && found.id !== id;
+  }
+
+  /**
+   * 判断路由地址是否已被其他记录占用。
+   *
+   * @param path 路由地址
+   * @param id 编辑时排除的记录 ID
+   */
+  async pathExists(path: string, id?: string) {
+    if (!path) return false;
+    const found = await this.repo.findOne({ where: { path } });
+    return !!found && found.id !== id;
+  }
+
+  /**
+   * 删除菜单，并级联删除其所有子菜单。
+   *
+   * @param id 菜单 ID
+   */
+  async remove(id: string) {
+    const current = await this.repo.findOne({ where: { id } });
+    if (!current) throw new NotFoundException('菜单不存在');
+    const ids = [id, ...(await this.collectDescendantIds(id))];
+    await this.repo.delete({ id: In(ids) });
+    await this.invalidateCache();
+    return null;
+  }
+
+  /** 查询完整菜单树，后台管理页使用 */
+  async tree() {
+    const rows = await this.findAllCached();
+    return this.buildTree(rows);
+  }
+
+  /**
+   * 更新菜单，并校验名称、路由地址唯一以及父子关系合法性。
+   *
+   * @param id 菜单 ID
+   * @param body 待更新字段
+   */
+  async update(id: string, body: UpdateMenuDto) {
+    const current = await this.repo.findOne({ where: { id } });
+    if (!current) throw new NotFoundException('菜单不存在');
+
+    const payload = await this.normalizePayload({ ...current, ...body });
+
+    if (payload.name !== current.name) {
+      const sameName = await this.repo.findOne({
+        where: { name: payload.name },
+      });
+      if (sameName && sameName.id !== id) {
+        throw new BadRequestException('菜单名称已存在');
+      }
+    }
+    if (payload.path && payload.path !== current.path) {
+      const samePath = await this.repo.findOne({
+        where: { path: payload.path },
+      });
+      if (samePath && samePath.id !== id) {
+        throw new BadRequestException('路由地址已存在');
+      }
+    }
+
+    const newPid = payload.pid ?? null;
+    if (newPid) {
+      if (newPid === id) throw new BadRequestException('上级菜单不能是自己');
+      const descendants = await this.collectDescendantIds(id);
+      if (descendants.includes(newPid)) {
+        throw new BadRequestException('上级菜单不能是自己的子级');
+      }
+    }
+
+    Object.assign(current, payload);
+    current.pid = newPid;
+    current.sort = payload.meta?.order ?? payload.sort ?? 0;
+    const saved = await this.repo.save(current);
+    await this.invalidateCache();
+    return saved;
+  }
+
+  /**
+   * 把扁平菜单列表组装为树，并按 meta.order 或 sort 排序。
+   *
+   * @param rows 菜单列表
+   */
+  private buildTree(rows: MenuEntity[]) {
+    const nodes = new Map<string, any>();
+    for (const row of rows) {
+      nodes.set(row.id, { ...row, children: [] });
+    }
+    const roots: any[] = [];
+    for (const node of nodes.values()) {
+      const parent = node.pid ? nodes.get(node.pid) : undefined;
+      if (parent && parent.id !== node.id) {
+        parent.children.push(node);
+      } else {
+        roots.push(node);
+      }
+    }
+    const sortNodes = (list: any[]) => {
+      list.sort((a, b) => {
+        const ao = Number(a.meta?.order ?? a.sort ?? 999);
+        const bo = Number(b.meta?.order ?? b.sort ?? 999);
+        if (ao !== bo) return ao - bo;
+        return String(a.name).localeCompare(String(b.name));
+      });
+      for (const item of list) {
+        if (item.children?.length) {
+          sortNodes(item.children);
+        } else {
+          delete item.children;
+        }
+      }
+    };
+    sortNodes(roots);
+    return roots;
+  }
+
+  /**
+   * 收集指定菜单的所有后代 ID。
+   *
+   * @param rootId 根菜单 ID
+   */
+  private async collectDescendantIds(rootId: string) {
+    const rows = await this.repo.find();
+    const childrenMap = new Map<string, string[]>();
+    for (const row of rows) {
+      if (!row.pid) continue;
+      const list = childrenMap.get(row.pid) ?? [];
+      list.push(row.id);
+      childrenMap.set(row.pid, list);
+    }
+    const result: string[] = [];
+    const walk = (pid: string) => {
+      for (const childId of childrenMap.get(pid) ?? []) {
+        result.push(childId);
+        walk(childId);
+      }
+    };
+    walk(rootId);
+    return result;
+  }
+
+  /**
+   * 规范化菜单写入参数。
+   *
+   * 统一处理类型、路径、组件、状态和 meta，并按类型修正冗余字段。
+   *
+   * @param body 原始请求体
+   */
+  private async normalizePayload(body: Record<string, any>) {
+    const type = String(body?.type ?? 'menu') as MenuType;
+    if (!MENU_TYPES.has(type)) {
+      throw new BadRequestException('菜单类型不合法');
+    }
+    const name = String(body?.name ?? '').trim();
+    if (!name) throw new BadRequestException('菜单名称不能为空');
+    const meta =
+      body?.meta && typeof body.meta === 'object' ? { ...body.meta } : {};
+    if (meta.title === undefined || meta.title === null || meta.title === '') {
+      throw new BadRequestException('菜单标题不能为空');
+    }
+
+    let path = body?.path ? String(body.path).trim() : null;
+    let component = body?.component ? String(body.component).trim() : null;
+    const redirect = body?.redirect ? String(body.redirect).trim() : null;
+    if (type === 'button' || type === 'link') {
+      path = type === 'button' ? null : path;
+      component = null;
+    }
+    if (type === 'embedded' && meta.iframeSrc) {
+      component = component || 'IFrameView';
+    }
+    if (type === 'link' && meta.link) {
+      component = 'IFrameView';
+    }
+
+    return {
+      pid: body?.pid ? String(body.pid) : null,
+      name,
+      path,
+      component,
+      redirect,
+      type,
+      authCode: body?.authCode ? String(body.authCode) : null,
+      status: body?.status === undefined ? 1 : Number(body.status),
+      meta,
+      sort: Number(meta.order ?? body?.sort ?? 0),
+    };
+  }
+
+  /**
+   * 汇总多个角色被授权的菜单 ID。
+   *
+   * @param roles 角色编码列表
+   */
+  private async resolveAllowedIds(roles: string[]) {
+    if (!roles?.length) return [];
+    const roleRows = await this.roleRepo.find({ where: { code: In(roles) } });
+    const ids = new Set<string>();
+    for (const role of roleRows) {
+      if (role.status !== 1) continue;
+      for (const id of role.permissions ?? []) {
+        ids.add(String(id));
+      }
+    }
+    return [...ids];
+  }
+
+  /**
+   * 为缺少组件的内嵌菜单补上 IFrameView。
+   *
+   * @param rows 菜单列表
+   */
+  private withIframeComponent(rows: MenuEntity[]) {
+    return rows.map((item) => {
+      if (item.type === 'embedded' && !item.component) {
+        return { ...item, component: 'IFrameView' };
+      }
+      return item;
+    });
+  }
+}

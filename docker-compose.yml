@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:14-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vben
+      POSTGRES_PASSWORD: vben123456
+      POSTGRES_DB: vben_admin
+    ports:
+      - '${DB_PORT:-55432}:5432'
+    volumes:
+      - vben_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U vben -d vben_admin']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:6-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--requirepass', 'vben123456']
+    ports:
+      - '${REDIS_PORT:-56379}:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', '-a', 'vben123456', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      PORT: 5320
+      PUBLIC_BASE_URL: http://localhost:5320
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: vben
+      DB_PASSWORD: vben123456
+      DB_NAME: vben_admin
+      DB_SYNCHRONIZE: 'false'
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: vben123456
+      JWT_ACCESS_SECRET: change-me-in-production
+      JWT_REFRESH_SECRET: change-me-in-production
+      JWT_ACCESS_EXPIRES: 7d
+      JWT_REFRESH_EXPIRES: 30d
+    ports:
+      - '5320:5320'
+
+volumes:
+  vben_pgdata:

@@ -213,6 +213,7 @@ catalog:
 
 allowBuilds:
   '@parcel/watcher': true
+  '@scarf/scarf': false
   core-js: true
   esbuild: true
   lefthook: true

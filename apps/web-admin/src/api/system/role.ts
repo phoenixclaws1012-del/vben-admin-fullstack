@@ -1,16 +1,16 @@
+import type {
+  CreateRoleInput as CreateRoleContract,
+  SystemRole as SystemRoleContract,
+  UpdateRoleInput as UpdateRoleContract,
+} from '@vben/contracts';
 import type { Recordable } from '@vben/types';
 
 import { requestClient } from '#/api/request';
 
 export namespace SystemRoleApi {
-  export interface SystemRole {
-    [key: string]: any;
-    id: string;
-    name: string;
-    permissions: string[];
-    remark?: string;
-    status: 0 | 1;
-  }
+  export type SystemRole = SystemRoleContract;
+  export type CreateRoleInput = CreateRoleContract;
+  export type UpdateRoleInput = UpdateRoleContract;
 }
 
 /**
@@ -27,7 +27,7 @@ async function getRoleList(params: Recordable<any>) {
  * 创建角色
  * @param data 角色数据
  */
-async function createRole(data: Omit<SystemRoleApi.SystemRole, 'id'>) {
+async function createRole(data: SystemRoleApi.CreateRoleInput) {
   return requestClient.post('/system/role', data);
 }
 
@@ -37,10 +37,7 @@ async function createRole(data: Omit<SystemRoleApi.SystemRole, 'id'>) {
  * @param id 角色 ID
  * @param data 角色数据
  */
-async function updateRole(
-  id: string,
-  data: Omit<SystemRoleApi.SystemRole, 'id'>,
-) {
+async function updateRole(id: string, data: SystemRoleApi.UpdateRoleInput) {
   return requestClient.put(`/system/role/${id}`, data);
 }
 
