@@ -1,0 +1,27 @@
+[Unit]
+Description=Vben Admin API (2C2G)
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vben
+Group=vben
+WorkingDirectory=/opt/vben/current/api
+EnvironmentFile=/opt/vben/shared/api.env
+Environment=NODE_ENV=production
+Environment=NODE_OPTIONS=--max-old-space-size=512
+ExecStart=/usr/bin/node dist/main.js
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+KillSignal=SIGTERM
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+# 防止 API 单进程把整台 2G 机器拖垮；如业务确实需要可调高
+MemoryMax=768M
+
+[Install]
+WantedBy=multi-user.target

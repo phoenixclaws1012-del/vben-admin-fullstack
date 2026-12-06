@@ -115,11 +115,15 @@ const showRefresh = computed(() => {
   return props.status === '500' || props.status === 'offline';
 });
 
-const { push } = useRouter();
+const router = useRouter();
 
-// 返回首页
+// 返回首页。路由实例异常时退化为整页跳转，避免 404 页面本身再白屏。
 function back() {
-  push(props.homePath);
+  if (router) {
+    router.push(props.homePath);
+  } else {
+    window.location.assign(props.homePath);
+  }
 }
 
 function refresh() {

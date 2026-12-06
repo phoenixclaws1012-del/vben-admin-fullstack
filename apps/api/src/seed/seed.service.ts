@@ -118,12 +118,22 @@ export class SeedService implements OnApplicationBootstrap {
     this.logger.log(`Seeded ${DICT_SEED.length} dict types`);
   }
 
-  /** 菜单为空时写入菜单种子 */
+  /**
+   * 写入缺失的菜单种子。
+   *
+   * 不能只用“表里是否已有菜单”来判断：日志菜单迁移会先插入 207，
+   * 如果此时直接跳过，整套 Dashboard / 系统管理菜单都不会被初始化。
+   */
   private async seedMenus() {
-    if ((await this.menuRepo.count()) > 0) return;
     const rows = flattenMenus(MENU_SEED);
-    await this.menuRepo.save(rows);
-    this.logger.log(`Seeded ${rows.length} menus`);
+    const existing = await this.menuRepo.find({ select: { id: true } });
+    const existingIds = new Set(existing.map((item) => item.id));
+    const missing = rows.filter((item) => !existingIds.has(item.id));
+    if (missing.length === 0) return;
+    await this.menuRepo.save(missing);
+    this.logger.log(
+      `Seeded ${missing.length} missing menus (${rows.length - missing.length} already exist)`,
+    );
   }
 
   /** 角色为空时写入角色种子 */

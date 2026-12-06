@@ -1,0 +1,13 @@
+[Unit]
+Description=Vben Admin database migration (2C2G)
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vben
+Group=vben
+WorkingDirectory=/opt/vben/current/api
+EnvironmentFile=/opt/vben/shared/api.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node dist/database/run-migrations.js

@@ -17,6 +17,8 @@
 
 ## 2. 新库初始化
 
+### 2.1 构建机 / 有源码的环境
+
 ```bash
 # 1. 配置 apps/api/.env，确保 DB_SYNCHRONIZE=false
 # 2. 执行全部迁移
@@ -24,6 +26,16 @@ pnpm --filter @vben/api migration:run
 
 # 3. 启动 API，SeedService 在空表时写入种子数据
 pnpm --filter @vben/api start:prod
+```
+
+### 2.2 2C2G 发布包（服务器只有产物）
+
+发布包已经编译了 `dist/database/run-migrations.js`，服务器不需要源码和 `tsx`：
+
+```bash
+cd /opt/vben/current/api
+node dist/database/run-migrations.js
+systemctl start vben-api
 ```
 
 顺序不能反：
@@ -75,9 +87,11 @@ SeedService 在应用启动时执行，按表是否为空判断，幂等：
 ## 5. 回滚
 
 ```bash
-# 只回滚最近一个迁移
+# 构建机 / 有源码环境：只回滚最近一个迁移
 pnpm --filter @vben/api migration:revert
 ```
+
+2C2G 发布包不带 `src` 和 `tsx`，服务器不执行 `migration:revert`。确需回滚迁移时，在构建机连接目标库执行，并先备份。
 
 注意：
 
