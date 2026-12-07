@@ -43,12 +43,13 @@ const defaultPreferences: Preferences = {
     styleType: 'normal',
   },
   copyright: {
-    companyName: 'Vben',
-    companySiteLink: 'https://www.vben.pro',
-    date: '2024',
+    companyName: 'Vben Admin Fullstack',
+    companySiteLink:
+      'https://github.com/phoenixclaws1012-del/vben-admin-fullstack',
+    date: '2026',
     enable: true,
-    icp: '闽ICP备19024351号',
-    icpLink: 'https://beian.miit.gov.cn/',
+    icp: '',
+    icpLink: '',
     settingShow: true,
   },
   footer: {
