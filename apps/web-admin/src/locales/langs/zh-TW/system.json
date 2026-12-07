@@ -59,7 +59,21 @@
     "codeFormat": "字典編碼只能包含小寫字母、數字和底線",
     "refreshCache": "刷新快取",
     "refreshingCache": "正在刷新字典快取…",
-    "refreshCacheSuccess": "字典快取已刷新"
+    "refreshCacheSuccess": "字典快取已刷新",
+    "export": "匯出",
+    "exportSuccess": "匯出成功",
+    "import": "匯入",
+    "importTitle": "批次匯入字典",
+    "importHint": "請依範本填寫，單次最多 500 筆，支援 CSV / XLSX，檔案不超過 5MB。",
+    "importHintDetail": "字典編碼必須已存在；同一編碼下鍵值相同會更新，否則新增；匯入允許部分成功，失敗列會列出原因。",
+    "downloadTemplate": "下載範本",
+    "chooseFile": "選擇檔案",
+    "noFile": "未選擇檔案",
+    "startImport": "開始匯入",
+    "fileTypeTip": "僅支援 CSV 或 XLSX 檔案，請先下載範本",
+    "importSuccess": "匯入完成，成功 {0} 筆",
+    "importPartial": "匯入完成，成功 {0} 筆，失敗 {1} 筆",
+    "importResult": "共 {0} 列，成功 {1} 列，失敗 {2} 列"
   },
   "dept": {
     "list": "部門列表",

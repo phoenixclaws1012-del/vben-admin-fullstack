@@ -5,6 +5,7 @@ import type {
 } from '#/adapter/vxe-table';
 import type { SystemDictApi } from '#/api';
 
+import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { Page, useVbenModal } from '@vben/common-ui';
@@ -14,11 +15,18 @@ import { useDictStore } from '@vben/stores';
 import { Button, Modal } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { deleteDictType, getDictTypeList, refreshDictCache } from '#/api';
+import {
+  deleteDictType,
+  exportDicts,
+  getDictTypeList,
+  refreshDictCache,
+} from '#/api';
 import { $t } from '#/locales';
+import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
 
 import { useTypeColumns, useTypeGridFormSchema } from './data';
+import ImportModalComponent from './modules/import-modal.vue';
 import Form from './modules/type-form.vue';
 
 const router = useRouter();
@@ -26,6 +34,11 @@ const dictStore = useDictStore();
 
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
+  destroyOnClose: true,
+});
+
+const [ImportModal, importModalApi] = useVbenModal({
+  connectedComponent: ImportModalComponent,
   destroyOnClose: true,
 });
 
@@ -97,6 +110,25 @@ function onOpenData(row: SystemDictApi.SystemDictType) {
   });
 }
 
+const exporting = ref(false);
+
+async function onExport() {
+  if (exporting.value) return;
+  exporting.value = true;
+  try {
+    const blob = await exportDicts();
+    downloadBlob(blob, `dict-export-${Date.now()}.csv`);
+    message.success($t('system.dict.exportSuccess'));
+  } finally {
+    exporting.value = false;
+  }
+}
+
+function onImportSuccess() {
+  refreshGrid();
+  dictStore.loadAllDicts(true);
+}
+
 async function onRefreshCache() {
   const hideLoading = message.loading({
     content: $t('system.dict.refreshingCache'),
@@ -145,8 +177,22 @@ function refreshGrid() {
 <template>
   <Page auto-content-height>
     <FormModal @success="refreshGrid" />
+    <ImportModal @success="onImportSuccess" />
     <Grid :table-title="$t('system.dict.list')">
       <template #toolbar-tools>
+        <Button
+          v-access:code="'System:Dict:Create'"
+          @click="importModalApi.open()"
+        >
+          {{ $t('system.dict.import') }}
+        </Button>
+        <Button
+          v-access:code="'System:Dict:List'"
+          :loading="exporting"
+          @click="onExport"
+        >
+          {{ $t('system.dict.export') }}
+        </Button>
         <Button v-access:code="'System:Dict:Edit'" @click="onRefreshCache">
           {{ $t('system.dict.refreshCache') }}
         </Button>

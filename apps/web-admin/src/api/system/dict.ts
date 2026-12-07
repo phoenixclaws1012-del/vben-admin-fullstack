@@ -17,6 +17,19 @@ export namespace SystemDictApi {
   export type UpdateDictTypeInput = UpdateDictTypeContract;
   export type CreateDictDataInput = CreateDictDataContract;
   export type UpdateDictDataInput = UpdateDictDataContract;
+
+  export interface DictImportError {
+    data?: Record<string, string>;
+    message: string;
+    row: number;
+  }
+
+  export interface DictImportResult {
+    errors: DictImportError[];
+    failed: number;
+    success: number;
+    total: number;
+  }
 }
 
 /**
@@ -116,13 +129,42 @@ async function refreshDictCache() {
   return requestClient.post<{ version: number }>('/system/dict/refresh-cache');
 }
 
+/**
+ * 导出全部字典 CSV
+ */
+async function exportDicts() {
+  return requestClient.download('/system/dict/export');
+}
+
+/**
+ * 下载字典导入模板
+ */
+async function downloadDictImportTemplate() {
+  return requestClient.download('/system/dict/import-template');
+}
+
+/**
+ * 批量导入字典数据
+ * @param file CSV 或 XLSX 文件
+ */
+async function importDicts(file: File) {
+  return requestClient.upload<SystemDictApi.DictImportResult>(
+    '/system/dict/import',
+    { file },
+    { timeout: 60_000 },
+  );
+}
+
 export {
   createDictData,
   createDictType,
   deleteDictData,
   deleteDictType,
+  downloadDictImportTemplate,
+  exportDicts,
   getDictDataList,
   getDictTypeList,
+  importDicts,
   isDictCodeExists,
   refreshDictCache,
   updateDictData,

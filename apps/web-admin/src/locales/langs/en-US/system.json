@@ -59,7 +59,21 @@
     "codeFormat": "Code may only contain lowercase letters, numbers, and underscores",
     "refreshCache": "Refresh cache",
     "refreshingCache": "Refreshing dictionary cache…",
-    "refreshCacheSuccess": "Dictionary cache refreshed"
+    "refreshCacheSuccess": "Dictionary cache refreshed",
+    "export": "Export",
+    "exportSuccess": "Export completed",
+    "import": "Import",
+    "importTitle": "Import dictionaries",
+    "importHint": "Use the template. Up to 500 rows per import, CSV / XLSX, max 5MB.",
+    "importHintDetail": "The dictionary code must already exist. Matching values are updated, others created. Partial success is allowed and failed rows are listed.",
+    "downloadTemplate": "Download template",
+    "chooseFile": "Choose file",
+    "noFile": "No file selected",
+    "startImport": "Start import",
+    "fileTypeTip": "Only CSV or XLSX files are supported. Download the template first.",
+    "importSuccess": "Import completed, {0} rows succeeded",
+    "importPartial": "Import completed, {0} succeeded, {1} failed",
+    "importResult": "{0} rows total, {1} succeeded, {2} failed"
   },
   "dept": {
     "name": "Department",

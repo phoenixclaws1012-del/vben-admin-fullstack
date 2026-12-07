@@ -1,19 +1,24 @@
 import type { AuthUser } from '../../common/current-user.decorator';
 
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Post,
   Put,
   Query,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions } from '../../common/decorators';
+import { Permissions, SkipWrap } from '../../common/decorators';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { DictService } from './dict.service';
 import { CreateDictDataDto } from './dto/create-dict-data.dto';
@@ -102,6 +107,51 @@ export class SystemDictController {
   async deleteType(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     await this.dataScope.assertGlobalConfigAccess(user);
     return this.dict.deleteType(id);
+  }
+
+  /** 导出全部字典 CSV */
+  @ApiOperation({ summary: '导出全部字典 CSV' })
+  @Get('export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="dict-export.csv"')
+  @Permissions('System:Dict:List')
+  @SkipWrap()
+  async export(@CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
+    return this.dict.exportCsv();
+  }
+
+  /** 批量导入字典数据 */
+  @ApiOperation({ summary: '批量导入字典数据' })
+  @Permissions('System:Dict:Create')
+  @Post('import')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
+  async import(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!file) throw new BadRequestException('请选择 CSV 或 XLSX 文件');
+    if (!/\.(csv|xlsx)$/i.test(file.originalname)) {
+      throw new BadRequestException('仅支持 CSV 或 XLSX 文件，请先下载模板');
+    }
+    await this.dataScope.assertGlobalConfigAccess(user);
+    return this.dict.importFile(file.buffer, file.originalname);
+  }
+
+  /** 下载字典导入模板 */
+  @ApiOperation({ summary: '下载字典导入模板' })
+  @Get('import-template')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header(
+    'Content-Disposition',
+    'attachment; filename="dict-import-template.csv"',
+  )
+  @Permissions('System:Dict:List')
+  @SkipWrap()
+  importTemplate() {
+    return this.dict.importTemplate();
   }
 
   /** 手动刷新字典缓存 */
