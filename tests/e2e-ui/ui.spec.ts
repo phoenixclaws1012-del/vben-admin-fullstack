@@ -30,16 +30,22 @@ async function login(page: import('playwright/test').Page) {
     await page.mouse.up();
     await page.waitForTimeout(400);
 
-    const passed = await page
-      .getByText('验证通过')
-      .first()
-      .isVisible()
+    const passed = await expect(page.getByText('验证通过'))
+      .toBeVisible({ timeout: 2000 })
+      .then(() => true)
       .catch(() => false);
     if (passed) break;
     if (attempt === 2) throw new Error('滑块验证未通过');
   }
 
   await page.locator('button[aria-label="login"]').click();
+  await page.waitForTimeout(1200);
+  if (!page.url().includes('/dashboard')) {
+    const body = await page.locator('body').innerText();
+    throw new Error(
+      `登录后仍停留在 ${page.url()}，页面文本：${body.replaceAll('\n', ' ').slice(0, 600)}`,
+    );
+  }
   await expect(page).toHaveURL(/dashboard/, { timeout: 10_000 });
 }
 
