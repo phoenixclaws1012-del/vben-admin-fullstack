@@ -1,0 +1,95 @@
+import { expect, test } from 'playwright/test';
+
+import { apiFetch, findDeptByName, login } from './helpers';
+
+test('部门管理：新增带负责人和联系方式的部门，删除后清理', async ({ page }) => {
+  const suffix = Date.now();
+  const name = `E2E部门${suffix}`;
+  let deptId: string | undefined;
+
+  try {
+    await login(page);
+    await page.goto('/system/dept');
+    await expect(page.getByText('部门列表')).toBeVisible({ timeout: 30_000 });
+
+    await page.locator('button', { hasText: '新增部门' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('新增')).toBeVisible();
+
+    await dialog.getByLabel('部门名称').fill(name);
+    await dialog.getByLabel('负责人').fill('E2E负责人');
+    await dialog.getByLabel('联系电话').fill('13800009999');
+    await dialog.getByLabel('联系邮箱').fill('e2e@example.com');
+    await dialog.locator('button', { hasText: '确 认' }).click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+    const row = page.locator('tr', { hasText: name }).first();
+    await expect(row).toBeVisible({ timeout: 15_000 });
+    await expect(row.getByText('E2E负责人')).toBeVisible();
+    await expect(row.getByText('13800009999')).toBeVisible();
+
+    const list = await apiFetch<{ data: any[] }>('/api/system/dept/list');
+    deptId = findDeptByName(list.data, name)?.id;
+    expect(deptId).toBeTruthy();
+  } finally {
+    if (deptId) {
+      await apiFetch(`/api/system/dept/${deptId}`, { method: 'DELETE' });
+    }
+  }
+});
+
+test('字典管理：导入入口、缓存刷新与字典数据页可用', async ({ page }) => {
+  await login(page);
+  await page.goto('/system/dict');
+  await expect(page.getByText('字典类型列表')).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // 工具栏按钮文字由组件渲染带间距，按去空格后的文本定位
+  await page.evaluate(() => {
+    const button = [...document.querySelectorAll('button')].find(
+      (item) => item.textContent?.replaceAll(/\s/g, '') === '导入',
+    );
+    button?.click();
+  });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('批量导入字典')).toBeVisible();
+  await expect(dialog.getByText(/单次最多 500 条/)).toBeVisible();
+  await dialog.locator('button', { hasText: '关 闭' }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.locator('button', { hasText: '刷新缓存' }).click();
+  await expect(page.getByText('字典缓存已刷新')).toBeVisible({
+    timeout: 10_000,
+  });
+
+  await page.getByText('字典数据').first().click();
+  await expect(page).toHaveURL(/\/system\/dict\/data\//, { timeout: 15_000 });
+  await expect(page.getByText('字典数据列表')).toBeVisible({
+    timeout: 20_000,
+  });
+});
+
+test('菜单管理：树表可搜索且可打开新增表单', async ({ page }) => {
+  await login(page);
+  await page.goto('/system/menu');
+  const createButton = page.locator('button', { hasText: '新增菜单' });
+  await expect(createButton).toBeVisible({ timeout: 30_000 });
+
+  // 搜索走真实接口，验证菜单树筛选链路
+  await page.getByLabel('标题').first().fill('日志管理');
+  await page.locator('button', { hasText: '搜 索' }).first().click();
+  await expect(page.locator('tr', { hasText: '系统管理' }).first()).toBeVisible(
+    {
+      timeout: 15_000,
+    },
+  );
+
+  // 树表展开按钮依赖行 hover，这里改为验证新增表单渲染，避免依赖内部样式
+  await createButton.click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('菜单名称')).toBeVisible();
+  await expect(dialog.getByText('权限标识')).toBeVisible();
+  await dialog.locator('button').first().click();
+  await expect(dialog).toBeHidden();
+});
