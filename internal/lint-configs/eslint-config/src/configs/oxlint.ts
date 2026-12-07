@@ -22,10 +22,12 @@ async function oxcCompat(): Promise<Linter.Config[]> {
   const { ignorePatterns: _ignorePatterns, ...config } = oxlintConfig;
   const entries = oxlint.buildFromOxlintConfig(config);
 
+  // eslint-plugin-oxlint 的返回类型来自 @eslint/core，与 @types/eslint 的
+  // LanguageOptions 结构重复但名义不同，这里对齐为 ESLint 扁平配置类型。
   return entries.map((entry) => ({
     ...entry,
     ignores: [...(entry.ignores ?? []), ...oxlintIgnorePatterns],
-  }));
+  })) as unknown as Linter.Config[];
 }
 
 export { oxcCompat };
