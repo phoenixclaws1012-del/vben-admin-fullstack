@@ -37,6 +37,8 @@ jobs:
       PUBLIC_BASE_URL: http://127.0.0.1:5320
       CORS_ORIGIN: http://127.0.0.1:5777
       WEB_BASE_URL: http://127.0.0.1:5777
+      # .env.development 未入库，CI 里显式给前端注入 API 前缀
+      VITE_GLOB_API_URL: /api
       DB_HOST: 127.0.0.1
       DB_PORT: 55432
       DB_USER: vben
