@@ -15,9 +15,9 @@
 - 系统管理主流程已完成：用户、角色、菜单、部门、字典、操作日志、登录日志、数据权限、前端权限。
 - 本轮新增：用户详情与操作历史、CSV/XLSX 导入导出、失败明细回传、批量启停/删除、角色成员数/权限对比/角色复制、登录日志（含登出与刷新）；数据权限扩展到日志、角色和全局配置。
 - 后端 13 个测试套件、55 个用例通过；9 个 Playwright API E2E、1 个浏览器 E2E 通过；前后端类型检查与构建通过。
-- 已完成 2C2G 演示部署：腾讯云 Ubuntu 22.04、Nginx 1.18、PostgreSQL 14、Redis 6.0.16、Node 22。当前服务器运行 `vben-2c2g-20261206-234323`，后续生成过 `vben-2c2g-20261207-001441` 但未部署；两个包都不含本轮新增功能。
+- 已完成 2C2G 单机演示部署：Ubuntu 22.04、Nginx、PostgreSQL 14、Redis 6、Node 22。发布包与升级方式见 [部署说明](./deploy.md)。
 - 公网 `http://SERVER_IP/` 仍是 IP + HTTP 演示环境；数据库、Redis、JWT 和默认账号密码仍为演示值，公开访问前必须轮换或禁用。
 - 生产加固资产已写入仓库但未在服务器执行：`docker-compose.production.yml`、凭据生成、备份、健康检查、HTTPS Nginx 示例。
-- CI 工作流 `.github/workflows/ci.yml` 已纳入 9 个 API E2E 和 1 个浏览器 E2E，并在私有仓库实际跑通。
+- CI 工作流 `.github/workflows/ci.yml` 已纳入 9 个 API E2E 和 1 个浏览器 E2E，并在公开仓库实际跑通。
 - 当前部署方式：本地执行 `pnpm package:2c2g`，服务器只解压产物、执行迁移并启动；不使用容器，不在服务器构建。
-- 根目录 `pnpm check:type` 仍被 `@vben/eslint-config` 的历史类型问题阻断；业务包单独 typecheck 通过。
+- 根目录 `pnpm check:type` 已通过（41 个包）。
