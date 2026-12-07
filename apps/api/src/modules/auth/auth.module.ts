@@ -8,6 +8,7 @@ import { UsersModule } from '../users/users.module';
 import { AuthController, UserInfoController } from './auth.controller';
 import { JwtAuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
+import { CaptchaService } from './captcha.service';
 import { PermissionsGuard } from './permissions.guard';
 
 @Module({
@@ -15,6 +16,7 @@ import { PermissionsGuard } from './permissions.guard';
   controllers: [AuthController, UserInfoController],
   providers: [
     AuthService,
+    CaptchaService,
     JwtAuthGuard,
     PermissionsGuard,
     // 先校验登录，再校验权限；PermissionsGuard 内部也会兜底执行登录校验

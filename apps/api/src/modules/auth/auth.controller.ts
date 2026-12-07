@@ -28,6 +28,7 @@ import { diskStorage } from 'multer';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Public, SkipWrap } from '../../common/decorators';
 import { AuthService } from './auth.service';
+import { CaptchaService } from './captcha.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -66,6 +67,7 @@ export class AuthController {
 
   constructor(
     private readonly auth: AuthService,
+    private readonly captcha: CaptchaService,
     private readonly config: ConfigService,
   ) {}
 
@@ -87,6 +89,14 @@ export class AuthController {
     return this.auth.accessCodes(user.id);
   }
 
+  /** 获取登录图形验证码；未开启时返回 enabled=false */
+  @ApiOperation({ summary: '获取登录验证码' })
+  @Get('captcha')
+  @Public()
+  async getCaptcha() {
+    return this.captcha.create();
+  }
+
   /**
    * 账号密码登录，成功后写入 refresh token Cookie。
    */
@@ -104,6 +114,7 @@ export class AuthController {
     if (!username || !password) {
       throw new BadRequestException('Username and password are required');
     }
+    await this.captcha.verify(body.captchaId, body.captchaCode);
     const { user, accessToken, refreshToken } = await this.auth.login(
       username,
       password,

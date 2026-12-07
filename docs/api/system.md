@@ -13,7 +13,8 @@
 
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
-| POST | `/auth/login` | 公开 | 账号密码登录，返回 accessToken 并写入 refresh Cookie；前端另有滑块校验 |
+| GET | `/auth/captcha` | 公开 | 获取图形验证码；返回 `{ enabled, id, image, expiresIn }`，未开启时 `enabled=false` |
+| POST | `/auth/login` | 公开 | 账号密码登录，返回 accessToken 并写入 refresh Cookie；开启验证码时需带 `captchaId`、`captchaCode` |
 | POST | `/auth/refresh` | 公开（Cookie） | 使用 refresh Cookie 换新 accessToken |
 | POST | `/auth/logout` | 登录 | 吊销 refresh token |
 | GET | `/auth/codes` | 登录 | 当前用户按钮权限码列表 |

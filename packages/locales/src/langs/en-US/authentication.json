@@ -61,5 +61,8 @@
     "center": "Align Center",
     "alignLeft": "Align Left",
     "alignRight": "Align Right"
-  }
+  },
+  "captcha": "Verification code",
+  "captchaTip": "Enter the code",
+  "refreshCaptcha": "Click to refresh"
 }

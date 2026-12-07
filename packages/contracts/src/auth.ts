@@ -8,6 +8,10 @@ export interface LoginParams {
   username: string;
   /** 登录密码 */
   password: string;
+  /** 图形验证码 ID，开启验证码时必填 */
+  captchaId?: string;
+  /** 图形验证码内容，开启验证码时必填 */
+  captchaCode?: string;
 }
 
 /** 登录成功返回 */

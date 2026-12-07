@@ -11,6 +11,14 @@ export class LoginDto implements LoginParams {
   @Allow()
   captcha?: boolean;
 
+  /** 图形验证码内容，开启验证码时必填 */
+  @Allow()
+  captchaCode?: string;
+
+  /** 图形验证码 ID，开启验证码时必填 */
+  @Allow()
+  captchaId?: string;
+
   /** 登录密码 */
   @ApiProperty({ example: '123456' })
   @IsNotEmpty()

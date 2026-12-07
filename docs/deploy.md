@@ -184,6 +184,7 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 
 - **登录接口兼容**：前端不再提交 `selectAccount`、`captcha`；后端 `LoginDto` 仍用 `@Allow()` 兼容旧版演示前端，避免全局 `forbidNonWhitelisted` 报 `property selectAccount should not exist`。
 - **登录页精简**：移除 Super/Admin/User 演示账号下拉，只保留用户名、密码、滑块验证码；默认值为 `vben / 123456`。
+- **登录图形验证码**：设置 `CAPTCHA_ENABLED=true` 后，登录必须携带服务端签发的 `captchaId` 与 `captchaCode`（120 秒有效、一次性）；默认关闭以兼容本地演示与自动化测试，公网部署建议开启。
 - **发布包权限**：必须对 `readlink -f /opt/vben/current` 得到的真实 release 目录执行 `chown/chmod`，不要直接对 `current` 软链执行 `chown -R`。否则 `contracts/package.json` 仍归 root 且权限为 `600`，API 会报 `Cannot find module '@vben/contracts'`。
 - **菜单种子**：`SeedService.seedMenus()` 改为按菜单 ID 补齐缺失项，不再因为日志菜单 `207` 已存在就整体跳过，导致 Dashboard、系统管理等菜单缺失、登录后进入 404 fallback。
 - **路由实例**：`apps/web-admin/vite.config.ts` 固定 `vue-router` 单实例，并 dedupe `vue/pinia`，修复 `Cannot read properties of undefined (reading 'beforeEach')`。

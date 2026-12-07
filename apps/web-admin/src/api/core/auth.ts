@@ -17,6 +17,21 @@ export namespace AuthApi {
   export type RefreshTokenResult = RefreshTokenResultContract;
 }
 
+/** 图形验证码返回值 */
+export interface CaptchaResult {
+  enabled: boolean;
+  expiresIn?: number;
+  id?: string;
+  image?: string;
+}
+
+/**
+ * 获取登录图形验证码；后端未开启时 enabled=false
+ */
+export async function getCaptchaApi() {
+  return requestClient.get<CaptchaResult>('/auth/captcha');
+}
+
 /**
  * 登录
  */

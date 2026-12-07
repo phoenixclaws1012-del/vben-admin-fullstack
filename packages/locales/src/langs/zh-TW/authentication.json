@@ -61,5 +61,8 @@
     "center": "居中",
     "alignLeft": "居左",
     "alignRight": "居右"
-  }
+  },
+  "captcha": "圖形驗證碼",
+  "captchaTip": "請輸入驗證碼",
+  "refreshCaptcha": "點擊刷新"
 }
