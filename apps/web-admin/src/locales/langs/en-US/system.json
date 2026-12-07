@@ -193,6 +193,8 @@
       "delete": "Delete",
       "clear": "Clear"
     },
+    "archiveTitle": "Archived Logs",
+    "archivedAt": "Archived At",
     "loginTitle": "Login logs",
     "loginTime": "Login time",
     "browser": "Browser",

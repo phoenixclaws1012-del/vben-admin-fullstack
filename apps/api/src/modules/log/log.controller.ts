@@ -22,6 +22,14 @@ export class LogController {
     private readonly loginLogs: LoginLogService,
   ) {}
 
+  /** 分页查询归档日志 */
+  @ApiOperation({ summary: '分页查询归档日志' })
+  @Get('archive')
+  @Permissions('System:Log:List')
+  async archive(@Query() query: LogListQueryDto) {
+    return this.logs.listArchive(query);
+  }
+
   /** 清空全部操作日志 */
   @ApiOperation({ summary: '清空操作日志' })
   @Delete('clear')

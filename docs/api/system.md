@@ -101,6 +101,7 @@
 | 方法 | 路径 | 权限 | 说明 |
 | --- | --- | --- | --- |
 | GET | `/system/log/list` | System:Log:List | 操作日志分页，支持用户/模块/动作/状态/时间范围 |
+| GET | `/system/log/archive` | System:Log:List | 归档日志分页，筛选参数同操作日志 |
 | GET | `/system/log/login` | System:Log:List | 登录日志分页，支持账号/IP/状态/时间范围 |
 | GET | `/system/log/export` | System:Log:List | 按筛选条件导出操作日志 CSV，最多 5000 条 |
 | GET | `/system/log/login/export` | System:Log:List | 按筛选条件导出登录日志 CSV，最多 5000 条 |
@@ -113,6 +114,7 @@
 
 - 列表返回 `ipLocation`：回环地址为“本机”，内网为“内网”；公网地址需设置 `IP_GEO_ENABLED=true` 才调用 `IP_GEO_API`（默认 ip-api.com）解析，结果缓存 Redis 7 天，失败返回空串。
 - 导出会写一条 `action=export` 的操作日志，`params` 记录导出类型、筛选条件与条数，便于审计谁在何时导出了哪些日志。
+- 日志归档：超过 `LOG_RETENTION_DAYS`（默认 180 天）的日志先复制到 `sys_log_archive`，成功后再从 `sys_log` 删除；归档失败不删原数据。归档表按 `LOG_ARCHIVE_RETENTION_DAYS`（默认 365 天）清理。每日定时执行，并在应用启动 30 秒后跑一次。
 
 ## 错误与排查
 

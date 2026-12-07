@@ -195,6 +195,8 @@
       "delete": "删除",
       "clear": "清空"
     },
+    "archiveTitle": "归档日志",
+    "archivedAt": "归档时间",
     "loginTitle": "登录日志",
     "loginTime": "登录时间",
     "browser": "浏览器",

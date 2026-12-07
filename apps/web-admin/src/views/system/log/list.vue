@@ -28,6 +28,7 @@ import {
   useColumns,
   useGridFormSchema,
 } from './data';
+import ArchiveLog from './modules/archive-log.vue';
 import Detail from './modules/detail.vue';
 import LoginLog from './modules/login-log.vue';
 
@@ -58,6 +59,11 @@ const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
 
 const [LoginLogDrawer, loginLogDrawerApi] = useVbenDrawer({
   connectedComponent: LoginLog,
+  destroyOnClose: true,
+});
+
+const [ArchiveLogDrawer, archiveLogDrawerApi] = useVbenDrawer({
+  connectedComponent: ArchiveLog,
   destroyOnClose: true,
 });
 
@@ -139,6 +145,7 @@ async function onExport() {
   <Page auto-content-height>
     <DetailDrawer />
     <LoginLogDrawer />
+    <ArchiveLogDrawer />
     <Grid :table-title="$t('system.log.list')">
       <template #toolbar-tools>
         <Button
@@ -153,6 +160,12 @@ async function onExport() {
           @click="loginLogDrawerApi.open()"
         >
           {{ $t('system.log.loginTitle') }}
+        </Button>
+        <Button
+          v-access:code="'System:Log:List'"
+          @click="archiveLogDrawerApi.open()"
+        >
+          {{ $t('system.log.archiveTitle') }}
         </Button>
         <Button v-access:code="'System:Log:Delete'" danger @click="onClear">
           {{ $t('system.log.clear') }}

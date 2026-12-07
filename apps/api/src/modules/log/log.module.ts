@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { IpLocationService } from './ip-location.service';
+import { LogArchiveEntity } from './log-archive.entity';
 import { LogController } from './log.controller';
 import { LogEntity } from './log.entity';
 import { LogInterceptor } from './log.interceptor';
@@ -16,7 +17,7 @@ import { LoginLogService } from './login-log.service';
  */
 @Module({
   imports: [
-    TypeOrmModule.forFeature([LogEntity, LoginLogEntity]),
+    TypeOrmModule.forFeature([LogArchiveEntity, LogEntity, LoginLogEntity]),
     DataScopeModule,
   ],
   controllers: [LogController],

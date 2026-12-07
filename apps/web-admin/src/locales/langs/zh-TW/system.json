@@ -195,6 +195,8 @@
       "delete": "刪除",
       "clear": "清空"
     },
+    "archiveTitle": "歸檔日誌",
+    "archivedAt": "歸檔時間",
     "loginTitle": "登入日誌",
     "loginTime": "登入時間",
     "browser": "瀏覽器",

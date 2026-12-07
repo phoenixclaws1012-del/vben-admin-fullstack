@@ -46,6 +46,16 @@ async function getLogList(params: SystemLogApi.LogListQuery) {
 }
 
 /**
+ * 获取归档日志列表
+ */
+async function getArchiveLogs(params: SystemLogApi.LogListQuery) {
+  return requestClient.get<PageResult<SystemLogApi.OperationLog>>(
+    '/system/log/archive',
+    { params },
+  );
+}
+
+/**
  * 清空全部操作日志
  */
 async function clearLogs() {
@@ -88,6 +98,7 @@ export {
   clearLogs,
   exportLoginLogs,
   exportLogs,
+  getArchiveLogs,
   getLoginLogs,
   getLogList,
 };

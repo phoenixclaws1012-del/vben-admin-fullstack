@@ -15,6 +15,7 @@ import { firstInt, firstString } from '../../common/query.util';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { LogListQueryDto } from './dto/log-list-query.dto';
 import { IpLocationService } from './ip-location.service';
+import { LogArchiveEntity } from './log-archive.entity';
 import { LogEntity } from './log.entity';
 
 /**
@@ -28,21 +29,50 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(
     @InjectRepository(LogEntity)
     private readonly repo: Repository<LogEntity>,
+    @InjectRepository(LogArchiveEntity)
+    private readonly archiveRepo: Repository<LogArchiveEntity>,
     private readonly config: ConfigService,
     private readonly dataScope: DataScopeService,
     private readonly ipLocation: IpLocationService,
   ) {}
 
   /**
-   * 删除超过保留期的操作日志。
+   * 清理超过保留期的归档日志。
+   *
+   * @param retentionDays 归档保留天数，小于等于 0 时不清理
+   */
+  async cleanupArchive(retentionDays = 365) {
+    if (!Number.isFinite(retentionDays) || retentionDays <= 0) {
+      return { deleted: 0 };
+    }
+    const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+    const result = await this.archiveRepo
+      .createQueryBuilder()
+      .delete()
+      .from(LogArchiveEntity)
+      .where('archived_at < :cutoff', { cutoff })
+      .execute();
+    const deleted = result.affected ?? 0;
+    if (deleted > 0) {
+      this.logger.log(`已清理 ${deleted} 条超过 ${retentionDays} 天的归档日志`);
+    }
+    return { deleted };
+  }
+
+  /**
+   * 归档并删除超过保留期的操作日志。
+   *
+   * 先把过期日志复制到 `sys_log_archive`，成功后再删除原记录；
+   * 归档失败时不执行删除，避免审计信息直接丢失。
    *
    * @param retentionDays 保留天数，小于等于 0 时不清理
    */
   async cleanupExpired(retentionDays = 180) {
     if (!Number.isFinite(retentionDays) || retentionDays <= 0) {
-      return { deleted: 0 };
+      return { archived: 0, deleted: 0 };
     }
     const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+    const archived = await this.archiveBefore(cutoff);
     const result = await this.repo
       .createQueryBuilder()
       .delete()
@@ -50,10 +80,12 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
       .where('create_time < :cutoff', { cutoff })
       .execute();
     const deleted = result.affected ?? 0;
-    if (deleted > 0) {
-      this.logger.log(`已清理 ${deleted} 条超过 ${retentionDays} 天的操作日志`);
+    if (archived > 0 || deleted > 0) {
+      this.logger.log(
+        `已归档 ${archived} 条、清理 ${deleted} 条超过 ${retentionDays} 天的操作日志`,
+      );
     }
-    return { deleted };
+    return { archived, deleted };
   }
 
   /** 清空全部操作日志，返回删除条数 */
@@ -172,20 +204,68 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
     };
   }
 
+  /**
+   * 分页查询归档日志，按原创建时间倒序。
+   *
+   * @param query 查询条件
+   */
+  async listArchive(query: LogListQueryDto) {
+    const page = Math.max(1, firstInt(query.page, 1));
+    const pageSize = Math.min(200, Math.max(1, firstInt(query.pageSize, 20)));
+    const qb = this.archiveRepo.createQueryBuilder('log');
+    const username = firstString(query.username);
+    if (username) {
+      qb.andWhere('log.username ILIKE :username', {
+        username: `%${username}%`,
+      });
+    }
+    const module = firstString(query.module);
+    if (module) qb.andWhere('log.module = :module', { module });
+    const action = firstString(query.action);
+    if (action) qb.andWhere('log.action = :action', { action });
+    const status = firstString(query.status);
+    if (['0', '1'].includes(status)) {
+      qb.andWhere('log.status = :status', { status: Number(status) });
+    }
+    const startTime = firstString(query.startTime);
+    if (startTime) qb.andWhere('log.create_time >= :startTime', { startTime });
+    let endTime = firstString(query.endTime);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(endTime)) {
+      endTime = `${endTime} 23:59:59.999`;
+    }
+    if (endTime) qb.andWhere('log.create_time <= :endTime', { endTime });
+
+    qb.orderBy('log.create_time', 'DESC').addOrderBy('log.id', 'ASC');
+    const [items, total] = await qb
+      .skip((page - 1) * pageSize)
+      .take(pageSize)
+      .getManyAndCount();
+    return { items, total };
+  }
+
   /** 应用启动后按配置定时清理过期日志 */
   onApplicationBootstrap() {
     const retentionDays = Number(this.config.get('LOG_RETENTION_DAYS', 180));
     if (!Number.isFinite(retentionDays) || retentionDays <= 0) return;
 
-    // 启动后延迟 30 秒执行，避免和种子数据、健康检查抢占启动资源
-    setTimeout(() => {
-      void this.cleanupExpired(retentionDays);
-    }, 30_000).unref?.();
-
-    this.cleanupTimer = setInterval(
-      () => void this.cleanupExpired(retentionDays),
-      24 * 60 * 60 * 1000,
+    const archiveRetentionDays = Number(
+      this.config.get('LOG_ARCHIVE_RETENTION_DAYS', 365),
     );
+    const run = async () => {
+      try {
+        await this.cleanupExpired(retentionDays);
+        await this.cleanupArchive(archiveRetentionDays);
+      } catch (error) {
+        this.logger.warn(
+          `日志归档/清理失败: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    };
+
+    // 启动后延迟 30 秒执行，避免和种子数据、健康检查抢占启动资源
+    setTimeout(() => void run(), 30_000).unref?.();
+
+    this.cleanupTimer = setInterval(() => void run(), 24 * 60 * 60 * 1000);
     this.cleanupTimer.unref?.();
   }
 
@@ -209,6 +289,31 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
         `写入操作日志失败: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  }
+
+  /**
+   * 把指定时间之前的日志写入归档表，返回本次归档条数。
+   *
+   * @param cutoff 时间界
+   */
+  private async archiveBefore(cutoff: Date): Promise<number> {
+    const rows: Array<{ id: string }> = await this.repo.manager.query(
+      `INSERT INTO sys_log_archive (
+         id, action, create_time, duration_ms, error_message, http_status,
+         ip, method, module, name, params, path, status, target_ids,
+         user_id, username, archived_at
+       )
+       SELECT
+         id, action, create_time, duration_ms, error_message, http_status,
+         ip, method, module, name, params, path, status, target_ids,
+         user_id, username, now()
+       FROM sys_log
+       WHERE create_time < $1
+       ON CONFLICT (id) DO NOTHING
+       RETURNING id`,
+      [cutoff],
+    );
+    return Array.isArray(rows) ? rows.length : 0;
   }
 
   /**
