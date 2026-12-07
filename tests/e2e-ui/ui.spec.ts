@@ -39,7 +39,7 @@ async function login(page: import('playwright/test').Page) {
     if (attempt === 2) throw new Error('滑块验证未通过');
   }
 
-  await page.locator('button', { hasText: '登录' }).first().click();
+  await page.locator('button[aria-label="login"]').click();
   await expect(page).toHaveURL(/dashboard/, { timeout: 10_000 });
 }
 
