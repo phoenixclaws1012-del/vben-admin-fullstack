@@ -77,7 +77,22 @@ async function downloadTemplate() {
 }
 
 function downloadFailedRows() {
-  if (!result.value?.errors.length) return;
+  const importResult = result.value;
+  if (!importResult?.errors.length) return;
+  if (importResult.failedReport) {
+    const binary = atob(importResult.failedReport);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.codePointAt(index) ?? 0;
+    }
+    downloadBlob(
+      new Blob([bytes], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }),
+      `user-import-failed-${Date.now()}.xlsx`,
+    );
+    return;
+  }
   const headers = [
     '行号',
     '登录账号',
@@ -90,7 +105,7 @@ function downloadFailedRows() {
     '备注',
     '失败原因',
   ];
-  const rows = result.value.errors.map((item) => {
+  const rows = importResult.errors.map((item) => {
     const data = item.data ?? {};
     return [
       item.row,

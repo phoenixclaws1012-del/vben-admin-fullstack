@@ -32,6 +32,8 @@ export namespace SystemUserApi {
     failed: number;
     success: number;
     total: number;
+    /** 失败明细 XLSX 的 base64，失败行大于 0 时返回 */
+    failedReport?: string;
   }
 }
 

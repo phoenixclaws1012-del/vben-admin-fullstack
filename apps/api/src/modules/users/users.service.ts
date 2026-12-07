@@ -594,6 +594,52 @@ export class UsersService {
   }
 
   /**
+   * 生成导入失败明细 XLSX（base64），供前端直接下载。
+   *
+   * @param errors 失败行
+   */
+  private buildImportFailureReport(
+    errors: Array<{
+      data: Record<string, string>;
+      message: string;
+      row: number;
+      username?: string;
+    }>,
+  ) {
+    const header = [
+      '行号',
+      '登录账号',
+      '姓名',
+      '部门名称',
+      '角色编码',
+      '状态',
+      '错误原因',
+    ];
+    const data = errors.map((item) => [
+      item.row,
+      item.username ?? item.data['登录账号'] ?? '',
+      item.data['姓名'] ?? '',
+      item.data['部门名称'] ?? '',
+      item.data['角色编码'] ?? '',
+      item.data['状态'] ?? '',
+      item.message,
+    ]);
+    const sheet = XLSX.utils.aoa_to_sheet([header, ...data]);
+    sheet['!cols'] = [
+      { wch: 8 },
+      { wch: 18 },
+      { wch: 12 },
+      { wch: 16 },
+      { wch: 14 },
+      { wch: 10 },
+      { wch: 48 },
+    ];
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, '导入失败明细');
+    return XLSX.write(book, { bookType: 'xlsx', type: 'base64' }) as string;
+  }
+
+  /**
    * 批量查询角色名称，用于列表与详情展示。
    *
    * @param users 当前页用户
@@ -912,6 +958,8 @@ export class UsersService {
       success,
       failed: errors.length,
       errors: errors.slice(0, 100),
+      failedReport:
+        errors.length > 0 ? this.buildImportFailureReport(errors) : undefined,
     };
   }
 

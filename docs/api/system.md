@@ -36,7 +36,7 @@
 | POST | `/system/user/batch/delete` | System:User:Delete | 批量删除 |
 | GET | `/system/user/:id/history` | System:User:List | 用户操作历史 |
 | GET | `/system/user/export` | System:User:List | 按筛选条件导出 CSV，最多 5000 条 |
-| POST | `/system/user/import` | System:User:Create | 导入 CSV/XLSX，≤5MB，单次 200 行，允许部分成功 |
+| POST | `/system/user/import` | System:User:Create | 导入 CSV/XLSX，≤5MB，单次 200 行；允许部分成功，返回失败行与 `failedReport`（失败明细 XLSX 的 base64） |
 | GET | `/system/user/import-template` | System:User:List | 下载 CSV 模板 |
 | GET | `/system/user/import-template/xlsx` | System:User:List | 下载 XLSX 模板 |
 
