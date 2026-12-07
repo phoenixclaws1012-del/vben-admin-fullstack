@@ -224,6 +224,10 @@
     "permissionUnit": "items",
     "commonPermissions": "Common permissions",
     "extraPermissions": "Extra permissions",
-    "uniquePermissions": "Unique permissions"
+    "uniquePermissions": "Unique permissions",
+    "permissionDiff": "Permission changes",
+    "permissionAdded": "Added",
+    "permissionRemoved": "Removed",
+    "permissionNoChange": "No changes"
   }
 }

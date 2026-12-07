@@ -226,6 +226,10 @@
     "permissionUnit": "項",
     "commonPermissions": "共同權限",
     "extraPermissions": "多出的權限",
-    "uniquePermissions": "獨有的權限"
+    "uniquePermissions": "獨有的權限",
+    "permissionDiff": "權限變更預覽",
+    "permissionAdded": "新增",
+    "permissionRemoved": "移除",
+    "permissionNoChange": "與儲存前一致"
   }
 }
