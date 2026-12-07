@@ -100,7 +100,7 @@ export class AuthService {
       userId: user.id,
       username: user.username,
       realName: user.name,
-      avatar: '',
+      avatar: user.avatar ?? '',
       introduction: user.introduction ?? '',
       roles,
       roleNames: await this.users.roleNames(roles),
@@ -282,11 +282,25 @@ export class AuthService {
       userId: user.id,
       username: user.username,
       realName: user.name,
-      avatar: '',
+      avatar: user.avatar ?? '',
       roles: user.roles ?? [],
       homePath: user.homePath,
       mustChangePassword: user.mustChangePassword,
     };
+  }
+
+  /**
+   * 更新当前用户头像地址。
+   *
+   * @param userId 当前用户 ID
+   * @param avatar 头像相对路径
+   */
+  async updateAvatar(userId: string, avatar: string) {
+    const user = await this.users.findById(userId);
+    if (!user) throw new UnauthorizedException('Unauthorized Exception');
+    user.avatar = avatar;
+    await this.users.save(user);
+    return { avatar };
   }
 
   /**

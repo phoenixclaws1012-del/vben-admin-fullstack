@@ -25,6 +25,11 @@ export default defineConfig(async () => {
             target: 'http://127.0.0.1:5320',
             ws: true,
           },
+          // 头像等上传文件由后端静态目录提供
+          '/uploads': {
+            changeOrigin: true,
+            target: 'http://127.0.0.1:5320',
+          },
         },
       },
     },

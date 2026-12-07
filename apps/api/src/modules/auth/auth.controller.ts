@@ -1,5 +1,10 @@
 import type { AuthUser } from '../../common/current-user.decorator';
 
+import { randomUUID } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { unlink } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+
 import {
   BadRequestException,
   Body,
@@ -11,10 +16,14 @@ import {
   Put,
   Req,
   Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
+import { diskStorage } from 'multer';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Public, SkipWrap } from '../../common/decorators';
@@ -24,6 +33,21 @@ import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
 const REFRESH_COOKIE = 'jwt';
+
+/** 头像保存目录，位于 API 工作目录下的 uploads/avatars */
+const AVATAR_DIR = join(process.cwd(), 'uploads', 'avatars');
+mkdirSync(AVATAR_DIR, { recursive: true });
+
+/** 头像上传存储：随机文件名，保留原扩展名 */
+const avatarStorage = diskStorage({
+  destination: AVATAR_DIR,
+  filename: (_request, file, callback) => {
+    callback(
+      null,
+      `${Date.now()}-${randomUUID()}${extname(file.originalname).toLowerCase()}`,
+    );
+  },
+});
 
 /**
  * 认证接口：登录、刷新令牌、登出与权限码。
@@ -157,5 +181,39 @@ export class UserInfoController {
     @Body() body: UpdateProfileDto,
   ) {
     return this.auth.updateProfile(user.id, body);
+  }
+
+  /** 上传并更新当前用户头像 */
+  @ApiOperation({ summary: '上传当前用户头像' })
+  @Post('avatar')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      fileFilter: (_request, file, callback) => {
+        const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+        if (!allowed.includes(file.mimetype)) {
+          callback(new BadRequestException('仅支持 JPG/PNG/WebP 图片'), false);
+          return;
+        }
+        callback(null, true);
+      },
+      limits: { fileSize: 2 * 1024 * 1024 },
+      storage: avatarStorage,
+    }),
+  )
+  async uploadAvatar(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    if (!file) throw new BadRequestException('请选择图片文件');
+    const previous = await this.auth.getProfile(user.id);
+    const result = await this.auth.updateAvatar(
+      user.id,
+      `/uploads/avatars/${file.filename}`,
+    );
+    // 清理旧头像，避免上传目录无限增长
+    if (previous.avatar?.startsWith('/uploads/avatars/')) {
+      await unlink(join(process.cwd(), previous.avatar)).catch(() => {});
+    }
+    return result;
   }
 }

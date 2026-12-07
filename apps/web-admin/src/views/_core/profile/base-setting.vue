@@ -6,13 +6,48 @@ import type { VbenFormSchema } from '#/adapter/form';
 import { computed, onMounted, ref } from 'vue';
 
 import { ProfileBaseSetting } from '@vben/common-ui';
+import { useUserStore } from '@vben/stores';
 
-import { getUserInfoApi, updateProfileApi } from '#/api';
+import { Avatar, Button } from 'antdv-next';
+
+import { getUserInfoApi, updateProfileApi, uploadAvatarApi } from '#/api';
 import { useAuthStore } from '#/store';
 import { message } from '#/utils/message';
 
 const profileBaseSettingRef = ref();
 const authStore = useAuthStore();
+const userStore = useUserStore();
+const avatarInput = ref<HTMLInputElement>();
+const uploading = ref(false);
+
+const avatarUrl = computed(() => userStore.userInfo?.avatar || undefined);
+
+function chooseAvatar() {
+  avatarInput.value?.click();
+}
+
+async function onAvatarChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file) return;
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    message.warning('仅支持 JPG/PNG/WebP 图片');
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    message.warning('图片不能超过 2MB');
+    return;
+  }
+  uploading.value = true;
+  try {
+    await uploadAvatarApi(file);
+    await authStore.fetchUserInfo();
+    message.success('头像已更新');
+  } finally {
+    uploading.value = false;
+  }
+}
 
 const profile = ref<null | {
   introduction?: string;
@@ -93,9 +128,29 @@ async function handleSubmit(values: Record<string, any>) {
 }
 </script>
 <template>
-  <ProfileBaseSetting
-    ref="profileBaseSettingRef"
-    :form-schema="formSchema"
-    @submit="handleSubmit"
-  />
+  <div>
+    <div class="mb-6 flex items-center gap-4">
+      <Avatar :size="64" :src="avatarUrl">
+        {{ userStore.userInfo?.realName?.slice(0, 1) ?? 'U' }}
+      </Avatar>
+      <div class="flex flex-col items-start gap-1">
+        <Button :loading="uploading" @click="chooseAvatar">更换头像</Button>
+        <span class="text-xs text-muted-foreground">
+          支持 JPG/PNG/WebP，2MB 以内
+        </span>
+      </div>
+      <input
+        ref="avatarInput"
+        accept="image/jpeg,image/png,image/webp"
+        class="hidden"
+        type="file"
+        @change="onAvatarChange"
+      />
+    </div>
+    <ProfileBaseSetting
+      ref="profileBaseSettingRef"
+      :form-schema="formSchema"
+      @submit="handleSubmit"
+    />
+  </div>
 </template>

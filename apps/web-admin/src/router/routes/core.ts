@@ -20,6 +20,17 @@ const fallbackNotFoundRoute: RouteRecordRaw = {
   path: '/:path(.*)*',
 };
 
+/** 个人中心，属于基础布局，不依赖后端菜单 */
+const profileRoute: RouteRecordRaw = {
+  component: () => import('#/views/_core/profile/index.vue'),
+  meta: {
+    hideInMenu: true,
+    title: $t('page.auth.profile'),
+  },
+  name: 'Profile',
+  path: '/profile',
+};
+
 /** 基本路由，这些路由是必须存在的 */
 const coreRoutes: RouteRecordRaw[] = [
   /**
@@ -36,7 +47,7 @@ const coreRoutes: RouteRecordRaw[] = [
     name: 'Root',
     path: '/',
     redirect: preferences.app.defaultHomePath,
-    children: [],
+    children: [profileRoute],
   },
   {
     component: AuthPageLayout,

@@ -14,6 +14,10 @@ import {
  */
 @Entity('sys_user')
 export class UserEntity {
+  /** 头像地址，形如 /uploads/avatars/xxx.png */
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  avatar!: null | string;
+
   /** 创建时间 */
   @CreateDateColumn({ name: 'create_time', type: 'timestamptz' })
   createTime!: Date;

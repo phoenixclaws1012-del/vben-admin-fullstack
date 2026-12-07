@@ -22,3 +22,10 @@ export async function getUserInfoApi() {
 export async function updateProfileApi(data: UpdateProfileParams) {
   return requestClient.put('/user/profile', data);
 }
+
+/**
+ * 上传当前用户头像
+ */
+export async function uploadAvatarApi(file: File) {
+  return requestClient.upload<{ avatar: string }>('/user/avatar', { file });
+}
