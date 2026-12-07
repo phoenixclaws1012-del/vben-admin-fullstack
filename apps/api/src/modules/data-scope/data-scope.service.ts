@@ -1,5 +1,7 @@
 import type { AuthUser } from '../../common/current-user.decorator';
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, SelectQueryBuilder } from 'typeorm';
@@ -30,12 +32,26 @@ export interface ResolvedDataScope {
  */
 @Injectable()
 export class DataScopeService {
+  /** 请求级缓存，同一请求内按用户维度只解析一次数据范围 */
+  private static readonly scopeStorage = new AsyncLocalStorage<
+    Map<string, Promise<ResolvedDataScope>>
+  >();
+
   constructor(
     @InjectRepository(RoleEntity)
     private readonly roleRepo: Repository<RoleEntity>,
     @InjectRepository(DeptEntity)
     private readonly deptRepo: Repository<DeptEntity>,
   ) {}
+
+  /**
+   * 在独立的请求作用域中执行回调，期间 `resolve` 的结果会被缓存。
+   *
+   * @param callback 请求处理逻辑
+   */
+  static runWithCache<T>(callback: () => T): T {
+    return DataScopeService.scopeStorage.run(new Map(), callback);
+  }
 
   /**
    * 把数据范围应用到用户查询。
@@ -154,6 +170,34 @@ export class DataScopeService {
    * @param operator 当前登录用户
    */
   async resolve(
+    operator: Pick<AuthUser, 'deptId' | 'id' | 'roles'>,
+  ): Promise<ResolvedDataScope> {
+    const store = DataScopeService.scopeStorage.getStore();
+    if (!store) return this.computeScope(operator);
+    const key = [
+      operator?.id ?? '',
+      operator?.deptId ?? '',
+      (operator?.roles ?? []).join(','),
+    ].join('::');
+    const cached = store.get(key);
+    if (cached) return cached;
+    const pending = this.computeScope(operator);
+    store.set(key, pending);
+    try {
+      return await pending;
+    } catch (error) {
+      // 解析失败不缓存，避免同一请求内后续调用拿到已失败的 Promise
+      store.delete(key);
+      throw error;
+    }
+  }
+
+  /**
+   * 计算数据范围，不经过请求级缓存。
+   *
+   * @param operator 当前登录用户
+   */
+  private async computeScope(
     operator: Pick<AuthUser, 'deptId' | 'id' | 'roles'>,
   ): Promise<ResolvedDataScope> {
     const userId = operator?.id ?? '';

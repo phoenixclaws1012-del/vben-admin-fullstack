@@ -169,4 +169,36 @@ describe('dataScopeService', () => {
     expect(service.canAccessUser(scope, { id: 'u2', deptId: '2' })).toBe(true);
     expect(service.canAccessUser(scope, { id: 'u3', deptId: '3' })).toBe(false);
   });
+
+  it('同一请求内只解析一次数据范围', async () => {
+    roleFind.mockResolvedValue([role(3)]);
+    const operator = { id: 'u1', roles: ['manager'], deptId: '2' };
+    const [first, second] = await DataScopeService.runWithCache(async () => {
+      const a = await service.resolve(operator);
+      const b = await service.resolve({ ...operator });
+      return [a, b];
+    });
+    expect(roleFind).toHaveBeenCalledTimes(1);
+    expect(first).toBe(second);
+  });
+
+  it('不同请求之间不共享缓存', async () => {
+    roleFind.mockResolvedValue([role(3)]);
+    const operator = { id: 'u1', roles: ['manager'], deptId: '2' };
+    await DataScopeService.runWithCache(() => service.resolve(operator));
+    await DataScopeService.runWithCache(() => service.resolve(operator));
+    expect(roleFind).toHaveBeenCalledTimes(2);
+  });
+
+  it('解析失败不写入缓存', async () => {
+    roleFind.mockRejectedValueOnce(new Error('db down'));
+    roleFind.mockResolvedValue([role(3)]);
+    const operator = { id: 'u1', roles: ['manager'], deptId: '2' };
+    const scope = await DataScopeService.runWithCache(async () => {
+      await expect(service.resolve(operator)).rejects.toThrow('db down');
+      return service.resolve(operator);
+    });
+    expect(scope.selfOnly).toBe(false);
+    expect(scope.deptIds).toEqual(['2']);
+  });
 });

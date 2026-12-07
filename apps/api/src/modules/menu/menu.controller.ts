@@ -9,13 +9,15 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions } from '../../common/decorators';
 import { SortItemsDto } from '../../common/dto/sort-items.dto';
-import { DataScopeService } from '../data-scope/data-scope.service';
+import { DataScopeGuard } from '../data-scope/data-scope.guard';
+import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
 import { MenuService } from './menu.service';
@@ -26,18 +28,16 @@ import { MenuService } from './menu.service';
 @ApiBearerAuth()
 @ApiTags('系统-菜单')
 @Controller('system/menu')
+@UseGuards(DataScopeGuard)
 export class SystemMenuController {
-  constructor(
-    private readonly menus: MenuService,
-    private readonly dataScope: DataScopeService,
-  ) {}
+  constructor(private readonly menus: MenuService) {}
 
   /** 创建菜单 */
   @ApiOperation({ summary: '创建菜单' })
   @Permissions('System:Menu:Create')
   @Post()
-  async create(@Body() body: CreateMenuDto, @CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async create(@Body() body: CreateMenuDto) {
     return this.menus.create(body);
   }
 
@@ -45,8 +45,8 @@ export class SystemMenuController {
   @ApiOperation({ summary: '查询完整菜单树' })
   @Get('list')
   @Permissions('System:Menu:List')
-  async list(@CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async list() {
     return this.menus.tree();
   }
 
@@ -54,12 +54,8 @@ export class SystemMenuController {
   @ApiOperation({ summary: '校验菜单名称是否存在' })
   @Get('name-exists')
   @Permissions('System:Menu:List')
-  async nameExists(
-    @Query('name') name: string,
-    @Query('id') id?: string,
-    @CurrentUser() user?: AuthUser,
-  ) {
-    if (user) await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async nameExists(@Query('name') name: string, @Query('id') id?: string) {
     return this.menus.nameExists(name, id);
   }
 
@@ -67,12 +63,8 @@ export class SystemMenuController {
   @ApiOperation({ summary: '校验路由地址是否存在' })
   @Get('path-exists')
   @Permissions('System:Menu:List')
-  async pathExists(
-    @Query('path') path: string,
-    @Query('id') id?: string,
-    @CurrentUser() user?: AuthUser,
-  ) {
-    if (user) await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async pathExists(@Query('path') path: string, @Query('id') id?: string) {
     return this.menus.pathExists(path, id);
   }
 
@@ -80,8 +72,8 @@ export class SystemMenuController {
   @ApiOperation({ summary: '删除菜单及其子菜单' })
   @Delete(':id')
   @Permissions('System:Menu:Delete')
-  async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async remove(@Param('id') id: string) {
     return this.menus.remove(id);
   }
 
@@ -89,8 +81,8 @@ export class SystemMenuController {
   @ApiOperation({ summary: '批量更新菜单排序' })
   @Permissions('System:Menu:Edit')
   @Post('sort')
-  async sort(@Body() body: SortItemsDto, @CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async sort(@Body() body: SortItemsDto) {
     return this.menus.updateSort(body.items);
   }
 
@@ -98,12 +90,8 @@ export class SystemMenuController {
   @ApiOperation({ summary: '更新菜单' })
   @Permissions('System:Menu:Edit')
   @Put(':id')
-  async update(
-    @Param('id') id: string,
-    @Body() body: UpdateMenuDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async update(@Param('id') id: string, @Body() body: UpdateMenuDto) {
     return this.menus.update(id, body);
   }
 }
@@ -114,11 +102,9 @@ export class SystemMenuController {
 @ApiBearerAuth()
 @ApiTags('菜单')
 @Controller('menu')
+@UseGuards(DataScopeGuard)
 export class MenuController {
-  constructor(
-    private readonly menus: MenuService,
-    private readonly dataScope: DataScopeService,
-  ) {}
+  constructor(private readonly menus: MenuService) {}
 
   /** 登录用户可见的菜单（用于动态路由与侧边栏） */
   @ApiOperation({ summary: '查询当前用户可见菜单' })

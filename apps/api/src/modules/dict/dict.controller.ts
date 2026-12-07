@@ -1,5 +1,3 @@
-import type { AuthUser } from '../../common/current-user.decorator';
-
 import {
   BadRequestException,
   Body,
@@ -12,14 +10,15 @@ import {
   Put,
   Query,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions, SkipWrap } from '../../common/decorators';
-import { DataScopeService } from '../data-scope/data-scope.service';
+import { DataScopeGuard } from '../data-scope/data-scope.guard';
+import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { DictService } from './dict.service';
 import { CreateDictDataDto } from './dto/create-dict-data.dto';
 import { CreateDictTypeDto } from './dto/create-dict-type.dto';
@@ -34,22 +33,16 @@ import { UpdateDictTypeDto } from './dto/update-dict-type.dto';
 @ApiBearerAuth()
 @ApiTags('系统-字典')
 @Controller('system/dict')
+@UseGuards(DataScopeGuard)
 export class SystemDictController {
-  constructor(
-    private readonly dict: DictService,
-    private readonly dataScope: DataScopeService,
-  ) {}
+  constructor(private readonly dict: DictService) {}
 
   /** 校验字典编码是否已存在 */
   @ApiOperation({ summary: '校验字典编码是否存在' })
   @Get('type/code-exists')
   @Permissions('System:Dict:List')
-  async codeExists(
-    @Query('code') code: string,
-    @Query('id') id?: string,
-    @CurrentUser() user?: AuthUser,
-  ) {
-    if (user) await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async codeExists(@Query('code') code: string, @Query('id') id?: string) {
     return this.dict.codeExists(code, id);
   }
 
@@ -57,11 +50,8 @@ export class SystemDictController {
   @ApiOperation({ summary: '创建字典数据' })
   @Permissions('System:Dict:Create')
   @Post('data')
-  async createData(
-    @Body() body: CreateDictDataDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async createData(@Body() body: CreateDictDataDto) {
     return this.dict.createData(body);
   }
 
@@ -69,24 +59,18 @@ export class SystemDictController {
   @ApiOperation({ summary: '创建字典类型' })
   @Permissions('System:Dict:Create')
   @Post('type')
-  async createType(
-    @Body() body: CreateDictTypeDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async createType(@Body() body: CreateDictTypeDto) {
     return this.dict.createType(body);
   }
 
   /* 字典数据 */
   @ApiOperation({ summary: '分页查询字典数据' })
-  /** 分页查询字典数据 */
   @Get('data/list')
   @Permissions('System:Dict:List')
-  async dataList(
-    @Query() query: DictDataListQueryDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  /** 分页查询字典数据 */
+  @RequireGlobalScope()
+  async dataList(@Query() query: DictDataListQueryDto) {
     const { items, total } = await this.dict.dataList(query);
     return { code: 0, data: { items, total }, error: null, message: 'ok' };
   }
@@ -95,8 +79,8 @@ export class SystemDictController {
   @ApiOperation({ summary: '删除字典数据' })
   @Delete('data/:id')
   @Permissions('System:Dict:Delete')
-  async deleteData(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async deleteData(@Param('id') id: string) {
     return this.dict.deleteData(id);
   }
 
@@ -104,8 +88,8 @@ export class SystemDictController {
   @ApiOperation({ summary: '删除字典类型' })
   @Delete('type/:id')
   @Permissions('System:Dict:Delete')
-  async deleteType(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async deleteType(@Param('id') id: string) {
     return this.dict.deleteType(id);
   }
 
@@ -115,9 +99,9 @@ export class SystemDictController {
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="dict-export.csv"')
   @Permissions('System:Dict:List')
+  @RequireGlobalScope()
   @SkipWrap()
-  async export(@CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  async export() {
     return this.dict.exportCsv();
   }
 
@@ -125,18 +109,15 @@ export class SystemDictController {
   @ApiOperation({ summary: '批量导入字典数据' })
   @Permissions('System:Dict:Create')
   @Post('import')
+  @RequireGlobalScope()
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
   )
-  async import(
-    @UploadedFile() file: Express.Multer.File | undefined,
-    @CurrentUser() user: AuthUser,
-  ) {
+  async import(@UploadedFile() file: Express.Multer.File | undefined) {
     if (!file) throw new BadRequestException('请选择 CSV 或 XLSX 文件');
     if (!/\.(csv|xlsx)$/i.test(file.originalname)) {
       throw new BadRequestException('仅支持 CSV 或 XLSX 文件，请先下载模板');
     }
-    await this.dataScope.assertGlobalConfigAccess(user);
     return this.dict.importFile(file.buffer, file.originalname);
   }
 
@@ -158,21 +139,18 @@ export class SystemDictController {
   @ApiOperation({ summary: '手动刷新字典缓存' })
   @Permissions('System:Dict:Edit')
   @Post('refresh-cache')
-  async refreshCache(@CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async refreshCache() {
     return this.dict.refreshCache();
   }
 
   /* 字典类型 */
   @ApiOperation({ summary: '分页查询字典类型' })
-  /** 分页查询字典类型 */
   @Get('type/list')
   @Permissions('System:Dict:List')
-  async typeList(
-    @Query() query: DictTypeListQueryDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  /** 分页查询字典类型 */
+  @RequireGlobalScope()
+  async typeList(@Query() query: DictTypeListQueryDto) {
     const { items, total } = await this.dict.typeList(query);
     return { code: 0, data: { items, total }, error: null, message: 'ok' };
   }
@@ -181,12 +159,8 @@ export class SystemDictController {
   @ApiOperation({ summary: '更新字典数据' })
   @Permissions('System:Dict:Edit')
   @Put('data/:id')
-  async updateData(
-    @Param('id') id: string,
-    @Body() body: UpdateDictDataDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async updateData(@Param('id') id: string, @Body() body: UpdateDictDataDto) {
     return this.dict.updateData(id, body);
   }
 
@@ -194,12 +168,8 @@ export class SystemDictController {
   @ApiOperation({ summary: '更新字典类型' })
   @Permissions('System:Dict:Edit')
   @Put('type/:id')
-  async updateType(
-    @Param('id') id: string,
-    @Body() body: UpdateDictTypeDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async updateType(@Param('id') id: string, @Body() body: UpdateDictTypeDto) {
     return this.dict.updateType(id, body);
   }
 }
@@ -209,11 +179,9 @@ export class SystemDictController {
  */
 @ApiTags('字典')
 @Controller('dict')
+@UseGuards(DataScopeGuard)
 export class DictController {
-  constructor(
-    private readonly dict: DictService,
-    private readonly dataScope: DataScopeService,
-  ) {}
+  constructor(private readonly dict: DictService) {}
 
   /** 查询全部启用字典，按编码分组 */
   @ApiOperation({ summary: '查询全部启用字典' })

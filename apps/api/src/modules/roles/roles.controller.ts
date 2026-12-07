@@ -9,12 +9,14 @@ import {
   Post,
   Put,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions } from '../../common/decorators';
-import { DataScopeService } from '../data-scope/data-scope.service';
+import { DataScopeGuard } from '../data-scope/data-scope.guard';
+import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { RoleCompareQueryDto } from './dto/role-compare-query.dto';
 import { RoleListQueryDto } from './dto/role-list-query.dto';
@@ -28,11 +30,9 @@ import { RolesService } from './roles.service';
 @ApiBearerAuth()
 @ApiTags('系统-角色')
 @Controller('system/role')
+@UseGuards(DataScopeGuard)
 export class RolesController {
-  constructor(
-    private readonly roles: RolesService,
-    private readonly dataScope: DataScopeService,
-  ) {}
+  constructor(private readonly roles: RolesService) {}
 
   /** 查询全部角色，用于用户表单的角色选择 */
   @ApiOperation({ summary: '查询全部角色' })
@@ -54,8 +54,8 @@ export class RolesController {
   @ApiOperation({ summary: '复制角色' })
   @Permissions('System:Role:Create')
   @Post(':id/copy')
-  async copy(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async copy(@Param('id') id: string) {
     return this.roles.copy(id);
   }
 
@@ -63,8 +63,8 @@ export class RolesController {
   @ApiOperation({ summary: '创建角色' })
   @Permissions('System:Role:Create')
   @Post()
+  @RequireGlobalScope()
   async create(@Body() body: CreateRoleDto, @CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
     return this.roles.create(body, user);
   }
 
@@ -104,8 +104,8 @@ export class RolesController {
   @ApiOperation({ summary: '删除角色' })
   @Delete(':id')
   @Permissions('System:Role:Delete')
-  async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    await this.dataScope.assertGlobalConfigAccess(user);
+  @RequireGlobalScope()
+  async remove(@Param('id') id: string) {
     return this.roles.remove(id);
   }
 
@@ -113,12 +113,12 @@ export class RolesController {
   @ApiOperation({ summary: '更新角色' })
   @Permissions('System:Role:Edit')
   @Put(':id')
+  @RequireGlobalScope()
   async update(
     @Param('id') id: string,
     @Body() body: UpdateRoleDto,
     @CurrentUser() user: AuthUser,
   ) {
-    await this.dataScope.assertGlobalConfigAccess(user);
     return this.roles.update(id, body, user);
   }
 }
