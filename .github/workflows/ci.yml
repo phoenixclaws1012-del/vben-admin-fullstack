@@ -62,6 +62,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Permission codes
+        run: pnpm check:permissions
       - name: Typecheck API / web / request
         run: |
           pnpm -F @vben/api typecheck
