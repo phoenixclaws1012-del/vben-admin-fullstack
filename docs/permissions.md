@@ -1,0 +1,78 @@
+# 权限码与角色
+
+## 模型
+
+- 权限以**菜单表**为唯一授权来源：`sys_menu.auth_code` 即权限码，`type=button` 的菜单代表按钮权限。
+- 角色通过 `sys_role.permissions` 保存菜单 ID 数组；用户通过角色获得权限。
+- 登录后 `GET /auth/codes` 返回权限码集合，前端 `v-access:code` 指令、`auth:` 标记据此控制按钮渲染。
+- 后端以 `@Permissions('System:User:Create')` 校验接口，**不信任前端**。
+- `super` 角色在鉴权与数据范围中按通配处理，不受菜单授权限制。
+
+## 命名规范
+
+```
+System:<模块>:<动作>
+```
+
+模块用单数英文单词，动作固定为 `List` / `Create` / `Edit` / `Delete`。同一模块的页面权限使用 `List`。
+
+## 权限码清单
+
+系统管理下的菜单 ID 与权限码（数据库中真实对应关系）：
+
+| 权限码               | 菜单 ID | 作用                                  |
+| -------------------- | ------- | ------------------------------------- |
+| （无，靠菜单分配）   | 1       | 概览目录                              |
+| （无，靠菜单分配）   | 101     | 分析页                                |
+| （无，靠菜单分配）   | 102     | 工作台                                |
+| `System:Menu:List`   | 201     | 菜单管理页面与列表                    |
+| `System:Menu:Create` | 20101   | 新增菜单/按钮                         |
+| `System:Menu:Edit`   | 20102   | 修改菜单                              |
+| `System:Menu:Delete` | 20103   | 删除菜单                              |
+| `System:Dept:List`   | 202     | 部门管理页面与列表                    |
+| `System:Dept:Create` | 20201   | 新增部门                              |
+| `System:Dept:Edit`   | 20202   | 修改部门                              |
+| `System:Dept:Delete` | 20203   | 删除部门                              |
+| `System:Dict:List`   | 203     | 字典管理页面、类型列表、导出、模板    |
+| `System:Dict:Create` | 20301   | 新增字典类型/数据、导入               |
+| `System:Dict:Edit`   | 20302   | 修改字典、刷新缓存                    |
+| `System:Dict:Delete` | 20303   | 删除字典类型/数据                     |
+| `System:User:List`   | 204     | 用户管理页面、列表/详情/历史/导出     |
+| `System:User:Create` | 20401   | 新增用户、导入用户                    |
+| `System:User:Edit`   | 20402   | 修改用户、批量启停、重置密码          |
+| `System:User:Delete` | 20403   | 删除用户、批量删除                    |
+| `System:Role:List`   | 205     | 角色管理页面、列表/对比/成员          |
+| `System:Role:Create` | 20501   | 新增角色、复制角色                    |
+| `System:Role:Edit`   | 20502   | 修改角色与权限                        |
+| `System:Role:Delete` | 20503   | 删除角色                              |
+| `System:Dict:Data`   | 206     | 字典数据页（隐藏在字典页内打开）      |
+| `System:Log:List`    | 207     | 日志管理页面、操作/登录日志列表与导出 |
+| `System:Log:Delete`  | 20701   | 清空操作日志、登录日志                |
+
+## 种子角色默认权限
+
+| 角色 | code | 数据范围 | 默认权限 |
+| --- | --- | --- | --- |
+| 超级管理员 | `super` | 全部数据 | 通配（菜单授权表仅用于展示） |
+| 管理员 | `admin` | 全部数据 | 概览 + 系统管理全部菜单；**不含**任何“新增”按钮与日志清空 |
+| 普通用户 | `user` | 仅本人 | 概览、分析页、工作台 |
+| 访客 | `guest` | 仅本人 | 概览、工作台 |
+
+`admin` 的定位是“可查看与维护、不可新建”：适合给运维/审计人员。需要新建能力时，在角色编辑里勾选对应按钮权限即可。
+
+## 新增一个权限的完整流程
+
+1. **建菜单**：新增迁移，向 `sys_menu` 插入 `type=button` 的记录，`parent_id` 指向所属页面菜单，`auth_code` 按规范命名；同时决定是否给 `admin` 角色补该菜单 ID（`super` 无需补）。
+2. **后端校验**：在对应控制器方法加 `@Permissions('System:Xxx:Yyy')`。
+3. **前端渲染**：按钮加 `v-access:code="'System:Xxx:Yyy'"`，或在路由/操作列配置里使用 `auth:`。
+4. **跑校验**：`pnpm check:permissions`。脚本会扫描菜单种子/迁移、后端 `@Permissions`、前端权限字符串，任一方引用了不存在的权限码即报错。
+5. **补文案与测试**：多语言文件加按钮文案；必要时在 `tests/e2e/api.spec.ts` 增加无权限 403 断言。
+
+CI 的 `Permission codes` 步骤会执行第 4 步，权限码漂移会直接失败。
+
+## 常见问题
+
+- **按钮不显示**：先看 `GET /auth/codes` 是否包含该码，再看角色 `permissions` 是否含对应菜单 ID，最后确认前端用的是同一字符串。
+- **接口 403 但按钮可见**：前端权限码与后端 `@Permissions` 不一致，跑 `pnpm check:permissions` 能定位。
+- **改了权限码不生效**：菜单修改后需要用户重新登录（权限码在登录时下发）。
+- **不要用角色 code 做权限判断**：除 `super` 通配外，业务逻辑一律走权限码，避免角色调整后逻辑失效。
