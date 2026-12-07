@@ -178,7 +178,9 @@
     "os": "操作系统",
     "message": "结果说明",
     "loginClear": "清空登录日志",
-    "loginClearConfirm": "确定清空全部登录日志吗？此操作不可恢复。"
+    "loginClearConfirm": "确定清空全部登录日志吗？此操作不可恢复。",
+    "export": "导出",
+    "exportSuccess": "导出成功"
   },
   "role": {
     "title": "角色管理",

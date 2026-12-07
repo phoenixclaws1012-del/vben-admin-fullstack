@@ -5,14 +5,17 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SystemLogApi } from '#/api';
 
+import { ref } from 'vue';
+
 import { Page, useVbenDrawer } from '@vben/common-ui';
 
 import { Button, Modal, Tag } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { clearLoginLogs, getLoginLogs } from '#/api';
+import { clearLoginLogs, exportLoginLogs, getLoginLogs } from '#/api';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
+import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
 
 interface LoginSearchFormValues extends Record<string, unknown> {
@@ -156,6 +159,23 @@ function onClear() {
   });
 }
 
+const exporting = ref(false);
+
+/** 按当前筛选条件导出登录日志 CSV */
+async function onExport() {
+  if (exporting.value) return;
+  exporting.value = true;
+  try {
+    const values = await gridApi.formApi.getValues();
+    const params = searchCodec.encode(values as LoginSearchFormValues);
+    const blob = await exportLoginLogs(params);
+    downloadBlob(blob, `login-logs-${Date.now()}.csv`);
+    message.success($t('system.log.exportSuccess'));
+  } finally {
+    exporting.value = false;
+  }
+}
+
 defineExpose({ drawerApi });
 </script>
 
@@ -164,6 +184,13 @@ defineExpose({ drawerApi });
     <Page auto-content-height>
       <Grid :table-title="$t('system.log.loginTitle')">
         <template #toolbar-tools>
+          <Button
+            v-access:code="'System:Log:List'"
+            :loading="exporting"
+            @click="onExport"
+          >
+            {{ $t('system.log.export') }}
+          </Button>
           <Button v-access:code="'System:Log:Delete'" danger @click="onClear">
             {{ $t('system.log.loginClear') }}
           </Button>

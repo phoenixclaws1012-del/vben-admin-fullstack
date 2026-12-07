@@ -67,4 +67,25 @@ async function clearLoginLogs() {
   return requestClient.delete<{ deleted: number }>('/system/log/login/clear');
 }
 
-export { clearLoginLogs, clearLogs, getLoginLogs, getLogList };
+/**
+ * 按当前筛选条件导出操作日志 CSV
+ */
+async function exportLogs(params: SystemLogApi.LogListQuery) {
+  return requestClient.download('/system/log/export', { params });
+}
+
+/**
+ * 按当前筛选条件导出登录日志 CSV
+ */
+async function exportLoginLogs(params: SystemLogApi.LoginLogListQuery) {
+  return requestClient.download('/system/log/login/export', { params });
+}
+
+export {
+  clearLoginLogs,
+  clearLogs,
+  exportLoginLogs,
+  exportLogs,
+  getLoginLogs,
+  getLogList,
+};

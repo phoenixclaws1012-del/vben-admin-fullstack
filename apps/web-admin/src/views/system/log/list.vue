@@ -9,14 +9,17 @@ import type {
 } from '#/adapter/vxe-table';
 import type { SystemLogApi } from '#/api';
 
+import { ref } from 'vue';
+
 import { Page, useVbenDrawer } from '@vben/common-ui';
 
 import { Button, Modal, Tag } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { clearLogs, getLogList } from '#/api';
+import { clearLogs, exportLogs, getLogList } from '#/api';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
+import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
 
 import {
@@ -113,6 +116,23 @@ function onClear() {
     title: $t('system.log.clear'),
   });
 }
+
+const exporting = ref(false);
+
+/** 按当前筛选条件导出操作日志 CSV */
+async function onExport() {
+  if (exporting.value) return;
+  exporting.value = true;
+  try {
+    const values = await gridApi.formApi.getValues();
+    const params = searchCodec.encode(values as LogSearchFormValues);
+    const blob = await exportLogs(params);
+    downloadBlob(blob, `operation-logs-${Date.now()}.csv`);
+    message.success($t('system.log.exportSuccess'));
+  } finally {
+    exporting.value = false;
+  }
+}
 </script>
 
 <template>
@@ -121,6 +141,13 @@ function onClear() {
     <LoginLogDrawer />
     <Grid :table-title="$t('system.log.list')">
       <template #toolbar-tools>
+        <Button
+          v-access:code="'System:Log:List'"
+          :loading="exporting"
+          @click="onExport"
+        >
+          {{ $t('system.log.export') }}
+        </Button>
         <Button
           v-access:code="'System:Log:List'"
           @click="loginLogDrawerApi.open()"

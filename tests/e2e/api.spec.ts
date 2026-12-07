@@ -69,6 +69,36 @@ test('用户导出 CSV 表头正确', async ({ request }) => {
   );
 });
 
+test('操作日志导出 CSV 表头正确', async ({ request }) => {
+  const response = await request.get(
+    '/api/system/log/export?page=1&pageSize=5',
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  expect(response.ok()).toBeTruthy();
+  const text = await response.text();
+  expect(text.startsWith('\uFEFF')).toBeTruthy();
+  expect(text.replace(/^\uFEFF/, '').split('\r\n')[0]).toBe(
+    '操作时间,操作账号,姓名,模块,动作,请求方法,请求路径,IP,状态,HTTP 状态,耗时(ms),目标ID,错误信息,请求参数',
+  );
+});
+
+test('登录日志导出 CSV 表头正确', async ({ request }) => {
+  const response = await request.get(
+    '/api/system/log/login/export?page=1&pageSize=5',
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  expect(response.ok()).toBeTruthy();
+  const text = await response.text();
+  expect(text.startsWith('\uFEFF')).toBeTruthy();
+  expect(text.replace(/^\uFEFF/, '').split('\r\n')[0]).toBe(
+    '登录时间,登录账号,姓名,状态,结果说明,IP,浏览器,操作系统,User-Agent',
+  );
+});
+
 test('角色权限对比可用', async ({ request }) => {
   const list = await request.get('/api/system/role/list?page=1&pageSize=20', {
     headers: { Authorization: `Bearer ${token}` },

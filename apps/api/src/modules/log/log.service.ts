@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { formatDateTime } from '../../common/date.util';
 import { firstInt, firstString } from '../../common/query.util';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { LogListQueryDto } from './dto/log-list-query.dto';
@@ -64,6 +65,63 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /**
+   * 按当前筛选条件导出操作日志 CSV，最多 5000 条。
+   *
+   * @param query 查询条件
+   * @param operator 当前操作人
+   */
+  async exportCsv(query: LogListQueryDto, operator?: AuthUser) {
+    const header = [
+      '操作时间',
+      '操作账号',
+      '姓名',
+      '模块',
+      '动作',
+      '请求方法',
+      '请求路径',
+      'IP',
+      '状态',
+      'HTTP 状态',
+      '耗时(ms)',
+      '目标ID',
+      '错误信息',
+      '请求参数',
+    ];
+    const lines = [header.join(',')];
+    const qb = await this.buildQuery(query, operator);
+    if (qb) {
+      const rows = await qb
+        .orderBy('log.create_time', 'DESC')
+        .addOrderBy('log.id', 'ASC')
+        .take(5000)
+        .getMany();
+      for (const row of rows) {
+        lines.push(
+          [
+            formatDateTime(row.createTime),
+            row.username,
+            row.name,
+            row.module,
+            row.action,
+            row.method,
+            row.path,
+            row.ip,
+            row.status === 1 ? '成功' : '失败',
+            row.httpStatus,
+            row.durationMs,
+            (row.targetIds ?? []).join(' '),
+            row.errorMessage,
+            row.params ? JSON.stringify(row.params) : '',
+          ]
+            .map((value) => this.csvCell(value))
+            .join(','),
+        );
+      }
+    }
+    return `\uFEFF${lines.join('\r\n')}\r\n`;
+  }
+
+  /**
    * 分页查询操作日志，按时间倒序。
    *
    * @param query 查询条件
@@ -71,53 +129,8 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
   async list(query: LogListQueryDto, operator?: AuthUser) {
     const page = Math.max(1, firstInt(query.page, 1));
     const pageSize = Math.min(200, Math.max(1, firstInt(query.pageSize, 20)));
-    const qb = this.repo.createQueryBuilder('log');
-    const scope = operator
-      ? await this.dataScope.resolve(operator)
-      : { all: true, deptIds: [], selfOnly: false, userId: '' };
-    if (!scope.all) {
-      if (scope.selfOnly) {
-        qb.andWhere('log.user_id = :scopeUserId', {
-          scopeUserId: scope.userId,
-        });
-      } else if (scope.deptIds.length === 0) {
-        return { items: [], total: 0 };
-      } else {
-        qb.andWhere(
-          `(log.user_id IN (SELECT id FROM sys_user WHERE dept_id IN (:...scopeDeptIds)) OR log.user_id = :scopeUserId)`,
-          { scopeDeptIds: scope.deptIds, scopeUserId: scope.userId },
-        );
-      }
-    }
-
-    const username = firstString(query.username);
-    if (username) {
-      qb.andWhere('log.username ILIKE :username', {
-        username: `%${username}%`,
-      });
-    }
-    const module = firstString(query.module);
-    if (module) qb.andWhere('log.module = :module', { module });
-    const action = firstString(query.action);
-    if (action) qb.andWhere('log.action = :action', { action });
-    const targetUserId = firstString(query.targetUserId);
-    if (targetUserId) {
-      qb.andWhere('log.target_ids @> CAST(:targetIds AS jsonb)', {
-        targetIds: JSON.stringify([targetUserId]),
-      });
-    }
-    const status = firstString(query.status);
-    if (['0', '1'].includes(status)) {
-      qb.andWhere('log.status = :status', { status: Number(status) });
-    }
-    const startTime = firstString(query.startTime);
-    if (startTime) qb.andWhere('log.create_time >= :startTime', { startTime });
-    let endTime = firstString(query.endTime);
-    // 前端日期选择器只提交 yyyy-MM-dd，补到当天末尾，避免漏掉当天日志
-    if (/^\d{4}-\d{2}-\d{2}$/.test(endTime)) {
-      endTime = `${endTime} 23:59:59.999`;
-    }
-    if (endTime) qb.andWhere('log.create_time <= :endTime', { endTime });
+    const qb = await this.buildQuery(query, operator);
+    if (!qb) return { items: [], total: 0 };
 
     qb.orderBy('log.create_time', 'DESC').addOrderBy('log.id', 'ASC');
     const [items, total] = await qb
@@ -165,5 +178,75 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
         `写入操作日志失败: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  }
+
+  /**
+   * 构造操作日志查询，列表与导出共用同一套筛选和数据权限。
+   *
+   * 返回 null 表示当前数据范围内没有任何可见日志。
+   *
+   * @param query 查询条件
+   * @param operator 当前操作人
+   */
+  private async buildQuery(query: LogListQueryDto, operator?: AuthUser) {
+    const qb = this.repo.createQueryBuilder('log');
+    const scope = operator
+      ? await this.dataScope.resolve(operator)
+      : { all: true, deptIds: [], selfOnly: false, userId: '' };
+    if (!scope.all) {
+      if (scope.selfOnly) {
+        qb.andWhere('log.user_id = :scopeUserId', {
+          scopeUserId: scope.userId,
+        });
+      } else if (scope.deptIds.length === 0) {
+        return null;
+      } else {
+        qb.andWhere(
+          `(log.user_id IN (SELECT id FROM sys_user WHERE dept_id IN (:...scopeDeptIds)) OR log.user_id = :scopeUserId)`,
+          { scopeDeptIds: scope.deptIds, scopeUserId: scope.userId },
+        );
+      }
+    }
+
+    const username = firstString(query.username);
+    if (username) {
+      qb.andWhere('log.username ILIKE :username', {
+        username: `%${username}%`,
+      });
+    }
+    const module = firstString(query.module);
+    if (module) qb.andWhere('log.module = :module', { module });
+    const action = firstString(query.action);
+    if (action) qb.andWhere('log.action = :action', { action });
+    const targetUserId = firstString(query.targetUserId);
+    if (targetUserId) {
+      qb.andWhere('log.target_ids @> CAST(:targetIds AS jsonb)', {
+        targetIds: JSON.stringify([targetUserId]),
+      });
+    }
+    const status = firstString(query.status);
+    if (['0', '1'].includes(status)) {
+      qb.andWhere('log.status = :status', { status: Number(status) });
+    }
+    const startTime = firstString(query.startTime);
+    if (startTime) qb.andWhere('log.create_time >= :startTime', { startTime });
+    let endTime = firstString(query.endTime);
+    // 前端日期选择器只提交 yyyy-MM-dd，补到当天末尾，避免漏掉当天日志
+    if (/^\d{4}-\d{2}-\d{2}$/.test(endTime)) {
+      endTime = `${endTime} 23:59:59.999`;
+    }
+    if (endTime) qb.andWhere('log.create_time <= :endTime', { endTime });
+
+    return qb;
+  }
+
+  /**
+   * CSV 单元格转义，避免逗号、引号和换行破坏列结构。
+   *
+   * @param value 原始值
+   */
+  private csvCell(value: boolean | null | number | string | undefined): string {
+    const text = value === null || value === undefined ? '' : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   }
 }

@@ -176,7 +176,9 @@
     "os": "OS",
     "message": "Result",
     "loginClear": "Clear login logs",
-    "loginClearConfirm": "Clear all login logs? This cannot be undone."
+    "loginClearConfirm": "Clear all login logs? This cannot be undone.",
+    "export": "Export",
+    "exportSuccess": "Export completed"
   },
   "role": {
     "title": "Role Management",

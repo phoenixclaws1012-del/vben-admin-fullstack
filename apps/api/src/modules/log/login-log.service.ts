@@ -4,6 +4,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { formatDateTime } from '../../common/date.util';
 import { firstInt, firstString } from '../../common/query.util';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { LoginLogListQueryDto } from './dto/login-log-list-query.dto';
@@ -44,6 +45,53 @@ export class LoginLogService {
   }
 
   /**
+   * 按当前筛选条件导出登录日志 CSV，最多 5000 条。
+   *
+   * @param query 查询条件
+   * @param operator 当前操作人
+   */
+  async exportCsv(query: LoginLogListQueryDto, operator: AuthUser) {
+    const header = [
+      '登录时间',
+      '登录账号',
+      '姓名',
+      '状态',
+      '结果说明',
+      'IP',
+      '浏览器',
+      '操作系统',
+      'User-Agent',
+    ];
+    const lines = [header.join(',')];
+    const qb = await this.buildQuery(query, operator);
+    if (qb) {
+      const rows = await qb
+        .orderBy('log.login_time', 'DESC')
+        .addOrderBy('log.id', 'ASC')
+        .take(5000)
+        .getMany();
+      for (const row of rows) {
+        lines.push(
+          [
+            formatDateTime(row.loginTime),
+            row.username,
+            row.name,
+            row.status === 1 ? '成功' : '失败',
+            row.message,
+            row.ip,
+            row.browser,
+            row.os,
+            row.userAgent,
+          ]
+            .map((value) => this.csvCell(value))
+            .join(','),
+        );
+      }
+    }
+    return `\uFEFF${lines.join('\r\n')}\r\n`;
+  }
+
+  /**
    * 分页查询登录日志，按时间倒序，并应用数据权限。
    *
    * @param query 查询条件
@@ -52,44 +100,8 @@ export class LoginLogService {
   async list(query: LoginLogListQueryDto, operator: AuthUser) {
     const page = Math.max(1, firstInt(query.page, 1));
     const pageSize = Math.min(200, Math.max(1, firstInt(query.pageSize, 20)));
-    const qb = this.repo.createQueryBuilder('log');
-    const scope = await this.dataScope.resolve(operator);
-
-    if (!scope.all) {
-      if (scope.selfOnly) {
-        qb.andWhere(
-          '(log.user_id = :scopeUserId OR (log.user_id IS NULL AND log.username = :scopeUsername))',
-          { scopeUserId: scope.userId, scopeUsername: operator.username },
-        );
-      } else if (scope.deptIds.length === 0) {
-        return { items: [], total: 0 };
-      } else {
-        qb.andWhere(
-          `(log.user_id IN (SELECT id FROM sys_user WHERE dept_id IN (:...scopeDeptIds)) OR log.user_id = :scopeUserId)`,
-          { scopeDeptIds: scope.deptIds, scopeUserId: scope.userId },
-        );
-      }
-    }
-
-    const username = firstString(query.username);
-    if (username) {
-      qb.andWhere('log.username ILIKE :username', {
-        username: `%${username}%`,
-      });
-    }
-    const ip = firstString(query.ip);
-    if (ip) qb.andWhere('log.ip ILIKE :ip', { ip: `%${ip}%` });
-    const status = firstString(query.status);
-    if (['0', '1'].includes(status)) {
-      qb.andWhere('log.status = :status', { status: Number(status) });
-    }
-    const startTime = firstString(query.startTime);
-    if (startTime) qb.andWhere('log.login_time >= :startTime', { startTime });
-    let endTime = firstString(query.endTime);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(endTime)) {
-      endTime = `${endTime} 23:59:59.999`;
-    }
-    if (endTime) qb.andWhere('log.login_time <= :endTime', { endTime });
+    const qb = await this.buildQuery(query, operator);
+    if (!qb) return { items: [], total: 0 };
 
     qb.orderBy('log.login_time', 'DESC').addOrderBy('log.id', 'ASC');
     const [items, total] = await qb
@@ -124,6 +136,67 @@ export class LoginLogService {
         `写入登录日志失败: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+  }
+
+  /**
+   * 构造登录日志查询，列表与导出共用同一套筛选和数据权限。
+   *
+   * 返回 null 表示当前数据范围内没有任何可见日志。
+   *
+   * @param query 查询条件
+   * @param operator 当前操作人
+   */
+  private async buildQuery(query: LoginLogListQueryDto, operator: AuthUser) {
+    const qb = this.repo.createQueryBuilder('log');
+    const scope = await this.dataScope.resolve(operator);
+
+    if (!scope.all) {
+      if (scope.selfOnly) {
+        qb.andWhere(
+          '(log.user_id = :scopeUserId OR (log.user_id IS NULL AND log.username = :scopeUsername))',
+          { scopeUserId: scope.userId, scopeUsername: operator.username },
+        );
+      } else if (scope.deptIds.length === 0) {
+        return null;
+      } else {
+        qb.andWhere(
+          `(log.user_id IN (SELECT id FROM sys_user WHERE dept_id IN (:...scopeDeptIds)) OR log.user_id = :scopeUserId)`,
+          { scopeDeptIds: scope.deptIds, scopeUserId: scope.userId },
+        );
+      }
+    }
+
+    const username = firstString(query.username);
+    if (username) {
+      qb.andWhere('log.username ILIKE :username', {
+        username: `%${username}%`,
+      });
+    }
+    const ip = firstString(query.ip);
+    if (ip) qb.andWhere('log.ip ILIKE :ip', { ip: `%${ip}%` });
+    const status = firstString(query.status);
+    if (['0', '1'].includes(status)) {
+      qb.andWhere('log.status = :status', { status: Number(status) });
+    }
+    const startTime = firstString(query.startTime);
+    if (startTime) qb.andWhere('log.login_time >= :startTime', { startTime });
+    let endTime = firstString(query.endTime);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(endTime)) {
+      endTime = `${endTime} 23:59:59.999`;
+    }
+    if (endTime) qb.andWhere('log.login_time <= :endTime', { endTime });
+
+    return qb;
+  }
+
+  /**
+   * CSV 单元格转义，避免逗号、引号和换行破坏列结构。
+   *
+   * @param value 原始值
+   */
+  private csvCell(value: boolean | null | number | string | undefined): string {
+    const text = value === null || value === undefined ? '' : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   }
 
   /**

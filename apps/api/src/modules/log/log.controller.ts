@@ -1,10 +1,10 @@
 import type { AuthUser } from '../../common/current-user.decorator';
 
-import { Controller, Delete, Get, Query } from '@nestjs/common';
+import { Controller, Delete, Get, Header, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions } from '../../common/decorators';
+import { Permissions, SkipWrap } from '../../common/decorators';
 import { LogListQueryDto } from './dto/log-list-query.dto';
 import { LoginLogListQueryDto } from './dto/login-log-list-query.dto';
 import { LogService } from './log.service';
@@ -36,6 +36,31 @@ export class LogController {
   @Permissions('System:Log:Delete')
   async clearLoginLogs() {
     return this.loginLogs.clear();
+  }
+
+  /** 按当前筛选条件导出操作日志 CSV */
+  @ApiOperation({ summary: '导出操作日志 CSV' })
+  @Get('export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="operation-logs.csv"')
+  @Permissions('System:Log:List')
+  @SkipWrap()
+  async export(@Query() query: LogListQueryDto, @CurrentUser() user: AuthUser) {
+    return this.logs.exportCsv(query, user);
+  }
+
+  /** 按当前筛选条件导出登录日志 CSV */
+  @ApiOperation({ summary: '导出登录日志 CSV' })
+  @Get('login/export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="login-logs.csv"')
+  @Permissions('System:Log:List')
+  @SkipWrap()
+  async exportLoginLogs(
+    @Query() query: LoginLogListQueryDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.loginLogs.exportCsv(query, user);
   }
 
   /** 分页查询操作日志 */
