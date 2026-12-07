@@ -39,6 +39,30 @@ export function useSchema(): VbenFormSchema[] {
       label: $t('system.dept.parentDept'),
     },
     {
+      component: 'Input',
+      componentProps: {
+        maxLength: 64,
+      },
+      fieldName: 'leader',
+      label: $t('system.dept.leader'),
+    },
+    {
+      component: 'Input',
+      componentProps: {
+        maxLength: 32,
+      },
+      fieldName: 'phone',
+      label: $t('system.dept.phone'),
+    },
+    {
+      component: 'Input',
+      componentProps: {
+        maxLength: 128,
+      },
+      fieldName: 'email',
+      label: $t('system.dept.email'),
+    },
+    {
       component: 'InputNumber',
       componentProps: {
         class: 'w-full',
@@ -96,6 +120,16 @@ export function useColumns(
       title: $t('system.dept.deptName'),
       treeNode: true,
       width: 150,
+    },
+    {
+      field: 'leader',
+      title: $t('system.dept.leader'),
+      width: 110,
+    },
+    {
+      field: 'phone',
+      title: $t('system.dept.phone'),
+      width: 130,
     },
     {
       cellRender: { name: 'CellTag' },

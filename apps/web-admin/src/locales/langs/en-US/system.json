@@ -71,7 +71,10 @@
     "operation": "Operation",
     "parentDept": "Parent Department",
     "sort": "Sort",
-    "sortHelp": "Sibling departments are sorted ascending by this value"
+    "sortHelp": "Sibling departments are sorted ascending by this value",
+    "leader": "Leader",
+    "phone": "Phone",
+    "email": "Email"
   },
   "menu": {
     "title": "Menu Management",

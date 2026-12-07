@@ -47,6 +47,9 @@ export class DeptsService {
     const entity = this.repo.create({
       name,
       pid: body?.pid ?? null,
+      leader: body?.leader ?? null,
+      phone: body?.phone ?? null,
+      email: body?.email ?? null,
       status: Number(body?.status ?? 1),
       remark: body?.remark ?? null,
       sort: Number(body?.sort ?? 0),
@@ -142,6 +145,9 @@ export class DeptsService {
       dept.pid = body.pid || null;
     }
     if (body?.status !== undefined) dept.status = Number(body.status);
+    if (body?.leader !== undefined) dept.leader = body.leader || null;
+    if (body?.phone !== undefined) dept.phone = body.phone || null;
+    if (body?.email !== undefined) dept.email = body.email || null;
     if (body?.remark !== undefined) dept.remark = body.remark || null;
     if (body?.sort !== undefined) dept.sort = Number(body.sort);
     return this.repo.save(dept);

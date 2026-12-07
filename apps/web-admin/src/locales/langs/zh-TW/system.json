@@ -72,7 +72,10 @@
     "status": "狀態",
     "title": "部門管理",
     "sort": "排序",
-    "sortHelp": "同級部門依此值升冪排列"
+    "sortHelp": "同級部門依此值升冪排列",
+    "leader": "負責人",
+    "phone": "聯絡電話",
+    "email": "聯絡信箱"
   },
   "menu": {
     "list": "選單列表",
