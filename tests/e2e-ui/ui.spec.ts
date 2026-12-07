@@ -89,7 +89,9 @@ test('登录 → 用户新增/修改/删除 → 操作历史与登录日志', as
     await login(page);
 
     await page.goto('/system/user');
-    await expect(page.getByText('用户列表')).toBeVisible();
+    await expect(page).toHaveURL(/\/system\/user/, { timeout: 15_000 });
+    // 首次访问需要按需编译路由与页面，CI 冷启动会明显慢于本地
+    await expect(page.getByText('用户列表')).toBeVisible({ timeout: 30_000 });
     await page.getByText('新增用户名').click();
 
     let dialog = page.getByRole('dialog');
@@ -129,6 +131,7 @@ test('登录 → 用户新增/修改/删除 → 操作历史与登录日志', as
     await expect(history).toBeHidden();
 
     await page.goto('/system/log');
+    await expect(page.getByText('操作日志')).toBeVisible({ timeout: 30_000 });
     await page.getByText('登录日志').last().click();
     const loginLog = page.getByRole('dialog').filter({ hasText: '登录日志' });
     await expect(loginLog).toBeVisible();
