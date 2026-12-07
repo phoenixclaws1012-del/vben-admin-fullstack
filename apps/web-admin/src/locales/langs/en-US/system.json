@@ -56,7 +56,10 @@
     "data": "Data",
     "back": "Back",
     "deleteCascadeTip": "Deleting this dictionary type will also delete all of its data. Continue?",
-    "codeFormat": "Code may only contain lowercase letters, numbers, and underscores"
+    "codeFormat": "Code may only contain lowercase letters, numbers, and underscores",
+    "refreshCache": "Refresh cache",
+    "refreshingCache": "Refreshing dictionary cache…",
+    "refreshCacheSuccess": "Dictionary cache refreshed"
   },
   "dept": {
     "name": "Department",

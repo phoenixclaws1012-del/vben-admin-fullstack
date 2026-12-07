@@ -104,6 +104,15 @@ export class SystemDictController {
     return this.dict.deleteType(id);
   }
 
+  /** 手动刷新字典缓存 */
+  @ApiOperation({ summary: '手动刷新字典缓存' })
+  @Permissions('System:Dict:Edit')
+  @Post('refresh-cache')
+  async refreshCache(@CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
+    return this.dict.refreshCache();
+  }
+
   /* 字典类型 */
   @ApiOperation({ summary: '分页查询字典类型' })
   /** 分页查询字典类型 */

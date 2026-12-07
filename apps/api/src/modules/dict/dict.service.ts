@@ -195,6 +195,18 @@ export class DictService {
   }
 
   /**
+   * 手动刷新字典缓存。
+   *
+   * 清理全量字典缓存并递增版本号，前端据此重新拉取。
+   */
+  async refreshCache() {
+    await this.bumpVersion();
+    return { version: await this.version() };
+  }
+
+  /* ------------------------------ 前台字典 ------------------------------ */
+
+  /**
    * 分页查询字典类型。
    *
    * @param query 查询参数
@@ -217,8 +229,6 @@ export class DictService {
       .getManyAndCount();
     return { items, total };
   }
-
-  /* ------------------------------ 前台字典 ------------------------------ */
 
   /**
    * 更新字典数据项。

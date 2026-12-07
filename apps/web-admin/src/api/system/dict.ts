@@ -109,6 +109,13 @@ async function deleteDictData(id: string) {
   return requestClient.delete(`/system/dict/data/${id}`);
 }
 
+/**
+ * 手动刷新字典缓存
+ */
+async function refreshDictCache() {
+  return requestClient.post<{ version: number }>('/system/dict/refresh-cache');
+}
+
 export {
   createDictData,
   createDictType,
@@ -117,6 +124,7 @@ export {
   getDictDataList,
   getDictTypeList,
   isDictCodeExists,
+  refreshDictCache,
   updateDictData,
   updateDictType,
 };

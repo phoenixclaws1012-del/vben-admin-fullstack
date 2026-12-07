@@ -14,7 +14,7 @@ import { useDictStore } from '@vben/stores';
 import { Button, Modal } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { deleteDictType, getDictTypeList } from '#/api';
+import { deleteDictType, getDictTypeList, refreshDictCache } from '#/api';
 import { $t } from '#/locales';
 import { message } from '#/utils/message';
 
@@ -97,6 +97,21 @@ function onOpenData(row: SystemDictApi.SystemDictType) {
   });
 }
 
+async function onRefreshCache() {
+  const hideLoading = message.loading({
+    content: $t('system.dict.refreshingCache'),
+    duration: 0,
+  });
+  try {
+    await refreshDictCache();
+    await dictStore.loadAllDicts(true);
+    hideLoading();
+    message.success($t('system.dict.refreshCacheSuccess'));
+  } catch {
+    hideLoading();
+  }
+}
+
 function onDelete(row: SystemDictApi.SystemDictType) {
   Modal.confirm({
     content: $t('system.dict.deleteCascadeTip'),
@@ -132,6 +147,9 @@ function refreshGrid() {
     <FormModal @success="refreshGrid" />
     <Grid :table-title="$t('system.dict.list')">
       <template #toolbar-tools>
+        <Button v-access:code="'System:Dict:Edit'" @click="onRefreshCache">
+          {{ $t('system.dict.refreshCache') }}
+        </Button>
         <Button
           v-access:code="'System:Dict:Create'"
           type="primary"

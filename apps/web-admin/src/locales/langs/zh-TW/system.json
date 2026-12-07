@@ -56,7 +56,10 @@
     "data": "字典資料",
     "back": "返回",
     "deleteCascadeTip": "刪除該字典類型將同時刪除其下所有字典資料，確定繼續嗎？",
-    "codeFormat": "字典編碼只能包含小寫字母、數字和底線"
+    "codeFormat": "字典編碼只能包含小寫字母、數字和底線",
+    "refreshCache": "刷新快取",
+    "refreshingCache": "正在刷新字典快取…",
+    "refreshCacheSuccess": "字典快取已刷新"
   },
   "dept": {
     "list": "部門列表",
