@@ -89,7 +89,9 @@
     "sortHelp": "同级部门按该值升序排列",
     "leader": "负责人",
     "phone": "联系电话",
-    "email": "联系邮箱"
+    "email": "联系邮箱",
+    "sortSuccess": "排序已保存",
+    "sortFailed": "排序保存失败"
   },
   "menu": {
     "list": "菜单列表",
@@ -147,7 +149,9 @@
     "breadcrumbUseActivePath": "面包屑使用激活路径",
     "ignoreAccess": "忽略权限校验",
     "domCached": "缓存页面 DOM",
-    "fullPathKey": "使用完整路径作为标签 key"
+    "fullPathKey": "使用完整路径作为标签 key",
+    "sortSuccess": "排序已保存",
+    "sortFailed": "排序保存失败"
   },
   "log": {
     "title": "日志管理",

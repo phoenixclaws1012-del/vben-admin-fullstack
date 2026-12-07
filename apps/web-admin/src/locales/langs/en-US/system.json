@@ -88,7 +88,9 @@
     "sortHelp": "Sibling departments are sorted ascending by this value",
     "leader": "Leader",
     "phone": "Phone",
-    "email": "Email"
+    "email": "Email",
+    "sortSuccess": "Order saved",
+    "sortFailed": "Failed to save order"
   },
   "menu": {
     "title": "Menu Management",
@@ -145,7 +147,9 @@
     "breadcrumbUseActivePath": "Breadcrumb uses active path",
     "ignoreAccess": "Ignore access control",
     "domCached": "Cache page DOM",
-    "fullPathKey": "Use full path as tab key"
+    "fullPathKey": "Use full path as tab key",
+    "sortSuccess": "Order saved",
+    "sortFailed": "Failed to save order"
   },
   "log": {
     "title": "Log Management",

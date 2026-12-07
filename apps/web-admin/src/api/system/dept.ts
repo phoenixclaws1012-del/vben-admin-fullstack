@@ -47,4 +47,12 @@ async function deleteDept(id: string) {
   return requestClient.delete(`/system/dept/${id}`);
 }
 
-export { createDept, deleteDept, getDeptList, updateDept };
+/**
+ * 批量更新部门排序（拖拽排序）
+ * @param items 排序项
+ */
+async function sortDepts(items: Array<{ id: string; sort: number }>) {
+  return requestClient.post('/system/dept/sort', { items });
+}
+
+export { createDept, deleteDept, getDeptList, sortDepts, updateDept };

@@ -89,7 +89,9 @@
     "sortHelp": "同級部門依此值升冪排列",
     "leader": "負責人",
     "phone": "聯絡電話",
-    "email": "聯絡信箱"
+    "email": "聯絡信箱",
+    "sortSuccess": "排序已儲存",
+    "sortFailed": "排序儲存失敗"
   },
   "menu": {
     "list": "選單列表",
@@ -147,7 +149,9 @@
     "breadcrumbUseActivePath": "麵包屑使用啟用路徑",
     "ignoreAccess": "忽略權限校驗",
     "domCached": "快取頁面 DOM",
-    "fullPathKey": "使用完整路徑作為標籤 key"
+    "fullPathKey": "使用完整路徑作為標籤 key",
+    "sortSuccess": "排序已儲存",
+    "sortFailed": "排序儲存失敗"
   },
   "log": {
     "title": "日誌管理",

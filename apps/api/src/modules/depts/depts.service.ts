@@ -6,7 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { UserEntity } from '../users/user.entity';
@@ -151,6 +151,38 @@ export class DeptsService {
     if (body?.remark !== undefined) dept.remark = body.remark || null;
     if (body?.sort !== undefined) dept.sort = Number(body.sort);
     return this.repo.save(dept);
+  }
+
+  /**
+   * 批量更新部门排序，供前端拖拽排序使用。
+   *
+   * 只更新 sort；每个部门都必须落在操作人的数据范围内。
+   *
+   * @param items 排序项
+   * @param operator 当前登录用户
+   */
+  async updateSort(
+    items: Array<{ id: string; sort: number }>,
+    operator: AuthUser,
+  ) {
+    const ids = items.map((item) => item.id);
+    if (new Set(ids).size !== ids.length) {
+      throw new BadRequestException('存在重复的部门 ID');
+    }
+    const rows = await this.repo.find({ where: { id: In(ids) } });
+    if (rows.length !== ids.length) {
+      throw new BadRequestException('存在无效的部门 ID');
+    }
+    const scope = await this.dataScope.resolve(operator);
+    for (const id of ids) {
+      this.dataScope.assertDeptAccessible(scope, id);
+    }
+    await this.repo.manager.transaction(async (manager) => {
+      for (const item of items) {
+        await manager.update(DeptEntity, item.id, { sort: item.sort });
+      }
+    });
+    return { updated: items.length };
   }
 
   /**

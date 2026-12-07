@@ -75,11 +75,20 @@ async function deleteMenu(id: string) {
   return requestClient.delete(`/system/menu/${id}`);
 }
 
+/**
+ * 批量更新菜单排序（拖拽排序）
+ * @param items 排序项
+ */
+async function sortMenus(items: Array<{ id: string; sort: number }>) {
+  return requestClient.post('/system/menu/sort', { items });
+}
+
 export {
   createMenu,
   deleteMenu,
   getMenuList,
   isMenuNameExists,
   isMenuPathExists,
+  sortMenus,
   updateMenu,
 };

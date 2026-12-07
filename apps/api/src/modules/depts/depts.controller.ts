@@ -13,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions } from '../../common/decorators';
+import { SortItemsDto } from '../../common/dto/sort-items.dto';
 import { DeptsService } from './depts.service';
 import { CreateDeptDto } from './dto/create-dept.dto';
 import { UpdateDeptDto } from './dto/update-dept.dto';
@@ -48,6 +49,14 @@ export class DeptsController {
   @Permissions('System:Dept:Delete')
   async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.depts.remove(id, user);
+  }
+
+  /** 批量更新部门排序（拖拽排序） */
+  @ApiOperation({ summary: '批量更新部门排序' })
+  @Permissions('System:Dept:Edit')
+  @Post('sort')
+  async sort(@Body() body: SortItemsDto, @CurrentUser() user: AuthUser) {
+    return this.depts.updateSort(body.items, user);
   }
 
   /** 更新部门 */

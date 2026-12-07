@@ -234,7 +234,40 @@ export class MenuService {
   }
 
   /**
-   * 把扁平菜单列表组装为树，并按 meta.order 或 sort 排序。
+   * 批量更新菜单排序值，供前端拖拽排序使用。
+   *
+   * 只更新 sort，不改变父子关系；重复或缺失的 ID 会整体拒绝。
+   *
+   * @param items 排序项
+   */
+  async updateSort(items: Array<{ id: string; sort: number }>) {
+    const ids = items.map((item) => item.id);
+    if (new Set(ids).size !== ids.length) {
+      throw new BadRequestException('存在重复的菜单 ID');
+    }
+    const rows = await this.repo.find({ where: { id: In(ids) } });
+    if (rows.length !== ids.length) {
+      throw new BadRequestException('存在无效的菜单 ID');
+    }
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    await this.repo.manager.transaction(async (manager) => {
+      for (const item of items) {
+        const row = byId.get(item.id);
+        if (!row) continue;
+        row.sort = item.sort;
+        row.meta = {
+          ...row.meta,
+          order: item.sort,
+        } as MenuEntity['meta'];
+        await manager.save(row);
+      }
+    });
+    await this.invalidateCache();
+    return { updated: items.length };
+  }
+
+  /**
+   * 把扁平菜单列表组装为树，并按 sort 排序（meta.order 作为兼容回退）。
    *
    * @param rows 菜单列表
    */
@@ -253,12 +286,14 @@ export class MenuService {
       }
     }
     const sortNodes = (list: any[]) => {
-      list.sort((a, b) => {
-        const ao = Number(a.meta?.order ?? a.sort ?? 999);
-        const bo = Number(b.meta?.order ?? b.sort ?? 999);
+      const sorted = list.toSorted((a, b) => {
+        const ao = Number(a.sort ?? a.meta?.order ?? 999);
+        const bo = Number(b.sort ?? b.meta?.order ?? 999);
         if (ao !== bo) return ao - bo;
         return String(a.name).localeCompare(String(b.name));
       });
+      // 保持原数组引用，父节点与 children 的指向不变
+      list.splice(0, list.length, ...sorted);
       for (const item of list) {
         if (item.children?.length) {
           sortNodes(item.children);

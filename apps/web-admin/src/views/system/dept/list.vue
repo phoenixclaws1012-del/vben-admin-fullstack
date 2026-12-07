@@ -11,9 +11,10 @@ import { Plus } from '@vben/icons';
 import { Button } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { deleteDept, getDeptList } from '#/api/system/dept';
+import { deleteDept, getDeptList, sortDepts } from '#/api/system/dept';
 import { $t } from '#/locales';
 import { message } from '#/utils/message';
+import { collectFlatOrderChanges, flattenTree } from '#/utils/tree-order';
 
 import { useColumns } from './data';
 import Form from './modules/form.vue';
@@ -92,8 +93,27 @@ function onActionClick({
   }
 }
 
+/** 拖拽结束后按新顺序保存同级 sort */
+async function onRowDragEnd() {
+  const rows = (gridApi.grid?.getTableData()?.fullData ??
+    []) as SystemDeptApi.SystemDept[];
+  const items = collectFlatOrderChanges(flattenTree(rows));
+  if (items.length === 0) return;
+  try {
+    await sortDepts(items);
+    message.success($t('system.dept.sortSuccess'));
+  } catch {
+    message.error($t('system.dept.sortFailed'));
+  }
+  refreshGrid();
+}
+
 const [Grid, gridApi] = useVbenVxeGrid({
-  gridEvents: {},
+  gridEvents: {
+    rowDragend: () => {
+      void onRowDragEnd();
+    },
+  },
   gridOptions: {
     columns: useColumns(onActionClick),
     height: 'auto',
@@ -104,9 +124,20 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async (_params) => {
-          return await getDeptList();
+          return flattenTree(await getDeptList());
         },
       },
+    },
+    rowConfig: {
+      drag: true,
+      keyField: 'id',
+    },
+    rowDragConfig: {
+      animation: true,
+      isCrossDrag: false,
+      isPeerDrag: true,
+      isSelfToChildDrag: false,
+      trigger: 'row',
     },
     toolbarConfig: {
       custom: true,
@@ -117,7 +148,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
     treeConfig: {
       parentField: 'pid',
       rowField: 'id',
-      transform: false,
+      transform: true,
     },
   } as VxeTableGridOptions,
 });

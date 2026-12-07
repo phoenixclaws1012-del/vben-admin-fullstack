@@ -13,8 +13,14 @@ import { MenuBadge } from '@vben-core/menu-ui';
 import { Button } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { deleteMenu, getMenuList, SystemMenuApi } from '#/api/system/menu';
+import {
+  deleteMenu,
+  getMenuList,
+  sortMenus,
+  SystemMenuApi,
+} from '#/api/system/menu';
 import { message } from '#/utils/message';
+import { collectFlatOrderChanges, flattenTree } from '#/utils/tree-order';
 
 import { getMenuTypeOptions, useColumns } from './data';
 import Form from './modules/form.vue';
@@ -65,6 +71,21 @@ function filterMenuTree(
   return result;
 }
 
+/** 拖拽结束后按新顺序保存同级 sort */
+async function onRowDragEnd() {
+  const rows = (gridApi.grid?.getTableData()?.fullData ??
+    []) as SystemMenuApi.SystemMenu[];
+  const items = collectFlatOrderChanges(flattenTree(rows));
+  if (items.length === 0) return;
+  try {
+    await sortMenus(items);
+    message.success($t('system.menu.sortSuccess'));
+  } catch {
+    message.error($t('system.menu.sortFailed'));
+  }
+  gridApi.query();
+}
+
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
     schema: [
@@ -111,12 +132,21 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async (_params, formValues: MenuSearchValues) => {
-          return filterMenuTree(await getMenuList(), formValues ?? {});
+          const tree = filterMenuTree(await getMenuList(), formValues ?? {});
+          return flattenTree(tree);
         },
       },
     },
     rowConfig: {
+      drag: true,
       keyField: 'id',
+    },
+    rowDragConfig: {
+      animation: true,
+      isCrossDrag: false,
+      isPeerDrag: true,
+      isSelfToChildDrag: false,
+      trigger: 'row',
     },
     toolbarConfig: {
       custom: true,
@@ -128,9 +158,14 @@ const [Grid, gridApi] = useVbenVxeGrid({
     treeConfig: {
       parentField: 'pid',
       rowField: 'id',
-      transform: false,
+      transform: true,
     },
   } as VxeTableGridOptions,
+  gridEvents: {
+    rowDragend: () => {
+      void onRowDragEnd();
+    },
+  },
 });
 
 function onActionClick({

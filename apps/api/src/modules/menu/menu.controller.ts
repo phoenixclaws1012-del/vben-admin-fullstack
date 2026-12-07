@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions } from '../../common/decorators';
+import { SortItemsDto } from '../../common/dto/sort-items.dto';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
@@ -82,6 +83,15 @@ export class SystemMenuController {
   async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     await this.dataScope.assertGlobalConfigAccess(user);
     return this.menus.remove(id);
+  }
+
+  /** 批量更新菜单排序（拖拽排序） */
+  @ApiOperation({ summary: '批量更新菜单排序' })
+  @Permissions('System:Menu:Edit')
+  @Post('sort')
+  async sort(@Body() body: SortItemsDto, @CurrentUser() user: AuthUser) {
+    await this.dataScope.assertGlobalConfigAccess(user);
+    return this.menus.updateSort(body.items);
   }
 
   /** 更新菜单 */
