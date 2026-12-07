@@ -75,19 +75,6 @@ export class UsersController {
     return this.users.create(body, user);
   }
 
-  /**
-   * 查询用户详情。
-   *
-   * 必须放在 `list`、`export` 等静态路由之后，
-   * 否则 `:id` 会先匹配到 `/system/user/list`。
-   */
-  @ApiOperation({ summary: '查询用户详情' })
-  @Get(':id')
-  @Permissions('System:User:List')
-  async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.users.detail(id, user);
-  }
-
   /** 按当前筛选条件导出用户 CSV */
   @ApiOperation({ summary: '导出用户 CSV' })
   @Get('export')
@@ -182,6 +169,19 @@ export class UsersController {
       error: null,
       message: 'ok',
     };
+  }
+
+  /**
+   * 查询用户详情。
+   *
+   * 必须放在 `list`、`export` 等静态路由之后，
+   * 否则 `:id` 会先匹配到 `/system/user/list`。
+   */
+  @ApiOperation({ summary: '查询用户详情' })
+  @Get(':id')
+  @Permissions('System:User:List')
+  async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.users.detail(id, user);
   }
 
   /** 删除用户，不能删除自己 */
