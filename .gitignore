@@ -16,6 +16,8 @@ release/
 .env.*
 !.env.example
 !.env.*.example
+!apps/web-admin/.env.development
+!apps/web-admin/.env.production
 
 # logs
 *.log
