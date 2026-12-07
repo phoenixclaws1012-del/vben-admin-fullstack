@@ -109,7 +109,6 @@ export function useGridFormSchema(): VbenFormSchema[] {
       fieldName: 'name',
       label: $t('system.role.roleName'),
     },
-    { component: 'Input', fieldName: 'id', label: $t('system.role.id') },
     {
       component: 'Select',
       componentProps: {
@@ -149,11 +148,6 @@ export function useColumns<T = SystemRoleApi.SystemRole>(
       field: 'code',
       title: $t('system.role.code'),
       width: 140,
-    },
-    {
-      field: 'id',
-      title: $t('system.role.id'),
-      width: 150,
     },
     {
       cellRender: {

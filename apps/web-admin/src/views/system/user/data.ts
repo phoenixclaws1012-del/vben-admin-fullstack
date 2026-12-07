@@ -146,7 +146,6 @@ export function useGridFormSchema(): VbenFormSchema[] {
       fieldName: 'username',
       label: $t('system.user.account'),
     },
-    { component: 'Input', fieldName: 'id', label: $t('system.user.id') },
     {
       component: 'ApiSelect',
       componentProps: {
@@ -258,11 +257,6 @@ export function useColumns(
       formatter: ({ row }) => (row.roleNames ?? row.roles ?? []).join('、'),
       title: $t('system.user.roles'),
       width: 140,
-    },
-    {
-      field: 'id',
-      title: $t('system.user.id'),
-      width: 200,
     },
     {
       cellRender: {
