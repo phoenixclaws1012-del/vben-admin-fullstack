@@ -14,24 +14,29 @@ async function login(page: import('playwright/test').Page) {
   await page.locator('input[name="password"]:visible').fill('123456');
 
   const slider = page.locator('[name="captcha-action"]:visible').first();
-  const sliderBox = await slider.boundingBox();
-  const trackBox = await page
-    .locator('[name="captcha"]:visible')
-    .first()
-    .boundingBox();
-  if (sliderBox && trackBox) {
-    await page.mouse.move(
-      sliderBox.x + sliderBox.width / 2,
-      sliderBox.y + sliderBox.height / 2,
-    );
+  await expect(slider).toBeVisible();
+  // 滑块容器就是 action 的父节点，用它算右边界，避免依赖外层表单项宽度
+  const track = slider.locator('xpath=..');
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const sliderBox = await slider.boundingBox();
+    const trackBox = await track.boundingBox();
+    if (!sliderBox || !trackBox) throw new Error('滑块尺寸不可用');
+
+    const y = sliderBox.y + sliderBox.height / 2;
+    await page.mouse.move(sliderBox.x + sliderBox.width / 2, y);
     await page.mouse.down();
-    await page.mouse.move(
-      trackBox.x + trackBox.width - 8,
-      sliderBox.y + sliderBox.height / 2,
-      { steps: 30 },
-    );
+    await page.mouse.move(trackBox.x + trackBox.width + 20, y, { steps: 24 });
     await page.mouse.up();
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(400);
+
+    const passed = await page
+      .getByText('验证通过')
+      .first()
+      .isVisible()
+      .catch(() => false);
+    if (passed) break;
+    if (attempt === 2) throw new Error('滑块验证未通过');
   }
 
   await page.locator('button', { hasText: '登录' }).first().click();
