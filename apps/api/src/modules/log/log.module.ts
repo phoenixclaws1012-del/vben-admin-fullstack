@@ -3,6 +3,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
+import { IpLocationService } from './ip-location.service';
 import { LogController } from './log.controller';
 import { LogEntity } from './log.entity';
 import { LogInterceptor } from './log.interceptor';
@@ -22,6 +23,7 @@ import { LoginLogService } from './login-log.service';
   providers: [
     LogService,
     LoginLogService,
+    IpLocationService,
     {
       provide: APP_INTERCEPTOR,
       useClass: LogInterceptor,

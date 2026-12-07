@@ -14,6 +14,7 @@ import { formatDateTime } from '../../common/date.util';
 import { firstInt, firstString } from '../../common/query.util';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { LogListQueryDto } from './dto/log-list-query.dto';
+import { IpLocationService } from './ip-location.service';
 import { LogEntity } from './log.entity';
 
 /**
@@ -29,6 +30,7 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly repo: Repository<LogEntity>,
     private readonly config: ConfigService,
     private readonly dataScope: DataScopeService,
+    private readonly ipLocation: IpLocationService,
   ) {}
 
   /**
@@ -70,7 +72,7 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
    * @param query 查询条件
    * @param operator 当前操作人
    */
-  async exportCsv(query: LogListQueryDto, operator?: AuthUser) {
+  async exportCsv(query: LogListQueryDto, operator?: AuthUser, ip?: string) {
     const header = [
       '操作时间',
       '操作账号',
@@ -80,6 +82,7 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
       '请求方法',
       '请求路径',
       'IP',
+      'IP 归属地',
       '状态',
       'HTTP 状态',
       '耗时(ms)',
@@ -89,12 +92,17 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
     ];
     const lines = [header.join(',')];
     const qb = await this.buildQuery(query, operator);
+    let exported = 0;
     if (qb) {
       const rows = await qb
         .orderBy('log.create_time', 'DESC')
         .addOrderBy('log.id', 'ASC')
         .take(5000)
         .getMany();
+      exported = rows.length;
+      const location = await this.ipLocation.resolveMany(
+        rows.map((row) => row.ip),
+      );
       for (const row of rows) {
         lines.push(
           [
@@ -106,6 +114,7 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
             row.method,
             row.path,
             row.ip,
+            location.get(row.ip ?? '') ?? '',
             row.status === 1 ? '成功' : '失败',
             row.httpStatus,
             row.durationMs,
@@ -118,6 +127,19 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
         );
       }
     }
+    await this.record({
+      action: 'export',
+      httpStatus: 200,
+      ip: ip ?? null,
+      method: 'GET',
+      module: 'log',
+      name: operator?.name ?? null,
+      params: { ...query, exported, type: 'operation' },
+      path: '/system/log/export',
+      status: 1,
+      username: operator?.username ?? null,
+      userId: operator?.id ?? null,
+    });
     return `\uFEFF${lines.join('\r\n')}\r\n`;
   }
 
@@ -138,7 +160,16 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
       .take(pageSize)
       .getManyAndCount();
 
-    return { items, total };
+    const location = await this.ipLocation.resolveMany(
+      items.map((item) => item.ip),
+    );
+    return {
+      items: items.map((item) => ({
+        ...item,
+        ipLocation: location.get(item.ip ?? '') ?? '',
+      })),
+      total,
+    };
   }
 
   /** 应用启动后按配置定时清理过期日志 */

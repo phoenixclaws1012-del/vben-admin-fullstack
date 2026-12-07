@@ -16,7 +16,7 @@ const MODULES = [
   'auth',
   'profile',
 ];
-const ACTIONS = ['create', 'update', 'delete', 'clear'];
+const ACTIONS = ['create', 'update', 'delete', 'export', 'clear'];
 
 /** 模块下拉选项 */
 function getModuleOptions() {
@@ -176,6 +176,12 @@ export function useColumns(
       field: 'ip',
       title: $t('system.log.ip'),
       width: 130,
+    },
+    {
+      field: 'ipLocation',
+      showOverflow: 'tooltip',
+      title: $t('system.log.ipLocation'),
+      width: 150,
     },
     {
       align: 'center',

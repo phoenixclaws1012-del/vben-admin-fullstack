@@ -9,9 +9,9 @@ import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 export class LogListQueryDto extends PaginationQueryDto {
   /** 操作动作 */
   @ApiPropertyOptional({
-    enum: ['clear', 'create', 'delete', 'update'],
+    enum: ['clear', 'create', 'delete', 'export', 'update'],
   })
-  @IsIn(['clear', 'create', 'delete', 'update'])
+  @IsIn(['clear', 'create', 'delete', 'export', 'update'])
   @IsOptional()
   @IsString()
   action?: string;

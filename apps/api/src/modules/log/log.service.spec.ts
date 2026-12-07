@@ -19,14 +19,21 @@ describe('logService 日志保留', () => {
     const config = {
       get: jest.fn((_key: string, fallback: any) => fallback),
     } as any;
-    service = new LogService(repo, config, {
-      resolve: jest.fn().mockResolvedValue({
-        all: true,
-        deptIds: [],
-        selfOnly: false,
-        userId: '',
-      }),
-    } as any);
+    service = new LogService(
+      repo,
+      config,
+      {
+        resolve: jest.fn().mockResolvedValue({
+          all: true,
+          deptIds: [],
+          selfOnly: false,
+          userId: '',
+        }),
+      } as any,
+      {
+        resolveMany: jest.fn().mockResolvedValue(new Map()),
+      } as any,
+    );
   });
 
   it('按保留天数删除过期日志', async () => {

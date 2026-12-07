@@ -6,6 +6,8 @@ describe('loginLogService', () => {
     const service = new LoginLogService(
       repo as any,
       { resolve: jest.fn() } as any,
+      { resolveMany: jest.fn().mockResolvedValue(new Map()) } as any,
+      { record: jest.fn() } as any,
     );
     await service.record({
       status: 1,
@@ -30,6 +32,8 @@ describe('loginLogService', () => {
     const service = new LoginLogService(
       repo as any,
       { resolve: jest.fn() } as any,
+      { resolveMany: jest.fn().mockResolvedValue(new Map()) } as any,
+      { record: jest.fn() } as any,
     );
     await service.record({ status: 0, message: '账号或密码错误' });
     expect(repo.insert).toHaveBeenCalledWith(

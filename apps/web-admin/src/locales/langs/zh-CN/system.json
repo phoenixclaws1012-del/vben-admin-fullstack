@@ -163,6 +163,7 @@
     "method": "请求方法",
     "path": "请求路径",
     "ip": "IP 地址",
+    "ipLocation": "IP 归属地",
     "status": "状态",
     "httpStatus": "HTTP 状态",
     "duration": "耗时",
@@ -188,6 +189,7 @@
       "profile": "个人资料"
     },
     "actions": {
+      "export": "导出",
       "create": "新增",
       "update": "修改",
       "delete": "删除",

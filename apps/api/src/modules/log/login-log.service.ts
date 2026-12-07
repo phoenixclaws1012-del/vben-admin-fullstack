@@ -8,6 +8,8 @@ import { formatDateTime } from '../../common/date.util';
 import { firstInt, firstString } from '../../common/query.util';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { LoginLogListQueryDto } from './dto/login-log-list-query.dto';
+import { IpLocationService } from './ip-location.service';
+import { LogService } from './log.service';
 import { LoginLogEntity } from './login-log.entity';
 
 /** 写入登录日志的参数 */
@@ -32,6 +34,8 @@ export class LoginLogService {
     @InjectRepository(LoginLogEntity)
     private readonly repo: Repository<LoginLogEntity>,
     private readonly dataScope: DataScopeService,
+    private readonly ipLocation: IpLocationService,
+    private readonly logs: LogService,
   ) {}
 
   /** 清空全部登录日志，返回删除条数 */
@@ -50,7 +54,11 @@ export class LoginLogService {
    * @param query 查询条件
    * @param operator 当前操作人
    */
-  async exportCsv(query: LoginLogListQueryDto, operator: AuthUser) {
+  async exportCsv(
+    query: LoginLogListQueryDto,
+    operator: AuthUser,
+    ip?: string,
+  ) {
     const header = [
       '登录时间',
       '登录账号',
@@ -58,18 +66,24 @@ export class LoginLogService {
       '状态',
       '结果说明',
       'IP',
+      'IP 归属地',
       '浏览器',
       '操作系统',
       'User-Agent',
     ];
     const lines = [header.join(',')];
     const qb = await this.buildQuery(query, operator);
+    let exported = 0;
     if (qb) {
       const rows = await qb
         .orderBy('log.login_time', 'DESC')
         .addOrderBy('log.id', 'ASC')
         .take(5000)
         .getMany();
+      exported = rows.length;
+      const location = await this.ipLocation.resolveMany(
+        rows.map((row) => row.ip),
+      );
       for (const row of rows) {
         lines.push(
           [
@@ -79,6 +93,7 @@ export class LoginLogService {
             row.status === 1 ? '成功' : '失败',
             row.message,
             row.ip,
+            location.get(row.ip ?? '') ?? '',
             row.browser,
             row.os,
             row.userAgent,
@@ -88,6 +103,19 @@ export class LoginLogService {
         );
       }
     }
+    await this.logs.record({
+      action: 'export',
+      httpStatus: 200,
+      ip: ip ?? null,
+      method: 'GET',
+      module: 'log',
+      name: operator?.name ?? null,
+      params: { ...query, exported, type: 'login' },
+      path: '/system/log/login/export',
+      status: 1,
+      username: operator?.username ?? null,
+      userId: operator?.id ?? null,
+    });
     return `\uFEFF${lines.join('\r\n')}\r\n`;
   }
 
@@ -108,7 +136,16 @@ export class LoginLogService {
       .skip((page - 1) * pageSize)
       .take(pageSize)
       .getManyAndCount();
-    return { items, total };
+    const location = await this.ipLocation.resolveMany(
+      items.map((item) => item.ip),
+    );
+    return {
+      items: items.map((item) => ({
+        ...item,
+        ipLocation: location.get(item.ip ?? '') ?? '',
+      })),
+      total,
+    };
   }
 
   /**

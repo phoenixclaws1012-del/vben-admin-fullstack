@@ -13,6 +13,8 @@ export namespace SystemLogApi {
     browser: null | string;
     id: string;
     ip: null | string;
+    /** IP 归属地 */
+    ipLocation?: string;
     loginTime: string;
     message: null | string;
     name: null | string;

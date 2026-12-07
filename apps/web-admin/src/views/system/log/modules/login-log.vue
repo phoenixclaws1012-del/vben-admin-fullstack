@@ -106,6 +106,12 @@ const [Grid, gridApi] = useVbenVxeGrid({
         width: 130,
       },
       {
+        field: 'ipLocation',
+        showOverflow: 'tooltip',
+        title: $t('system.log.ipLocation'),
+        width: 150,
+      },
+      {
         field: 'browser',
         title: $t('system.log.browser'),
         width: 100,

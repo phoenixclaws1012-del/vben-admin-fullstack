@@ -107,9 +107,12 @@
 | DELETE | `/system/log/clear` | System:Log:Delete | 清空操作日志 |
 | DELETE | `/system/log/login/clear` | System:Log:Delete | 清空登录日志 |
 
-操作日志 CSV 列：操作时间、操作账号、姓名、模块、动作、请求方法、请求路径、IP、状态、HTTP 状态、耗时(ms)、目标ID、错误信息、请求参数。
+操作日志 CSV 列：操作时间、操作账号、姓名、模块、动作、请求方法、请求路径、IP、IP 归属地、状态、HTTP 状态、耗时(ms)、目标ID、错误信息、请求参数。
 
-登录日志 CSV 列：登录时间、登录账号、姓名、状态、结果说明、IP、浏览器、操作系统、User-Agent。
+登录日志 CSV 列：登录时间、登录账号、姓名、状态、结果说明、IP、IP 归属地、浏览器、操作系统、User-Agent。
+
+- 列表返回 `ipLocation`：回环地址为“本机”，内网为“内网”；公网地址需设置 `IP_GEO_ENABLED=true` 才调用 `IP_GEO_API`（默认 ip-api.com）解析，结果缓存 Redis 7 天，失败返回空串。
+- 导出会写一条 `action=export` 的操作日志，`params` 记录导出类型、筛选条件与条数，便于审计谁在何时导出了哪些日志。
 
 ## 错误与排查
 

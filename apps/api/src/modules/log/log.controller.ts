@@ -1,6 +1,6 @@
 import type { AuthUser } from '../../common/current-user.decorator';
 
-import { Controller, Delete, Get, Header, Query } from '@nestjs/common';
+import { Controller, Delete, Get, Header, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
@@ -45,8 +45,12 @@ export class LogController {
   @Header('Content-Disposition', 'attachment; filename="operation-logs.csv"')
   @Permissions('System:Log:List')
   @SkipWrap()
-  async export(@Query() query: LogListQueryDto, @CurrentUser() user: AuthUser) {
-    return this.logs.exportCsv(query, user);
+  async export(
+    @Query() query: LogListQueryDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: { ip?: string },
+  ) {
+    return this.logs.exportCsv(query, user, request.ip);
   }
 
   /** 按当前筛选条件导出登录日志 CSV */
@@ -59,8 +63,9 @@ export class LogController {
   async exportLoginLogs(
     @Query() query: LoginLogListQueryDto,
     @CurrentUser() user: AuthUser,
+    @Req() request: { ip?: string },
   ) {
-    return this.loginLogs.exportCsv(query, user);
+    return this.loginLogs.exportCsv(query, user, request.ip);
   }
 
   /** 分页查询操作日志 */

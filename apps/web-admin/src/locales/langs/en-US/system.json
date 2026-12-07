@@ -161,6 +161,7 @@
     "method": "Method",
     "path": "Path",
     "ip": "IP Address",
+    "ipLocation": "IP Location",
     "status": "Status",
     "httpStatus": "HTTP Status",
     "duration": "Duration",
@@ -186,6 +187,7 @@
       "profile": "Profile"
     },
     "actions": {
+      "export": "Export",
       "create": "Create",
       "update": "Update",
       "delete": "Delete",

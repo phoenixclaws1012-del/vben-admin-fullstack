@@ -16,7 +16,7 @@ export type LogModule =
   | 'user';
 
 /** 日志动作 */
-export type LogAction = 'clear' | 'create' | 'delete' | 'update';
+export type LogAction = 'clear' | 'create' | 'delete' | 'export' | 'update';
 
 /** 操作日志 */
 export interface OperationLog {
@@ -34,6 +34,8 @@ export interface OperationLog {
   httpStatus: number;
   /** 客户端 IP */
   ip: null | string;
+  /** IP 归属地，如“中国 福建省 厦门市”，本地/内网地址返回本机/内网 */
+  ipLocation?: string;
   /** HTTP 方法 */
   method: string;
   /** 所属模块 */
