@@ -39,14 +39,16 @@ async function login(page: import('playwright/test').Page) {
   }
 
   await page.locator('button[aria-label="login"]').click();
-  await page.waitForTimeout(1200);
-  if (!page.url().includes('/dashboard')) {
+  try {
+    // 登录成功后还要拉取用户信息和菜单，CI 冷启动需要更长时间
+    await expect(page).toHaveURL(/dashboard/, { timeout: 20_000 });
+  } catch (error) {
     const body = await page.locator('body').innerText();
     throw new Error(
       `登录后仍停留在 ${page.url()}，页面文本：${body.replaceAll('\n', ' ').slice(0, 600)}`,
+      { cause: error },
     );
   }
-  await expect(page).toHaveURL(/dashboard/, { timeout: 10_000 });
 }
 
 /**
