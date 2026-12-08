@@ -348,6 +348,40 @@ test('系统管理菜单按四个目录分组且子菜单路径不变', async ({
   expect(ops?.children.map((node: any) => node.id)).toContain('207');
 });
 
+test('管理员角色可见四个分组，超管专属菜单不下发', async ({ request }) => {
+  const login = await request.post('/api/auth/login', {
+    data: { password: '123456', username: 'admin' },
+  });
+  expect(login.ok()).toBeTruthy();
+  const loginBody = await login.json();
+  const adminToken = loginBody.data.accessToken;
+
+  const response = await request.get('/api/menu/all', {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  const body = await response.json();
+  const system = body.data.find((node: any) => node.name === 'System');
+  expect(system.children.map((node: any) => node.id)).toEqual([
+    '220',
+    '221',
+    '222',
+    '223',
+  ]);
+
+  const flat: string[] = [];
+  const walk = (nodes: any[]) => {
+    for (const node of nodes) {
+      flat.push(node.id);
+      if (node.children?.length) walk(node.children);
+    }
+  };
+  walk(system.children);
+  expect(flat).toContain('214');
+  expect(flat).toContain('213');
+  expect(flat).not.toContain('210');
+  expect(flat).not.toContain('211');
+});
+
 test('角色数据范围变更写入审计', async ({ request }) => {
   const headers = { Authorization: `Bearer ${token}` };
   const suffix = Date.now();
@@ -772,7 +806,7 @@ test('定时任务可创建、立即执行、记录日志并拒绝非法配置',
 test('导入导出中心可查看任务并下载错误文件', async ({ request }) => {
   const headers = { Authorization: `Bearer ${token}` };
   const response = await request.get(
-    '/api/system/transfer/list?page=1&pageSize=50',
+    '/api/system/transfer/list?page=1&pageSize=200&module=user&status=partial',
     { headers },
   );
   expect(response.ok()).toBeTruthy();

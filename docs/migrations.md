@@ -32,6 +32,7 @@
 | `1796556300000-TransferAsync.ts` | 导入导出异步化 | `sys_transfer_task` 增加 `payload/file_path/expires_at/retry_count/worker_id/started_at/finished_at` 与过期索引 |
 | `1796556400000-TransferErrorPayload.ts` | 失败明细留存 | `sys_transfer_task` 增加 `error_payload`（加密的失败行，供重导与明细分页） |
 | `1796556500000-MenuGrouping.ts` | 系统管理菜单分组 | 新增 4 个二级目录（220–223），14 个子菜单改挂分组并同步排序；按已有子菜单给非超管角色补目录 ID |
+| `1796556600000-AdminPermissionAlign.ts` | 管理员权限对齐 | 按当前种子快照给 `admin` 补齐缺失的菜单与按钮 ID（不含超管专属 210/211），幂等合并、不删已有授权 |
 
 ## 2. 新库初始化
 
