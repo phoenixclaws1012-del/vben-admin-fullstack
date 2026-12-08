@@ -18,6 +18,7 @@ import { CreateRoleDto } from './dto/create-role.dto';
 import { RoleListQueryDto } from './dto/role-list-query.dto';
 import { RoleMemberQueryDto } from './dto/role-member-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
+import { RoleScopeLogEntity } from './role-scope-log.entity';
 import { RoleEntity } from './role.entity';
 
 /**
@@ -34,6 +35,8 @@ export class RolesService {
     private readonly deptRepo: Repository<DeptEntity>,
     @InjectRepository(MenuEntity)
     private readonly menuRepo: Repository<MenuEntity>,
+    @InjectRepository(RoleScopeLogEntity)
+    private readonly scopeLogRepo: Repository<RoleScopeLogEntity>,
     private readonly dataScope: DataScopeService,
   ) {}
 
@@ -347,6 +350,23 @@ export class RolesService {
   }
 
   /**
+   * 查询角色数据范围的变更记录，按时间倒序。
+   *
+   * @param id 角色 ID
+   * @param limit 最多返回条数
+   */
+  async scopeLogs(id: string, limit = 50) {
+    const role = await this.repo.findOne({ where: { id } });
+    if (!role) throw new NotFoundException('角色不存在');
+    const take = Math.min(200, Math.max(1, Number(limit) || 50));
+    return this.scopeLogRepo.find({
+      order: { createTime: 'DESC' },
+      take,
+      where: { roleId: id },
+    });
+  }
+
+  /**
    * 更新角色；super 角色状态会被强制为启用。
    *
    * @param id 角色 ID
@@ -356,6 +376,8 @@ export class RolesService {
   async update(id: string, body: UpdateRoleDto, operator: AuthUser) {
     const role = await this.repo.findOne({ where: { id } });
     if (!role) throw new NotFoundException('角色不存在');
+    const oldScope = role.dataScope;
+    const oldDeptIds = [...(role.deptIds ?? [])];
     const isSuper = this.isSuper(operator);
     if (!isSuper && role.code === 'super') {
       throw new ForbiddenException('仅超级管理员可修改超级管理员角色');
@@ -399,7 +421,25 @@ export class RolesService {
       role.dataScope = 1;
       role.deptIds = [];
     }
-    return this.repo.save(role);
+    const saved = await this.repo.save(role);
+    if (
+      oldScope !== saved.dataScope ||
+      !this.sameIds(oldDeptIds, saved.deptIds ?? [])
+    ) {
+      await this.scopeLogRepo.save(
+        this.scopeLogRepo.create({
+          newDeptIds: saved.deptIds ?? [],
+          newScope: saved.dataScope,
+          oldDeptIds,
+          oldScope,
+          operatorId: operator?.id ?? null,
+          operatorName: operator?.name ?? null,
+          roleId: saved.id,
+          roleName: saved.name,
+        }),
+      );
+    }
+    return saved;
   }
 
   /** 校验部门 ID 均存在 */
@@ -454,12 +494,12 @@ export class RolesService {
   }
 
   /** 校验并归一化数据范围 */
-  private normalizeDataScope(value?: number): 1 | 2 | 3 | 4 | 5 {
+  private normalizeDataScope(value?: number): 1 | 2 | 3 | 4 | 5 | 6 {
     const scope = Number(value ?? 5);
-    if (![1, 2, 3, 4, 5].includes(scope)) {
+    if (![1, 2, 3, 4, 5, 6].includes(scope)) {
       throw new BadRequestException('数据范围不合法');
     }
-    return scope as 1 | 2 | 3 | 4 | 5;
+    return scope as 1 | 2 | 3 | 4 | 5 | 6;
   }
 
   /** 仅自定义部门范围保留部门列表 */

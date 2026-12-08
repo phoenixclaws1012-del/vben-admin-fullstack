@@ -184,7 +184,17 @@
     "impactReasonSuper": "超級管理員",
     "impactMemberCount": "成員數",
     "impactEmptyRoles": "沒有角色受影響",
-    "impactNone": "無"
+    "impactNone": "無",
+    "trash": "回收站",
+    "trashTitle": "選單回收站",
+    "trashEmpty": "回收站是空的",
+    "trashMenuCount": "含 {0} 個選單",
+    "trashRestore": "恢復",
+    "trashPurge": "徹底刪除",
+    "trashRestoreSuccess": "已恢復「{0}」及其下級選單",
+    "trashPurgeSuccess": "已徹底刪除「{0}」",
+    "trashPurgeConfirm": "徹底刪除「{0}」後不可恢復，確認繼續？",
+    "trashOperator": "操作人：{0}"
   },
   "log": {
     "title": "日誌管理",
@@ -289,6 +299,11 @@
     "permissionDiff": "權限變更預覽",
     "permissionAdded": "新增",
     "permissionRemoved": "移除",
-    "permissionNoChange": "與儲存前一致"
+    "permissionNoChange": "與儲存前一致",
+    "scopeLog": "資料範圍記錄",
+    "scopeLogTitle": "資料範圍變更記錄",
+    "scopeLogEmpty": "暫無變更記錄",
+    "scopeLogOperator": "操作人：{0}",
+    "scopeLogDeptCount": "自訂部門 {0} 個"
   }
 }

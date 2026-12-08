@@ -255,3 +255,95 @@ test('菜单变更影响分析返回受影响角色与用户数', async ({ reque
   expect(body.data.userCount).toBeGreaterThan(0);
   expect(body.data.descendants.length).toBe(target.children.length);
 });
+
+test('角色数据范围变更写入审计', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const suffix = Date.now();
+  const roleCode = `e2e_scope_log_${suffix}`;
+  const create = await request.post('/api/system/role', {
+    headers,
+    data: { code: roleCode, dataScope: 5, name: `E2E 范围审计 ${suffix}` },
+  });
+  expect(create.ok()).toBeTruthy();
+  const created = await create.json();
+  const roleId = created.data.id;
+  try {
+    const update = await request.put(`/api/system/role/${roleId}`, {
+      headers,
+      data: { dataScope: 4 },
+    });
+    expect(update.ok()).toBeTruthy();
+
+    const logs = await request.get(`/api/system/role/${roleId}/scope-logs`, {
+      headers,
+    });
+    expect(logs.ok()).toBeTruthy();
+    const body = await logs.json();
+    expect(body.data.length).toBeGreaterThan(0);
+    expect(body.data[0].oldScope).toBe(5);
+    expect(body.data[0].newScope).toBe(4);
+  } finally {
+    await request.delete(`/api/system/role/${roleId}`, { headers });
+  }
+});
+
+test('菜单删除进入回收站并可恢复', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const suffix = Date.now();
+  const name = `E2ETrash${suffix}`;
+  const create = await request.post('/api/system/menu', {
+    headers,
+    data: {
+      name,
+      path: `/e2e-trash-${suffix}`,
+      type: 'catalog',
+      meta: { order: 9999, title: `回收站测试 ${suffix}` },
+    },
+  });
+  expect(create.ok()).toBeTruthy();
+  const created = await create.json();
+  const menuId = created.data.id;
+
+  const remove = await request.delete(`/api/system/menu/${menuId}`, {
+    headers,
+  });
+  expect(remove.ok()).toBeTruthy();
+
+  const trash = await request.get('/api/system/menu/trash', { headers });
+  const trashBody = await trash.json();
+  const record = trashBody.data.find(
+    (item: any) => item.rootName === `回收站测试 ${suffix}`,
+  );
+  expect(record).toBeTruthy();
+
+  const restore = await request.post(
+    `/api/system/menu/trash/${record.id}/restore`,
+    {
+      headers,
+    },
+  );
+  expect(restore.ok()).toBeTruthy();
+
+  const list = await request.get('/api/system/menu/list', { headers });
+  const listBody = await list.json();
+  const flat: any[] = [];
+  const walk = (nodes: any[]) => {
+    for (const node of nodes) {
+      flat.push(node);
+      if (node.children?.length) walk(node.children);
+    }
+  };
+  walk(listBody.data);
+  expect(flat.some((node) => node.id === menuId)).toBeTruthy();
+
+  // 再次删除并彻底清理
+  await request.delete(`/api/system/menu/${menuId}`, { headers });
+  const trashAgain = await request.get('/api/system/menu/trash', { headers });
+  const againBody = await trashAgain.json();
+  const again = againBody.data.find(
+    (item: any) => item.rootName === `回收站测试 ${suffix}`,
+  );
+  if (again) {
+    await request.delete(`/api/system/menu/trash/${again.id}`, { headers });
+  }
+});

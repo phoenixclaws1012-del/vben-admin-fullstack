@@ -182,7 +182,17 @@
     "impactReasonSuper": "Super admin",
     "impactMemberCount": "Members",
     "impactEmptyRoles": "No role is affected",
-    "impactNone": "None"
+    "impactNone": "None",
+    "trash": "Trash",
+    "trashTitle": "Menu trash",
+    "trashEmpty": "Trash is empty",
+    "trashMenuCount": "{0} menus",
+    "trashRestore": "Restore",
+    "trashPurge": "Delete forever",
+    "trashRestoreSuccess": "Restored “{0}” and its children",
+    "trashPurgeSuccess": "Permanently deleted “{0}”",
+    "trashPurgeConfirm": "Delete “{0}” permanently? This cannot be undone.",
+    "trashOperator": "By {0}"
   },
   "log": {
     "title": "Log Management",
@@ -287,6 +297,11 @@
     "permissionDiff": "Permission changes",
     "permissionAdded": "Added",
     "permissionRemoved": "Removed",
-    "permissionNoChange": "No changes"
+    "permissionNoChange": "No changes",
+    "scopeLog": "Scope history",
+    "scopeLogTitle": "Data scope history",
+    "scopeLogEmpty": "No changes yet",
+    "scopeLogOperator": "By {0}",
+    "scopeLogDeptCount": "{0} custom departments"
   }
 }

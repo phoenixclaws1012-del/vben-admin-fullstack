@@ -24,6 +24,7 @@ import { useColumns, useGridFormSchema } from './data';
 import Compare from './modules/compare.vue';
 import Form from './modules/form.vue';
 import Members from './modules/members.vue';
+import ScopeLog from './modules/scope-log.vue';
 
 interface RoleSearchFormValues extends Record<string, unknown> {
   createTime?: [Dayjs, Dayjs];
@@ -49,6 +50,11 @@ const [MembersDrawer, membersDrawerApi] = useVbenDrawer({
 
 const [CompareDrawer, compareDrawerApi] = useVbenDrawer({
   connectedComponent: Compare,
+  destroyOnClose: true,
+});
+
+const [ScopeLogDrawer, scopeLogDrawerApi] = useVbenDrawer({
+  connectedComponent: ScopeLog,
   destroyOnClose: true,
 });
 
@@ -103,6 +109,10 @@ function onActionClick(e: OnActionClickParams<SystemRoleApi.SystemRole>) {
     }
     case 'compare': {
       compareDrawerApi.setData(e.row).open();
+      break;
+    }
+    case 'scopeLog': {
+      scopeLogDrawerApi.setData(e.row).open();
       break;
     }
     case 'copy': {
@@ -212,6 +222,7 @@ function onCreate() {
     <FormDrawer @success="onRefresh" />
     <MembersDrawer />
     <CompareDrawer />
+    <ScopeLogDrawer />
     <Grid :table-title="$t('system.role.list')">
       <template #toolbar-tools>
         <Button

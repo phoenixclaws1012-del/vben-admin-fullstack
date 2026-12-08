@@ -11,6 +11,15 @@ import { BADGE_TYPES, BADGE_VARIANTS, MENU_TYPES } from '@vben/contracts';
 import { requestClient } from '#/api/request';
 
 export namespace SystemMenuApi {
+  /** 回收站记录 */
+  export interface MenuTrashItem {
+    id: string;
+    rootName: string;
+    menuCount: number;
+    operatorName: null | string;
+    createTime: string;
+  }
+
   /** 徽标颜色集合 */
   export const BadgeVariants = BADGE_VARIANTS;
   /** 徽标类型集合 */
@@ -89,6 +98,31 @@ async function getMenuImpact(id: string) {
 }
 
 /**
+ * 菜单回收站列表
+ */
+async function getMenuTrash() {
+  return requestClient.get<Array<SystemMenuApi.MenuTrashItem>>(
+    '/system/menu/trash',
+  );
+}
+
+/**
+ * 从回收站恢复菜单子树
+ * @param id 回收站记录 ID
+ */
+async function restoreMenu(id: string) {
+  return requestClient.post(`/system/menu/trash/${id}/restore`);
+}
+
+/**
+ * 彻底删除回收站记录
+ * @param id 回收站记录 ID
+ */
+async function purgeMenu(id: string) {
+  return requestClient.delete(`/system/menu/trash/${id}`);
+}
+
+/**
  * 批量更新菜单排序（拖拽排序）
  * @param items 排序项
  */
@@ -101,8 +135,11 @@ export {
   deleteMenu,
   getMenuImpact,
   getMenuList,
+  getMenuTrash,
   isMenuNameExists,
   isMenuPathExists,
+  purgeMenu,
+  restoreMenu,
   sortMenus,
   updateMenu,
 };

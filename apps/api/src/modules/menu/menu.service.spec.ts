@@ -169,3 +169,100 @@ describe('menu service impact', () => {
     );
   });
 });
+
+describe('menu service trash', () => {
+  const rows = [
+    {
+      authCode: null,
+      id: 'm1',
+      meta: { title: '测试目录' },
+      name: 'Test',
+      pid: null,
+      type: 'catalog',
+    },
+    {
+      authCode: 'Test:Child:List',
+      id: 'm2',
+      meta: { title: '子菜单' },
+      name: 'TestChild',
+      pid: 'm1',
+      type: 'menu',
+    },
+  ];
+
+  /** 构造带回收站仓储的服务实例 */
+  function createService() {
+    const repo = {
+      create: jest.fn((data) => data),
+      delete: jest.fn().mockResolvedValue({ affected: 2 }),
+      find: jest.fn().mockResolvedValue(rows),
+      findOne: jest.fn().mockResolvedValue(rows[0]),
+      save: jest.fn(async (data) => data),
+    };
+    const roleRepo = {
+      find: jest.fn().mockResolvedValue([
+        { code: 'admin', id: 'r1', permissions: ['m1', 'm2', 'x'] },
+        { code: 'super', id: 'r2', permissions: ['*'] },
+      ]),
+      findOne: jest.fn().mockResolvedValue({
+        code: 'admin',
+        id: 'r1',
+        permissions: ['x'],
+      }),
+      save: jest.fn(async (data) => data),
+    };
+    const trashRepo = {
+      create: jest.fn((data) => data),
+      delete: jest.fn().mockResolvedValue({ affected: 1 }),
+      find: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn().mockResolvedValue({
+        id: 't1',
+        menus: rows.map(({ ...rest }) => rest),
+        rolePermissions: [{ permissions: ['m1', 'm2'], roleId: 'r1' }],
+      }),
+      save: jest.fn(async (data) => data),
+    };
+    const redis = { del: jest.fn() };
+    const service = new MenuService(
+      repo as any,
+      roleRepo as any,
+      redis as any,
+      { query: jest.fn() } as any,
+      trashRepo as any,
+    );
+    return { repo, roleRepo, service, trashRepo };
+  }
+
+  it('删除前写入回收站，快照包含整棵子树与角色权限', async () => {
+    const { service, trashRepo } = createService();
+    await service.remove('m1', { id: 'u1', name: '小叶' } as any);
+
+    expect(trashRepo.save).toHaveBeenCalledTimes(1);
+    const entry = trashRepo.save.mock.calls[0]?.[0];
+    expect(entry.rootName).toBe('测试目录');
+    expect(entry.menus.map((item: any) => item.id).toSorted()).toEqual([
+      'm1',
+      'm2',
+    ]);
+    expect(entry.rolePermissions).toEqual([
+      { permissions: ['m1', 'm2'], roleId: 'r1' },
+    ]);
+  });
+
+  it('恢复时补回菜单并合并角色权限', async () => {
+    const { roleRepo, service, trashRepo } = createService();
+    // 恢复前菜单已被删除
+    (service as any).repo.find = jest.fn().mockResolvedValue([]);
+
+    const result = await service.restore('t1');
+
+    expect(result.restored).toBe(2);
+    expect(roleRepo.save).toHaveBeenCalledTimes(1);
+    expect(roleRepo.save.mock.calls[0]?.[0].permissions.toSorted()).toEqual([
+      'm1',
+      'm2',
+      'x',
+    ]);
+    expect(trashRepo.delete).toHaveBeenCalledWith({ id: 't1' });
+  });
+});

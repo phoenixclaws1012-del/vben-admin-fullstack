@@ -25,7 +25,7 @@ export class RoleEntity {
 
   /**
    * 数据范围：
-   * 1 全部数据、2 自定义部门、3 本部门、4 本部门及以下、5 仅本人
+   * 1 全部数据、2 自定义部门、3 本部门、4 本部门及以下、5 仅本人、6 本人负责的部门
    */
   @Column({ name: 'data_scope', type: 'int', default: 5 })
   dataScope!: number;

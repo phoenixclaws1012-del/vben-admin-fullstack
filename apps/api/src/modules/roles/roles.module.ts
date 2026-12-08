@@ -5,13 +5,20 @@ import { DataScopeModule } from '../data-scope/data-scope.module';
 import { DeptEntity } from '../depts/dept.entity';
 import { MenuEntity } from '../menu/menu.entity';
 import { UserEntity } from '../users/user.entity';
+import { RoleScopeLogEntity } from './role-scope-log.entity';
 import { RoleEntity } from './role.entity';
 import { RolesController } from './roles.controller';
 import { RolesService } from './roles.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([RoleEntity, UserEntity, DeptEntity, MenuEntity]),
+    TypeOrmModule.forFeature([
+      RoleEntity,
+      UserEntity,
+      DeptEntity,
+      MenuEntity,
+      RoleScopeLogEntity,
+    ]),
     DataScopeModule,
   ],
   controllers: [RolesController],

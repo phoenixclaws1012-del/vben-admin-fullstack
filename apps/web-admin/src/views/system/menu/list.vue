@@ -25,6 +25,7 @@ import { collectFlatOrderChanges, flattenTree } from '#/utils/tree-order';
 import { getMenuTypeOptions, useColumns } from './data';
 import Form from './modules/form.vue';
 import Impact from './modules/impact.vue';
+import Trash from './modules/trash.vue';
 
 const [FormDrawer, formDrawerApi] = useVbenDrawer({
   connectedComponent: Form,
@@ -33,6 +34,11 @@ const [FormDrawer, formDrawerApi] = useVbenDrawer({
 
 const [ImpactDrawer, impactDrawerApi] = useVbenDrawer({
   connectedComponent: Impact,
+  destroyOnClose: true,
+});
+
+const [TrashDrawer, trashDrawerApi] = useVbenDrawer({
+  connectedComponent: Trash,
   destroyOnClose: true,
 });
 
@@ -237,6 +243,7 @@ function onDelete(row: SystemMenuApi.SystemMenu) {
   <Page auto-content-height>
     <FormDrawer @success="onRefresh" />
     <ImpactDrawer />
+    <TrashDrawer @success="onRefresh" />
     <Grid>
       <template #toolbar-tools>
         <Button
@@ -246,6 +253,13 @@ function onDelete(row: SystemMenuApi.SystemMenu) {
         >
           <Plus class="size-5" />
           {{ $t('ui.actionTitle.create', [$t('system.menu.name')]) }}
+        </Button>
+        <Button
+          v-access:code="'System:Menu:List'"
+          class="ml-2"
+          @click="trashDrawerApi.open()"
+        >
+          {{ $t('system.menu.trash') }}
         </Button>
       </template>
       <template #title="{ row }">

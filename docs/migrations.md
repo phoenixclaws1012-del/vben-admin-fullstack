@@ -21,6 +21,8 @@
 | `1796555200000-BindDeptLeader.ts` | 部门负责人外键 | `sys_dept.leader_id` 及索引，按姓名回填 |
 | `1796555300000-TrimDemoData.ts` | 精简演示数据 | 只留 5 个部门、5 个用户，重绑负责人，清空测试日志 |
 | `1796555400000-DeptLeaderLog.ts` | 部门负责人变更记录 | 新增 `sys_dept_leader_log`，记录旧/新负责人与操作人 |
+| `1796555500000-RoleScopeLog.ts` | 角色数据范围记录 | 新增 `sys_role_scope_log`，记录旧/新范围、部门列表与操作人 |
+| `1796555600000-MenuTrash.ts` | 菜单回收站 | 新增 `sys_menu_trash`，保存删除快照与角色权限，支持恢复 |
 
 ## 2. 新库初始化
 

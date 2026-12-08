@@ -184,7 +184,17 @@
     "impactReasonSuper": "超级管理员",
     "impactMemberCount": "成员数",
     "impactEmptyRoles": "没有角色受影响",
-    "impactNone": "无"
+    "impactNone": "无",
+    "trash": "回收站",
+    "trashTitle": "菜单回收站",
+    "trashEmpty": "回收站是空的",
+    "trashMenuCount": "含 {0} 个菜单",
+    "trashRestore": "恢复",
+    "trashPurge": "彻底删除",
+    "trashRestoreSuccess": "已恢复「{0}」及其下级菜单",
+    "trashPurgeSuccess": "已彻底删除「{0}」",
+    "trashPurgeConfirm": "彻底删除「{0}」后不可恢复，确认继续？",
+    "trashOperator": "操作人：{0}"
   },
   "log": {
     "title": "日志管理",
@@ -289,6 +299,11 @@
     "permissionDiff": "权限变更预览",
     "permissionAdded": "新增",
     "permissionRemoved": "移除",
-    "permissionNoChange": "与保存前一致"
+    "permissionNoChange": "与保存前一致",
+    "scopeLog": "数据范围记录",
+    "scopeLogTitle": "数据范围变更记录",
+    "scopeLogEmpty": "暂无变更记录",
+    "scopeLogOperator": "操作人：{0}",
+    "scopeLogDeptCount": "自定义部门 {0} 个"
   }
 }

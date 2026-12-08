@@ -77,13 +77,31 @@ export class SystemMenuController {
     return this.menus.pathExists(path, id);
   }
 
-  /** 删除菜单及其子菜单 */
+  /** 彻底删除回收站记录 */
+  @ApiOperation({ summary: '彻底删除回收站记录' })
+  @Delete('trash/:id')
+  @Permissions('System:Menu:Delete')
+  @RequireGlobalScope()
+  async purge(@Param('id') id: string) {
+    return this.menus.purge(id);
+  }
+
+  /** 删除菜单及其子菜单（写入回收站） */
   @ApiOperation({ summary: '删除菜单及其子菜单' })
   @Delete(':id')
   @Permissions('System:Menu:Delete')
   @RequireGlobalScope()
-  async remove(@Param('id') id: string) {
-    return this.menus.remove(id);
+  async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.menus.remove(id, user);
+  }
+
+  /** 从回收站恢复菜单子树 */
+  @ApiOperation({ summary: '从回收站恢复菜单' })
+  @Permissions('System:Menu:Delete')
+  @Post('trash/:id/restore')
+  @RequireGlobalScope()
+  async restore(@Param('id') id: string) {
+    return this.menus.restore(id);
   }
 
   /** 批量更新菜单排序（拖拽排序） */
@@ -93,6 +111,15 @@ export class SystemMenuController {
   @RequireGlobalScope()
   async sort(@Body() body: SortItemsDto) {
     return this.menus.updateSort(body.items);
+  }
+
+  /** 菜单回收站列表 */
+  @ApiOperation({ summary: '菜单回收站列表' })
+  @Get('trash')
+  @Permissions('System:Menu:List')
+  @RequireGlobalScope()
+  async trash() {
+    return this.menus.trashList();
   }
 
   /** 更新菜单 */

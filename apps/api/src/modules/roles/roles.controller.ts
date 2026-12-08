@@ -109,6 +109,15 @@ export class RolesController {
     return this.roles.remove(id);
   }
 
+  /** 角色数据范围变更记录 */
+  @ApiOperation({ summary: '角色数据范围变更记录' })
+  @Get(':id/scope-logs')
+  @Permissions('System:Role:List')
+  @RequireGlobalScope()
+  async scopeLogs(@Param('id') id: string) {
+    return this.roles.scopeLogs(id);
+  }
+
   /** 更新角色 */
   @ApiOperation({ summary: '更新角色' })
   @Permissions('System:Role:Edit')

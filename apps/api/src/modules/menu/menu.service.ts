@@ -1,5 +1,6 @@
 import type { SystemMenuImpact } from '@vben/contracts';
 
+import type { AuthUser } from '../../common/current-user.decorator';
 import type { MenuType } from './menu.entity';
 
 import { randomUUID } from 'node:crypto';
@@ -17,6 +18,7 @@ import { RoleEntity } from '../roles/role.entity';
 import { UserEntity } from '../users/user.entity';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
+import { MenuTrashEntity } from './menu-trash.entity';
 import { MenuEntity } from './menu.entity';
 
 const MENU_TYPES = new Set<MenuType>([
@@ -42,6 +44,8 @@ export class MenuService {
     private readonly redis: RedisService,
     @InjectRepository(UserEntity)
     private readonly userRepo?: Repository<UserEntity>,
+    @InjectRepository(MenuTrashEntity)
+    private readonly trashRepo?: Repository<MenuTrashEntity>,
   ) {}
 
   /**
@@ -254,18 +258,116 @@ export class MenuService {
   }
 
   /**
+   * 彻底删除回收站记录，不做恢复。
+   *
+   * @param trashId 回收站记录 ID
+   */
+  async purge(trashId: string) {
+    if (!this.trashRepo) throw new NotFoundException('回收站记录不存在');
+    const result = await this.trashRepo.delete({ id: trashId });
+    if (!result.affected) throw new NotFoundException('回收站记录不存在');
+    return null;
+  }
+
+  /**
    * 删除菜单，并级联删除其所有子菜单。
    *
+   * 删除前先把整棵子树与各角色被移除的权限写入回收站，便于误删恢复。
+   *
    * @param id 菜单 ID
+   * @param operator 当前登录用户，写入删除快照
    */
-  async remove(id: string) {
+  async remove(id: string, operator?: AuthUser) {
     const current = await this.repo.findOne({ where: { id } });
     if (!current) throw new NotFoundException('菜单不存在');
     const ids = [id, ...(await this.collectDescendantIds(id))];
+    if (this.trashRepo) {
+      const idSet = new Set(ids);
+      const rows = await this.repo.find();
+      const snapshot = rows
+        .filter((row) => idSet.has(row.id))
+        .map((row) => this.toMenuSnapshot(row));
+      const roles = await this.roleRepo.find();
+      const removed = roles
+        .filter((role) => role.code !== 'super')
+        .map((role) => ({
+          permissions: (role.permissions ?? []).filter((item) =>
+            idSet.has(item),
+          ),
+          roleId: role.id,
+        }))
+        .filter((item) => item.permissions.length > 0);
+      await this.trashRepo.save(
+        this.trashRepo.create({
+          menus: snapshot,
+          operatorId: operator?.id ?? null,
+          operatorName: operator?.name ?? null,
+          rolePermissions: removed,
+          rootId: current.id,
+          rootName: String(current.meta?.title ?? current.name),
+        }),
+      );
+    }
     await this.repo.delete({ id: In(ids) });
     await this.removeFromRolePermissions(ids);
     await this.invalidateCache();
     return null;
+  }
+
+  /**
+   * 从回收站恢复一整棵菜单子树。
+   *
+   * 已存在的菜单 ID 会跳过；角色权限按删除前被移除的部分回填。
+   *
+   * @param trashId 回收站记录 ID
+   */
+  async restore(trashId: string) {
+    if (!this.trashRepo) throw new NotFoundException('回收站记录不存在');
+    const entry = await this.trashRepo.findOne({ where: { id: trashId } });
+    if (!entry) throw new NotFoundException('回收站记录不存在');
+
+    const currentRows = await this.repo.find();
+    const existing = new Set(currentRows.map((row) => row.id));
+    const missing = entry.menus.filter((row) => !existing.has(String(row.id)));
+    if (missing.length > 0) {
+      await this.repo.save(
+        missing.map((row) => this.repo.create(row as Partial<MenuEntity>)),
+      );
+    }
+    for (const item of entry.rolePermissions ?? []) {
+      const role = await this.roleRepo.findOne({ where: { id: item.roleId } });
+      if (!role) continue;
+      const merged = new Set([
+        ...(role.permissions ?? []),
+        ...item.permissions,
+      ]);
+      role.permissions = [...merged];
+      await this.roleRepo.save(role);
+    }
+    await this.trashRepo.delete({ id: entry.id });
+    await this.invalidateCache();
+    return { restored: missing.length };
+  }
+
+  /**
+   * 回收站列表，只返回展示所需字段。
+   *
+   * @param limit 最多返回条数
+   */
+  async trashList(limit = 50) {
+    if (!this.trashRepo) return [];
+    const take = Math.min(200, Math.max(1, Number(limit) || 50));
+    const rows = await this.trashRepo.find({
+      order: { createTime: 'DESC' },
+      take,
+    });
+    return rows.map((row) => ({
+      createTime: row.createTime,
+      id: row.id,
+      menuCount: row.menus.length,
+      operatorName: row.operatorName,
+      rootName: row.rootName,
+    }));
   }
 
   /** 查询完整菜单树，后台管理页使用 */
@@ -549,6 +651,16 @@ export class MenuService {
       }
     }
     return [...ids];
+  }
+
+  /**
+   * 去掉实体里的时间戳，避免恢复时写入过期时间。
+   *
+   * @param row 菜单行
+   */
+  private toMenuSnapshot(row: MenuEntity) {
+    const { createTime: _createTime, updateTime: _updateTime, ...rest } = row;
+    return rest as Record<string, any>;
   }
 
   /**

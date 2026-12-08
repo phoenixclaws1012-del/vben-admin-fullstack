@@ -93,3 +93,17 @@ export interface RoleListQuery {
   startTime?: string;
   endTime?: string;
 }
+
+/** 角色数据范围变更记录 */
+export interface RoleScopeLog {
+  id: string;
+  roleId: string;
+  roleName: string;
+  oldScope: DataScope;
+  newScope: DataScope;
+  oldDeptIds: string[];
+  newDeptIds: string[];
+  operatorId: null | string;
+  operatorName: null | string;
+  createTime: string;
+}

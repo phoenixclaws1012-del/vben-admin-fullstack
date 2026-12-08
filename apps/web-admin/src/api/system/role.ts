@@ -2,6 +2,7 @@ import type {
   CreateRoleInput as CreateRoleContract,
   RoleMember as RoleMemberContract,
   RoleMemberQuery as RoleMemberQueryContract,
+  RoleScopeLog as RoleScopeLogContract,
   SystemRole as SystemRoleContract,
   UpdateRoleInput as UpdateRoleContract,
 } from '@vben/contracts';
@@ -14,6 +15,8 @@ export namespace SystemRoleApi {
   export type CreateRoleInput = CreateRoleContract;
   export type UpdateRoleInput = UpdateRoleContract;
   export type RoleMember = RoleMemberContract;
+  /** 角色数据范围变更记录 */
+  export type RoleScopeLog = RoleScopeLogContract;
   export type RoleMemberQuery = RoleMemberQueryContract;
   export interface RolePermissionItem {
     authCode: null | string;
@@ -57,6 +60,16 @@ async function getRoleList(params: Recordable<any>) {
  */
 async function getRoleAll() {
   return requestClient.get<Array<SystemRoleApi.SystemRole>>('/system/role/all');
+}
+
+/**
+ * 角色数据范围变更记录
+ * @param id 角色 ID
+ */
+async function getRoleScopeLogs(id: string) {
+  return requestClient.get<Array<SystemRoleApi.RoleScopeLog>>(
+    `/system/role/${id}/scope-logs`,
+  );
 }
 
 /**
@@ -128,5 +141,6 @@ export {
   getRoleAll,
   getRoleList,
   getRoleMembers,
+  getRoleScopeLogs,
   updateRole,
 };

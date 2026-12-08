@@ -9,7 +9,7 @@ import { getDeptList } from '#/api';
 import { $t } from '#/locales';
 
 /** 数据范围选项 */
-function getDataScopeOptions() {
+export function getDataScopeOptions() {
   return [1, 2, 3, 4, 5, 6].map((value) => ({
     label: $t(`system.role.dataScopes.${value}`),
     value,
@@ -200,6 +200,11 @@ export function useColumns<T = SystemRoleApi.SystemRole>(
             text: $t('system.role.compare'),
           },
           {
+            auth: 'System:Role:List',
+            code: 'scopeLog',
+            text: $t('system.role.scopeLog'),
+          },
+          {
             auth: 'System:Role:Create',
             code: 'copy',
             text: $t('system.role.copy'),
@@ -211,7 +216,7 @@ export function useColumns<T = SystemRoleApi.SystemRole>(
       field: 'operation',
       fixed: 'right',
       title: $t('system.role.operation'),
-      width: 280,
+      width: 340,
     },
   ];
 }
