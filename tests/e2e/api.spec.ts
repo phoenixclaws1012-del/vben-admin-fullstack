@@ -497,3 +497,144 @@ test('服务监控返回 CPU、内存与依赖连通性', async ({ request }) =>
   expect(body.database.connected).toBe(true);
   expect(body.redis.connected).toBe(true);
 });
+
+test('通知可创建、发布、已读、撤回并删除', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const created = await request.post('/api/system/notice', {
+    data: {
+      content: 'E2E 通知正文，用于验证发布与已读流程。',
+      title: 'E2E 通知测试',
+      type: 1,
+    },
+    headers,
+  });
+  expect(created.ok()).toBeTruthy();
+  const createdBody = await created.json();
+  const noticeId = createdBody.data.id as string;
+  expect(noticeId).toBeTruthy();
+
+  const published = await request.post(
+    `/api/system/notice/${noticeId}/publish`,
+    { headers },
+  );
+  expect(published.ok()).toBeTruthy();
+  const publishedBody = await published.json();
+  expect(publishedBody.data.status).toBe(1);
+
+  const myBefore = await request.get(
+    '/api/system/notice/my?page=1&pageSize=50',
+    { headers },
+  );
+  expect(myBefore.ok()).toBeTruthy();
+  const myBeforeBody = await myBefore.json();
+  const target = myBeforeBody.data.items.find(
+    (item: any) => item.id === noticeId,
+  );
+  expect(target).toBeTruthy();
+  expect(target.isRead).toBe(false);
+  expect(myBeforeBody.data.unread).toBeGreaterThan(0);
+
+  const read = await request.post(`/api/system/notice/${noticeId}/read`, {
+    headers,
+  });
+  expect(read.ok()).toBeTruthy();
+
+  const myAfter = await request.get(
+    '/api/system/notice/my?page=1&pageSize=50',
+    { headers },
+  );
+  const myAfterBody = await myAfter.json();
+  expect(
+    myAfterBody.data.items.find((item: any) => item.id === noticeId).isRead,
+  ).toBe(true);
+
+  const withdrawn = await request.post(
+    `/api/system/notice/${noticeId}/withdraw`,
+    { headers },
+  );
+  expect(withdrawn.ok()).toBeTruthy();
+  const myWithdrawn = await request.get(
+    '/api/system/notice/my?page=1&pageSize=50',
+    { headers },
+  );
+  const myWithdrawnBody = await myWithdrawn.json();
+  expect(
+    myWithdrawnBody.data.items.some((item: any) => item.id === noticeId),
+  ).toBe(false);
+
+  const removed = await request.delete(`/api/system/notice/${noticeId}`, {
+    headers,
+  });
+  expect(removed.ok()).toBeTruthy();
+});
+
+test('定时任务可创建、立即执行、记录日志并拒绝非法配置', async ({
+  request,
+}) => {
+  const headers = { Authorization: `Bearer ${token}` };
+
+  const invalidCron = await request.post('/api/system/job', {
+    data: {
+      cron: '61 * * * *',
+      handler: 'sessionCleanup',
+      name: 'E2E 非法任务',
+    },
+    headers,
+  });
+  expect(invalidCron.status()).toBe(400);
+
+  const invalidHandler = await request.post('/api/system/job', {
+    data: {
+      cron: '*/5 * * * *',
+      handler: 'rm-rf',
+      name: 'E2E 非法处理器',
+    },
+    headers,
+  });
+  expect(invalidHandler.status()).toBe(400);
+
+  const created = await request.post('/api/system/job', {
+    data: {
+      cron: '*/5 * * * *',
+      handler: 'sessionCleanup',
+      name: 'E2E 会话清理',
+      remark: 'API E2E',
+      status: 0,
+    },
+    headers,
+  });
+  expect(created.ok()).toBeTruthy();
+  const createdBody = await created.json();
+  const jobId = createdBody.data.id as string;
+
+  const run = await request.post(`/api/system/job/${jobId}/run`, { headers });
+  expect(run.ok()).toBeTruthy();
+  const runBody = await run.json();
+  expect(runBody.data.status).toBe(1);
+  expect(runBody.data.message).toContain('空闲会话');
+
+  const logs = await request.get(
+    `/api/system/job/logs?jobId=${jobId}&page=1&pageSize=10`,
+    { headers },
+  );
+  expect(logs.ok()).toBeTruthy();
+  const logsBody = await logs.json();
+  expect(logsBody.data.total).toBeGreaterThan(0);
+  expect(logsBody.data.items[0].trigger).toBe('manual');
+
+  const enabled = await request.post(`/api/system/job/${jobId}/status`, {
+    data: { status: 1 },
+    headers,
+  });
+  expect(enabled.ok()).toBeTruthy();
+
+  const handlers = await request.get('/api/system/job/handlers', { headers });
+  expect(handlers.ok()).toBeTruthy();
+  const handlersBody = await handlers.json();
+  expect(handlersBody.data.length).toBeGreaterThanOrEqual(3);
+
+  const removed = await request.delete(`/api/system/job/${jobId}`, {
+    headers,
+  });
+  expect(removed.ok()).toBeTruthy();
+});

@@ -1,0 +1,60 @@
+import type { NoticeType, UpdateNoticeInput } from '@vben/contracts';
+
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+/**
+ * 更新通知公告入参。
+ */
+export class UpdateNoticeDto implements UpdateNoticeInput {
+  /** 正文 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(20_000)
+  @MinLength(1)
+  content?: string;
+
+  /** 接收部门，空表示全员 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  deptId?: null | string;
+
+  /** 是否包含下级部门 */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  includeChild?: boolean;
+
+  /** 备注 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  remark?: null | string;
+
+  /** 标题 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  @MinLength(1)
+  title?: string;
+
+  /** 类型 */
+  @ApiPropertyOptional({ enum: [1, 2] })
+  @IsIn([1, 2])
+  @IsOptional()
+  @Type(() => Number)
+  type?: NoticeType;
+}

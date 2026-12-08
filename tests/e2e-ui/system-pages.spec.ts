@@ -135,3 +135,59 @@ test('运维页面：在线用户、服务监控与缓存管理可用', async ({
   await dialog.locator('button', { hasText: '确 定' }).click();
   await expect(page.getByText(/已清理/)).toBeVisible({ timeout: 10_000 });
 });
+
+test('通知公告与定时任务页面可用', async ({ page }) => {
+  const suffix = Date.now();
+  const title = `E2E通知${suffix}`;
+  let noticeId: string | undefined;
+
+  try {
+    await login(page);
+    await page.goto('/system/notice');
+    await expect(page.getByText('通知公告列表')).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await page.locator('button', { hasText: '新增通知' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('新增')).toBeVisible();
+    await dialog.getByLabel('标题').fill(title);
+    await dialog.getByLabel('正文').fill('E2E 创建的公告正文');
+    await dialog.locator('button', { hasText: '确 认' }).click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+    const row = page.locator('tr', { hasText: title }).first();
+    await expect(row).toBeVisible({ timeout: 15_000 });
+
+    const list = await apiFetch<{ data: { items: any[] } }>(
+      `/api/system/notice/list?title=${encodeURIComponent(title)}`,
+    );
+    noticeId = list.data.items[0]?.id;
+    expect(noticeId).toBeTruthy();
+
+    // 固定列操作按钮在独立的固定表格中，发布走接口，页面刷新后校验状态
+    await apiFetch(`/api/system/notice/${noticeId}/publish`, {
+      method: 'POST',
+    });
+    await page.reload();
+    await expect(
+      page.locator('tr', { hasText: title }).first().getByText('已发布'),
+    ).toBeVisible({ timeout: 15_000 });
+
+    await page.goto('/system/job');
+    await expect(page.getByText('定时任务列表')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      page.locator('tr', { hasText: '空闲会话巡检' }).first(),
+    ).toBeVisible({ timeout: 15_000 });
+    await page.getByText('执行记录').first().click();
+    await expect(page.getByText(/执行记录 - /).first()).toBeVisible({
+      timeout: 15_000,
+    });
+  } finally {
+    if (noticeId) {
+      await apiFetch(`/api/system/notice/${noticeId}`, { method: 'DELETE' });
+    }
+  }
+});

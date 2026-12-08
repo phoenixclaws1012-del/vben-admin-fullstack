@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { NotificationItem } from '@vben/layouts';
 
-import { computed, onBeforeMount, ref, watch } from 'vue';
+import { computed, onBeforeMount, onBeforeUnmount, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { AuthenticationLoginExpiredModal } from '@vben/common-ui';
@@ -18,6 +18,12 @@ import { preferences, usePreferences } from '@vben/preferences';
 import { useAccessStore, useTabbarStore, useUserStore } from '@vben/stores';
 import { openWindow } from '@vben/utils';
 
+import {
+  getMyNotices,
+  getNoticeUnreadCount,
+  markAllNoticesRead,
+  markNoticeRead,
+} from '#/api';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 import LoginForm from '#/views/_core/authentication/login.vue';
@@ -35,58 +41,42 @@ setMenuList([
   'close-all',
 ]);
 
-const notifications = ref<NotificationItem[]>([
-  {
-    id: 1,
-    avatar: 'https://avatar.vercel.sh/vercel.svg?text=VB',
-    date: '3小时前',
-    isRead: true,
-    message: '描述信息描述信息描述信息',
-    title: '收到了 14 份新周报',
-  },
-  {
-    id: 2,
-    avatar: 'https://avatar.vercel.sh/1',
-    date: '刚刚',
-    isRead: false,
-    message: '描述信息描述信息描述信息',
-    title: '朱偏右 回复了你',
-  },
-  {
-    id: 3,
-    avatar: 'https://avatar.vercel.sh/1',
-    date: '2024-01-01',
-    isRead: false,
-    message: '描述信息描述信息描述信息',
-    title: '曲丽丽 评论了你',
-  },
-  {
-    id: 4,
-    avatar: 'https://avatar.vercel.sh/satori',
-    date: '1天前',
-    isRead: false,
-    message: '描述信息描述信息描述信息',
-    title: '代办提醒',
-  },
-  {
-    id: 5,
-    avatar: 'https://avatar.vercel.sh/satori',
-    date: '1天前',
-    isRead: false,
-    message: '描述信息描述信息描述信息',
-    title: '跳转Workspace示例',
-    link: '/workspace',
-  },
-  {
-    id: 6,
-    avatar: 'https://avatar.vercel.sh/satori',
-    date: '1天前',
-    isRead: false,
-    message: '描述信息描述信息描述信息',
-    title: '跳转外部链接示例',
-    link: 'https://doc.vben.pro',
-  },
-]);
+const notifications = ref<NotificationItem[]>([]);
+const unreadCount = ref(0);
+
+/** 拉取站内信与未读数，失败时保持现状，不阻断页面 */
+async function loadNotifications() {
+  try {
+    const [list, unread] = await Promise.all([
+      getMyNotices({ page: 1, pageSize: 10 }),
+      getNoticeUnreadCount(),
+    ]);
+    unreadCount.value = unread.count;
+    notifications.value = list.items.map((item) => ({
+      avatar: preferences.app.defaultAvatar,
+      date: item.publishedAt,
+      id: item.id,
+      isRead: item.isRead,
+      message: item.content.slice(0, 80),
+      title: item.title,
+    }));
+  } catch {
+    // 未登录或接口异常时静默，避免影响布局
+  }
+}
+
+let noticeTimer: ReturnType<typeof setInterval> | undefined;
+
+onBeforeMount(() => {
+  void loadNotifications();
+  noticeTimer = setInterval(() => {
+    void loadNotifications();
+  }, 60_000);
+});
+
+onBeforeUnmount(() => {
+  if (noticeTimer) clearInterval(noticeTimer);
+});
 
 const router = useRouter();
 const userStore = useUserStore();
@@ -94,9 +84,7 @@ const authStore = useAuthStore();
 const accessStore = useAccessStore();
 const { destroyWatermark, updateWatermark } = useWatermark();
 const { isDark } = usePreferences();
-const showDot = computed(() =>
-  notifications.value.some((item) => !item.isRead),
-);
+const showDot = computed(() => unreadCount.value > 0);
 
 const menus = computed(() => [
   {
@@ -143,28 +131,37 @@ async function handleLogout() {
   await authStore.logout(false);
 }
 
-function handleNoticeClear() {
+async function handleNoticeClear() {
+  await markAllNoticesRead();
   notifications.value = [];
+  unreadCount.value = 0;
 }
 
-function markRead(id: number | string) {
+async function markRead(id: number | string) {
   const item = notifications.value.find((item) => item.id === id);
-  if (item) {
-    item.isRead = true;
-  }
+  if (!item || item.isRead) return;
+  await markNoticeRead(String(id));
+  item.isRead = true;
+  unreadCount.value = Math.max(0, unreadCount.value - 1);
 }
 
 function remove(id: number | string) {
   notifications.value = notifications.value.filter((item) => item.id !== id);
 }
 
-function handleMakeAll() {
+async function handleMakeAll() {
+  await markAllNoticesRead();
   notifications.value.forEach((item) => (item.isRead = true));
+  unreadCount.value = 0;
 }
 
 function handleClickLogo() {}
 
-const viewAll = () => {};
+const viewAll = () => {
+  if (accessStore.accessCodes.includes('System:Notice:List')) {
+    router.push('/system/notice');
+  }
+};
 
 const handleClick = (item: NotificationItem) => {
   // 如果通知项有链接，点击时跳转

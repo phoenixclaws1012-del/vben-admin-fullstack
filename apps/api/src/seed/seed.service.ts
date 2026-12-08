@@ -8,7 +8,10 @@ import { Repository } from 'typeorm';
 import { DeptEntity } from '../modules/depts/dept.entity';
 import { DictDataEntity } from '../modules/dict/dict-data.entity';
 import { DictTypeEntity } from '../modules/dict/dict-type.entity';
+import { JobEntity } from '../modules/job/job.entity';
 import { MenuEntity } from '../modules/menu/menu.entity';
+import { NoticeReadEntity } from '../modules/notice/notice-read.entity';
+import { NoticeEntity } from '../modules/notice/notice.entity';
 import { RoleEntity } from '../modules/roles/role.entity';
 import { UserEntity } from '../modules/users/user.entity';
 import { RedisService } from '../redis/redis.service';
@@ -17,7 +20,10 @@ import {
   DEPT_LEADER_SEED,
   DEPT_SEED,
   DICT_SEED,
+  JOB_SEED,
   MENU_SEED,
+  NOTICE_READ_SEED,
+  NOTICE_SEED,
   ROLE_SEED,
   USER_SEED,
 } from './seed-data';
@@ -71,6 +77,12 @@ export class SeedService implements OnApplicationBootstrap {
     private readonly dictTypeRepo: Repository<DictTypeEntity>,
     @InjectRepository(DictDataEntity)
     private readonly dictDataRepo: Repository<DictDataEntity>,
+    @InjectRepository(NoticeEntity)
+    private readonly noticeRepo: Repository<NoticeEntity>,
+    @InjectRepository(NoticeReadEntity)
+    private readonly noticeReadRepo: Repository<NoticeReadEntity>,
+    @InjectRepository(JobEntity)
+    private readonly jobRepo: Repository<JobEntity>,
     private readonly redis: RedisService,
   ) {}
 
@@ -82,6 +94,8 @@ export class SeedService implements OnApplicationBootstrap {
     await this.seedUsers();
     await this.bindDeptLeaders();
     await this.seedDicts();
+    await this.seedNotices();
+    await this.seedJobs();
     await this.redis.del('cache:menu:all');
     const version = await this.redis.get('dict:version');
     if (!version) {
@@ -151,6 +165,13 @@ export class SeedService implements OnApplicationBootstrap {
     this.logger.log(`Seeded ${DICT_SEED.length} dict types`);
   }
 
+  /** 定时任务为空时写入演示任务 */
+  private async seedJobs() {
+    if ((await this.jobRepo.count()) > 0) return;
+    await this.jobRepo.save(JOB_SEED as unknown as JobEntity[]);
+    this.logger.log(`Seeded ${JOB_SEED.length} jobs`);
+  }
+
   /**
    * 写入缺失的菜单种子。
    *
@@ -167,6 +188,23 @@ export class SeedService implements OnApplicationBootstrap {
     this.logger.log(
       `Seeded ${missing.length} missing menus (${rows.length - missing.length} already exist)`,
     );
+  }
+
+  /** 通知公告为空时写入演示数据，并为 vben 补一条已读记录 */
+  private async seedNotices() {
+    if ((await this.noticeRepo.count()) > 0) return;
+    await this.noticeRepo.save(NOTICE_SEED as unknown as NoticeEntity[]);
+    const vben = await this.userRepo.findOne({ where: { username: 'vben' } });
+    if (vben) {
+      const reads = NOTICE_READ_SEED.map((item) => ({
+        noticeId: item.noticeId,
+        userId: vben.id,
+      }));
+      if (reads.length > 0) {
+        await this.noticeReadRepo.save(reads as unknown as NoticeReadEntity[]);
+      }
+    }
+    this.logger.log(`Seeded ${NOTICE_SEED.length} notices`);
   }
 
   /** 角色为空时写入角色种子 */

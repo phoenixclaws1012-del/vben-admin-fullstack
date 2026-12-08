@@ -24,6 +24,8 @@
 | `1796555500000-RoleScopeLog.ts` | 角色数据范围记录 | 新增 `sys_role_scope_log`，记录旧/新范围、部门列表与操作人 |
 | `1796555600000-MenuTrash.ts` | 菜单回收站 | 新增 `sys_menu_trash`，保存删除快照与角色权限，支持恢复 |
 | `1796555700000-SystemConfig.ts` | 系统参数 | 新增 `sys_config`，含唯一键与分类索引，内置项启动时补齐 |
+| `1796555800000-SysNotice.ts` | 通知公告 | 新增 `sys_notice`、`sys_notice_read`，唯一键 `(notice_id,user_id)` 保证已读幂等 |
+| `1796555900000-SysJob.ts` | 定时任务 | 新增 `sys_job`、`sys_job_log`，含处理器/状态/任务 ID 与时间索引 |
 
 ## 2. 新库初始化
 

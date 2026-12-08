@@ -346,6 +346,112 @@ export const MENU_SEED: MenuSeedNode[] = [
         ],
       },
       {
+        id: '212',
+        pid: '2',
+        name: 'SystemNotice',
+        path: '/system/notice',
+        component: '/system/notice/list',
+        type: 'menu',
+        authCode: 'System:Notice:List',
+        status: 1,
+        meta: {
+          icon: 'mdi:bullhorn-outline',
+          order: 12,
+          title: 'system.notice.title',
+        },
+        children: [
+          {
+            id: '21201',
+            pid: '212',
+            name: 'SystemNoticeCreate',
+            type: 'button',
+            authCode: 'System:Notice:Create',
+            status: 1,
+            meta: { title: 'system.notice.create' },
+          },
+          {
+            id: '21202',
+            pid: '212',
+            name: 'SystemNoticeEdit',
+            type: 'button',
+            authCode: 'System:Notice:Edit',
+            status: 1,
+            meta: { title: 'system.notice.edit' },
+          },
+          {
+            id: '21203',
+            pid: '212',
+            name: 'SystemNoticeDelete',
+            type: 'button',
+            authCode: 'System:Notice:Delete',
+            status: 1,
+            meta: { title: 'system.notice.delete' },
+          },
+          {
+            id: '21204',
+            pid: '212',
+            name: 'SystemNoticePublish',
+            type: 'button',
+            authCode: 'System:Notice:Publish',
+            status: 1,
+            meta: { title: 'system.notice.publish' },
+          },
+        ],
+      },
+      {
+        id: '213',
+        pid: '2',
+        name: 'SystemJob',
+        path: '/system/job',
+        component: '/system/job/list',
+        type: 'menu',
+        authCode: 'System:Job:List',
+        status: 1,
+        meta: {
+          icon: 'mdi:clock-outline',
+          order: 13,
+          title: 'system.job.title',
+        },
+        children: [
+          {
+            id: '21301',
+            pid: '213',
+            name: 'SystemJobCreate',
+            type: 'button',
+            authCode: 'System:Job:Create',
+            status: 1,
+            meta: { title: 'system.job.create' },
+          },
+          {
+            id: '21302',
+            pid: '213',
+            name: 'SystemJobEdit',
+            type: 'button',
+            authCode: 'System:Job:Edit',
+            status: 1,
+            meta: { title: 'system.job.edit' },
+          },
+          {
+            id: '21303',
+            pid: '213',
+            name: 'SystemJobDelete',
+            type: 'button',
+            authCode: 'System:Job:Delete',
+            status: 1,
+            meta: { title: 'system.job.delete' },
+          },
+          {
+            id: '21304',
+            pid: '213',
+            name: 'SystemJobRun',
+            type: 'button',
+            authCode: 'System:Job:Run',
+            status: 1,
+            meta: { title: 'system.job.run' },
+          },
+        ],
+      },
+      {
         id: '207',
         pid: '2',
         name: 'SystemLog',
@@ -447,6 +553,8 @@ const LIST_IDS = [
   '207',
   '208',
   '209',
+  '212',
+  '213',
 ];
 
 export const ROLE_SEED = [
@@ -474,6 +582,14 @@ export const ROLE_SEED = [
       '20404',
       '20502',
       '20802',
+      '21201',
+      '21202',
+      '21203',
+      '21204',
+      '21301',
+      '21302',
+      '21303',
+      '21304',
     ],
     dataScope: 1,
     deptIds: [],
@@ -597,4 +713,103 @@ export const TIME_ZONE_OPTIONS = [
   { offset: 8, timezone: 'Asia/Shanghai' },
   { offset: 9, timezone: 'Asia/Tokyo' },
   { offset: 9, timezone: 'Asia/Seoul' },
+];
+
+/**
+ * 通知公告演示数据：全员已读、全员未读、部门范围与草稿各一条。
+ */
+export const NOTICE_SEED = [
+  {
+    id: '22222222-2222-4222-8222-222222222201',
+    title: '系统升级维护通知',
+    type: 1,
+    status: 1,
+    content:
+      '本周六 22:00 - 23:00 进行数据库小版本升级，期间后台只读，请提前保存工作内容。',
+    deptId: null,
+    includeChild: false,
+    publisherId: null,
+    publisherName: 'Vben',
+    publishedAt: '2026-12-07T09:00:00+08:00',
+    remark: '升级窗口 1 小时',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222202',
+    title: '信息安全月度提醒',
+    type: 2,
+    status: 1,
+    content:
+      '请勿在聊天工具中传输账号密码与数据库连接串；离职人员权限由部门负责人两周内回收。',
+    deptId: null,
+    includeChild: false,
+    publisherId: null,
+    publisherName: 'Vben',
+    publishedAt: '2026-12-06T10:30:00+08:00',
+    remark: null,
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222203',
+    title: '研发中心周会安排',
+    type: 1,
+    status: 1,
+    content:
+      '研发中心及各小组每周一 10:00 在三层会议室同步迭代进度，负责人提前准备阻塞项。',
+    deptId: '11111111-1111-4111-8111-111111111102',
+    includeChild: true,
+    publisherId: null,
+    publisherName: 'Admin',
+    publishedAt: '2026-12-05T16:00:00+08:00',
+    remark: '含前端组、后端组',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222204',
+    title: '版本发布计划（草稿）',
+    type: 2,
+    status: 0,
+    content: '整理 12 月版本范围与发布时间，确认后发布。',
+    deptId: null,
+    includeChild: false,
+    publisherId: null,
+    publisherName: null,
+    publishedAt: null,
+    remark: '草稿示例',
+  },
+];
+
+/** 通知已读演示：vben 已读第一条，第二条保持未读 */
+export const NOTICE_READ_SEED = [
+  {
+    noticeId: '22222222-2222-4222-8222-222222222201',
+    username: 'vben',
+  },
+];
+
+/**
+ * 定时任务演示数据：一个启用、两个停用，处理器全部在白名单内。
+ */
+export const JOB_SEED = [
+  {
+    id: '33333333-3333-4333-8333-333333333301',
+    name: '空闲会话巡检',
+    handler: 'sessionCleanup',
+    cron: '*/30 * * * *',
+    status: 1,
+    remark: '每 30 分钟清理超过空闲超时的会话',
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333302',
+    name: '每日清理登录失败计数',
+    handler: 'loginFailClear',
+    cron: '0 3 * * *',
+    status: 0,
+    remark: '每天凌晨 3 点清理登录失败计数',
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333303',
+    name: '整点刷新菜单缓存',
+    handler: 'menuCacheRefresh',
+    cron: '0 * * * *',
+    status: 0,
+    remark: '每小时刷新一次菜单缓存，默认停用',
+  },
 ];

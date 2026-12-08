@@ -9,10 +9,12 @@ import { SystemConfigModule } from './modules/config/config.module';
 import { DeptsModule } from './modules/depts/depts.module';
 import { DictModule } from './modules/dict/dict.module';
 import { HealthModule } from './modules/health/health.module';
+import { JobModule } from './modules/job/job.module';
 import { LogModule } from './modules/log/log.module';
 import { MenuModule } from './modules/menu/menu.module';
 import { MiscModule } from './modules/misc/misc.module';
 import { MonitorModule } from './modules/monitor/monitor.module';
+import { NoticeModule } from './modules/notice/notice.module';
 import { OnlineModule } from './modules/online/online.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { TimezoneModule } from './modules/timezone/timezone.module';
@@ -65,6 +67,8 @@ import { SeedModule } from './seed/seed.module';
     OnlineModule,
     MonitorModule,
     CacheModule,
+    NoticeModule,
+    JobModule,
   ],
 })
 export class AppModule {}
