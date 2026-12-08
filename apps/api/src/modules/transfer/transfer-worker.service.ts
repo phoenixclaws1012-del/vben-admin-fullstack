@@ -1,6 +1,7 @@
+import type { CsvCell } from '../csv/csv-core';
 import type { TransferTaskEntity } from './transfer-task.entity';
 
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 
 import {
   Injectable,
@@ -9,6 +10,8 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 
+import { countCsvRows } from '../csv/csv-core';
+import { openCsvStream, serializeCsvAsync } from '../csv/csv-engine';
 import { DictService } from '../dict/dict.service';
 import { JobLockService } from '../job/job-lock.service';
 import { LogService } from '../log/log.service';
@@ -90,29 +93,40 @@ export class TransferWorkerService
   }
 
   /**
-   * 调用原有导出逻辑生成 CSV。
+   * 按批产出导出数据，第一批带表头。
+   *
+   * 数据库查询仍在主线程，每批 500 行；字符串序列化与写文件在 worker 完成，
+   * 避免一次性把整表拼成字符串占满堆内存。
    *
    * @param task 导出任务
    */
-  private async exportContent(task: TransferTaskEntity): Promise<string> {
+  private async *exportBatches(
+    task: TransferTaskEntity,
+  ): AsyncGenerator<CsvCell[][]> {
     const operator = task.payload?.operator;
     if (!operator) throw new Error('任务缺少操作人快照');
     const query = task.payload?.query ?? {};
     switch (task.module) {
       case 'dict': {
-        return this.dict.exportCsv();
+        yield* this.dict.exportBatches();
+        return;
       }
       case 'loginLog': {
-        return this.loginLogs.exportCsv(query, operator, task.payload?.ip);
+        yield* this.loginLogs.exportBatches(query, operator, task.payload?.ip);
+        return;
       }
       case 'operationLog': {
-        return this.logs.exportCsv(query, operator, task.payload?.ip);
+        yield* this.logs.exportBatches(query, operator, task.payload?.ip);
+        return;
       }
       case 'user': {
-        return this.users.exportCsv(query, operator);
+        yield* this.users.exportBatches(query, operator);
+        return;
+      }
+      default: {
+        throw new Error('不支持的导出模块');
       }
     }
-    throw new Error('不支持的导出模块');
   }
 
   /**
@@ -127,8 +141,22 @@ export class TransferWorkerService
       const operator = task.payload?.operator;
       if (!operator) throw new Error('任务缺少操作人快照');
       if (task.kind === 'export') {
-        const content = await this.exportContent(task);
-        await this.transfers.finishExport(task.id, content);
+        const filePath = await this.transfers.exportFilePath(task.id);
+        try {
+          const total = await this.writeExportFile(task, filePath);
+          await this.transfers.finishExportFile(task.id, filePath, total);
+        } catch (error) {
+          this.logger.warn(
+            `任务 ${task.id} 流式导出失败，回退整表写入：${error instanceof Error ? error.message : String(error)}`,
+          );
+          const content = await this.renderExport(task);
+          await writeFile(filePath, content, 'utf8');
+          await this.transfers.finishExportFile(
+            task.id,
+            filePath,
+            countCsvRows(content),
+          );
+        }
         return;
       }
       if (!task.filePath) throw new Error('导入临时文件不存在');
@@ -152,6 +180,39 @@ export class TransferWorkerService
       const message = error instanceof Error ? error.message : String(error);
       this.logger.warn(`任务 ${task.id} 执行失败：${message}`);
       await this.transfers.failTask(task.id, message);
+    }
+  }
+
+  /**
+   * 线程写文件失败时的兜底：全量拼好再落盘。
+   *
+   * @param task 导出任务
+   */
+  private async renderExport(task: TransferTaskEntity) {
+    const rows: CsvCell[][] = [];
+    for await (const batch of this.exportBatches(task)) {
+      rows.push(...batch);
+    }
+    return serializeCsvAsync(rows);
+  }
+
+  /**
+   * 流式写出导出文件。
+   *
+   * @param task 导出任务
+   * @param filePath 结果文件路径
+   */
+  private async writeExportFile(task: TransferTaskEntity, filePath: string) {
+    const stream = await openCsvStream(filePath);
+    try {
+      for await (const batch of this.exportBatches(task)) {
+        await stream.write(batch);
+      }
+      const totalRows = await stream.close();
+      return Math.max(0, totalRows - 1);
+    } catch (error) {
+      await stream.abort();
+      throw error;
     }
   }
 }

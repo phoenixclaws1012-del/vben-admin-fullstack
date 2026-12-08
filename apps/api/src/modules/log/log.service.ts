@@ -20,6 +20,9 @@ import { IpLocationService } from './ip-location.service';
 import { LogArchiveEntity } from './log-archive.entity';
 import { LogEntity } from './log.entity';
 
+/** 单次导出的最大行数 */
+const EXPORT_MAX_ROWS = 5000;
+
 /**
  * 操作日志服务：写入、分页查询与清空。
  */
@@ -101,12 +104,22 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /**
-   * 按当前筛选条件导出操作日志 CSV，最多 5000 条。
+   * 分批导出操作日志，供流式写文件使用。
+   *
+   * 第一批带表头，后续批次只含数据行；最多 5000 条。IP 归属地按批解析，
+   * 全部批次产出后才写操作日志，避免导出动作本身混进导出结果。
    *
    * @param query 查询条件
    * @param operator 当前操作人
+   * @param ip 请求来源 IP
+   * @param batchSize 每批条数
    */
-  async exportCsv(query: LogListQueryDto, operator?: AuthUser, ip?: string) {
+  async *exportBatches(
+    query: LogListQueryDto,
+    operator?: AuthUser,
+    ip?: string,
+    batchSize = 500,
+  ): AsyncGenerator<CsvCell[][]> {
     const header = [
       '操作时间',
       '操作账号',
@@ -124,21 +137,21 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
       '错误信息',
       '请求参数',
     ];
-    const lines: CsvCell[][] = [header];
     const qb = await this.buildQuery(query, operator);
+    const size = Math.max(1, Math.min(batchSize, EXPORT_MAX_ROWS));
     let exported = 0;
+    let first = true;
     if (qb) {
-      const rows = await qb
-        .orderBy('log.create_time', 'DESC')
-        .addOrderBy('log.id', 'ASC')
-        .take(5000)
-        .getMany();
-      exported = rows.length;
-      const location = await this.ipLocation.resolveMany(
-        rows.map((row) => row.ip),
-      );
-      for (const row of rows) {
-        lines.push([
+      qb.orderBy('log.create_time', 'DESC').addOrderBy('log.id', 'ASC');
+      let offset = 0;
+      while (offset < EXPORT_MAX_ROWS) {
+        const take = Math.min(size, EXPORT_MAX_ROWS - offset);
+        const rows = await qb.clone().skip(offset).take(take).getMany();
+        if (rows.length === 0) break;
+        const location = await this.ipLocation.resolveMany(
+          rows.map((row) => row.ip),
+        );
+        const data = rows.map((row) => [
           formatDateTime(row.createTime),
           row.username,
           row.name,
@@ -155,8 +168,14 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
           row.errorMessage,
           row.params ? JSON.stringify(row.params) : '',
         ]);
+        yield first ? [header, ...data] : data;
+        first = false;
+        exported += rows.length;
+        offset += rows.length;
+        if (rows.length < take) break;
       }
     }
+    if (first) yield [header];
     await this.record({
       action: 'export',
       httpStatus: 200,
@@ -170,7 +189,20 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
       username: operator?.username ?? null,
       userId: operator?.id ?? null,
     });
-    return serializeCsvAsync(lines);
+  }
+
+  /**
+   * 按当前筛选条件导出操作日志 CSV，最多 5000 条。
+   *
+   * @param query 查询条件
+   * @param operator 当前操作人
+   */
+  async exportCsv(query: LogListQueryDto, operator?: AuthUser, ip?: string) {
+    const rows: CsvCell[][] = [];
+    for await (const batch of this.exportBatches(query, operator, ip)) {
+      rows.push(...batch);
+    }
+    return serializeCsvAsync(rows);
   }
 
   /**

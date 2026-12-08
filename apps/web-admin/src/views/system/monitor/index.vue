@@ -20,6 +20,7 @@ let timer: ReturnType<typeof setInterval> | undefined;
 const cpu = computed(() => data.value?.cpu);
 const memory = computed(() => data.value?.memory);
 const disk = computed(() => data.value?.disk);
+const csvWorker = computed(() => data.value?.csvWorker);
 
 async function load(silent = true) {
   if (!silent) loading.value = true;
@@ -179,7 +180,7 @@ function barColor(value?: number) {
         </div>
       </div>
 
-      <div class="grid gap-4 md:grid-cols-3">
+      <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <div class="rounded-lg border p-4">
           <div class="mb-3 font-medium">{{ $t('system.monitor.node') }}</div>
           <dl class="space-y-2 text-sm">
@@ -214,6 +215,63 @@ function barColor(value?: number) {
             <div class="flex justify-between gap-2">
               <dt class="text-gray-500">{{ $t('system.monitor.env') }}</dt>
               <dd>{{ data?.node.env ?? '-' }}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div class="rounded-lg border p-4">
+          <div class="mb-3 flex items-center justify-between">
+            <span class="font-medium">
+              {{ $t('system.monitor.csvWorker') }}
+            </span>
+            <Tag :color="csvWorker?.enabled ? 'green' : 'default'">
+              {{
+                csvWorker?.enabled
+                  ? $t('system.monitor.enabled')
+                  : $t('system.monitor.disabled')
+              }}
+            </Tag>
+          </div>
+          <dl class="space-y-2 text-sm">
+            <div class="flex justify-between gap-2">
+              <dt class="text-gray-500">
+                {{ $t('system.monitor.poolSize') }}
+              </dt>
+              <dd>{{ csvWorker?.poolSize ?? 0 }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-gray-500">
+                {{ $t('system.monitor.active') }} /
+                {{ $t('system.monitor.idle') }}
+              </dt>
+              <dd>{{ csvWorker?.active ?? 0 }} / {{ csvWorker?.idle ?? 0 }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-gray-500">
+                {{ $t('system.monitor.queued') }}
+              </dt>
+              <dd>{{ csvWorker?.queued ?? 0 }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-gray-500">
+                {{ $t('system.monitor.completed') }}
+              </dt>
+              <dd>{{ csvWorker?.completed ?? 0 }}</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-gray-500">
+                {{ $t('system.monitor.failed') }} /
+                {{ $t('system.monitor.timedOut') }}
+              </dt>
+              <dd>
+                {{ csvWorker?.failed ?? 0 }} / {{ csvWorker?.timedOut ?? 0 }}
+              </dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-gray-500">
+                {{ $t('system.monitor.fallback') }}
+              </dt>
+              <dd>{{ csvWorker?.fallback ?? 0 }}</dd>
             </div>
           </dl>
         </div>

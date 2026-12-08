@@ -1,3 +1,7 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import {
   countCsvRows,
   escapeCsvCell,
@@ -7,6 +11,7 @@ import {
 import {
   closeCsvWorkers,
   countCsvRowsAsync,
+  openCsvStream,
   parseCsvAsync,
   serializeCsvAsync,
 } from './csv-engine';
@@ -79,6 +84,22 @@ describe('csv-engine', () => {
       ['a', 'b'],
       ['1', '2'],
     ]);
+  });
+
+  it('流式写入按批追加，关闭时返回含表头的总行数', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'vben-csv-'));
+    const path = join(dir, 'stream.csv');
+    try {
+      const stream = await openCsvStream(path);
+      expect(await stream.write([['账号', '姓名']])).toBe(1);
+      expect(await stream.write([['a', '张三']])).toBe(2);
+      expect(await stream.write([['b', '李四']])).toBe(3);
+      expect(await stream.close()).toBe(3);
+      const content = await readFile(path, 'utf8');
+      expect(content).toBe('\uFEFF账号,姓名\r\na,张三\r\nb,李四\r\n');
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
   });
 
   it('大文本解析与统计结果正确', async () => {

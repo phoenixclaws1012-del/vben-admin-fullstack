@@ -2,7 +2,7 @@
 export type CsvCell = boolean | null | number | string | undefined;
 
 /** UTF-8 BOM，Excel 识别中文 CSV 需要 */
-const BOM = '\uFEFF';
+export const CSV_BOM = '\uFEFF';
 
 /** RFC 4180 行分隔符 */
 const CRLF = '\r\n';
@@ -28,13 +28,18 @@ export function escapeCsvCell(value: CsvCell): string {
  * 首行由调用方决定是否为表头；空数组只返回 BOM。
  *
  * @param rows 行数据
+ * @param options bom 为 false 时不写 BOM，用于流式追加
  */
-export function serializeCsv(rows: CsvCell[][]): string {
-  if (rows.length === 0) return BOM;
+export function serializeCsv(
+  rows: CsvCell[][],
+  options: { bom?: boolean } = {},
+): string {
+  const bom = options.bom === false ? '' : CSV_BOM;
+  if (rows.length === 0) return bom;
   const lines = rows.map((row) =>
     row.map((cell) => escapeCsvCell(cell)).join(','),
   );
-  return `${BOM}${lines.join(CRLF)}${CRLF}`;
+  return `${bom}${lines.join(CRLF)}${CRLF}`;
 }
 
 /**

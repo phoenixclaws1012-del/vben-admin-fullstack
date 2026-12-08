@@ -4,13 +4,14 @@ import type { CsvCell } from './csv-core';
 import type { CsvWorkerOp, CsvWorkerReply } from './csv-worker';
 
 import { existsSync } from 'node:fs';
+import { open, unlink } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Worker as ThreadWorker } from 'node:worker_threads';
 
 import { Logger } from '@nestjs/common';
 
-import { countCsvRows, parseCsvText, serializeCsv } from './csv-core';
+import { countCsvRows, CSV_BOM, parseCsvText, serializeCsv } from './csv-core';
 
 /** 线程数上限，2C2G 机器按 2 条线程足够 */
 const MAX_POOL_SIZE = 4;
@@ -22,6 +23,28 @@ const DEFAULT_POOL_SIZE = 2;
 const TASK_TIMEOUT_MS = 60_000;
 
 const logger = new Logger('CsvWorker');
+
+/** 线程池运行指标 */
+export interface CsvWorkerStats {
+  /** 是否有可用线程池 */
+  enabled: boolean;
+  /** 配置的线程数 */
+  poolSize: number;
+  /** 正在执行的线程数 */
+  active: number;
+  /** 空闲线程数 */
+  idle: number;
+  /** 排队中的任务数 */
+  queued: number;
+  /** 已成功完成的任务数 */
+  completed: number;
+  /** 失败任务数（含线程崩溃） */
+  failed: number;
+  /** 超时任务数 */
+  timedOut: number;
+  /** 回退主线程的次数 */
+  fallback: number;
+}
 
 /** 线程槽位：一个线程同时只跑一个任务 */
 interface CsvSlot {
@@ -46,6 +69,18 @@ interface CsvJob {
  * 由调用方回退到主线程计算，保证功能不因线程问题失效。
  */
 class CsvPool {
+  /** 成功完成的任务数 */
+  completed = 0;
+
+  /** 失败任务数 */
+  failed = 0;
+
+  /** 回退主线程次数 */
+  fallback = 0;
+
+  /** 超时任务数 */
+  timedOut = 0;
+
   private readonly queue: CsvJob[] = [];
 
   private sequence = 0;
@@ -53,7 +88,7 @@ class CsvPool {
   private readonly slots: CsvSlot[] = [];
 
   constructor(
-    private readonly size: number,
+    readonly size: number,
     private readonly workerPath: string,
     private readonly timeoutMs = TASK_TIMEOUT_MS,
   ) {}
@@ -81,10 +116,28 @@ class CsvPool {
     });
   }
 
+  /** 当前指标 */
+  stats(): CsvWorkerStats {
+    const active = this.slots.filter((slot) => slot.job !== null).length;
+    return {
+      active,
+      completed: this.completed,
+      enabled: true,
+      failed: this.failed,
+      fallback: this.fallback,
+      // 线程按需创建，空闲数按“配置容量 - 执行中 - 排队”算，避免刚启动时显示 0/0
+      idle: Math.max(0, this.size - active - this.queue.length),
+      poolSize: this.size,
+      queued: this.queue.length,
+      timedOut: this.timedOut,
+    };
+  }
+
   /** 绑定任务并启动超时计时 */
   private assign(slot: CsvSlot, job: CsvJob) {
     slot.job = job;
     job.timer = setTimeout(() => {
+      this.timedOut += 1;
       this.handleFailure(
         slot,
         new Error(`CSV 线程执行超时（${this.timeoutMs}ms）`),
@@ -154,6 +207,7 @@ class CsvPool {
   private handleFailure(slot: CsvSlot, error: Error) {
     if (!this.slots.includes(slot)) return;
     const job = slot.job;
+    this.failed += 1;
     this.dropSlot(slot);
     if (job) job.reject(error);
     this.dispatch();
@@ -165,8 +219,10 @@ class CsvPool {
     if (!job || job.id !== reply.id) return;
     this.clearJob(slot);
     if (reply.ok) {
+      this.completed += 1;
       job.resolve(reply.result);
     } else {
+      this.failed += 1;
       job.reject(new Error(reply.error ?? 'CSV 线程返回失败'));
     }
     this.dispatch();
@@ -244,6 +300,7 @@ async function run<T>(
     const result = await current.execute(op, payload);
     return result as T;
   } catch (error) {
+    current.fallback += 1;
     logger.warn(
       `CSV 线程计算失败，回退主线程：${error instanceof Error ? error.message : String(error)}`,
     );
@@ -276,6 +333,127 @@ export function parseCsvAsync(text: string): Promise<string[][]> {
  */
 export function countCsvRowsAsync(content: string): Promise<number> {
   return run('count', content, () => countCsvRows(content));
+}
+
+/** 顺序写 CSV 文件的句柄 */
+export interface CsvFileStream {
+  /** 放弃并删除半成品文件 */
+  abort: () => Promise<void>;
+  /** 关闭文件，返回写入的总行数（含表头） */
+  close: () => Promise<number>;
+  /** 追加一批行，返回累计行数 */
+  write: (rows: CsvCell[][]) => Promise<number>;
+}
+
+/** 主线程内直接写文件的流，用于线程不可用时兜底 */
+class InlineCsvStream implements CsvFileStream {
+  private constructor(
+    private readonly handle: Awaited<ReturnType<typeof open>>,
+    private readonly path: string,
+    private rows = 0,
+  ) {}
+
+  static async open(path: string): Promise<InlineCsvStream> {
+    const handle = await open(path, 'w');
+    await handle.write(CSV_BOM);
+    return new InlineCsvStream(handle, path);
+  }
+
+  async abort() {
+    try {
+      await this.handle.close();
+      await unlink(this.path);
+    } catch {
+      // 文件可能已删除，忽略
+    }
+  }
+
+  async close() {
+    await this.handle.close();
+    return this.rows;
+  }
+
+  async write(rows: CsvCell[][]) {
+    const text = serializeCsv(rows, { bom: false });
+    if (text !== '') await this.handle.write(text);
+    this.rows += rows.length;
+    return this.rows;
+  }
+}
+
+/** 线程内写文件的流 */
+class WorkerCsvStream implements CsvFileStream {
+  constructor(
+    private readonly owner: CsvPool,
+    private readonly token: string,
+  ) {}
+
+  async abort() {
+    try {
+      await this.owner.execute('streamAbort', this.token);
+    } catch {
+      // 线程可能已销毁，半成品由任务失败逻辑清理
+    }
+  }
+
+  async close() {
+    const result = (await this.owner.execute('streamClose', this.token)) as {
+      rows: number;
+    };
+    return result.rows;
+  }
+
+  async write(rows: CsvCell[][]) {
+    const result = (await this.owner.execute('streamWrite', {
+      rows,
+      token: this.token,
+    })) as { rows: number };
+    return result.rows;
+  }
+}
+
+/**
+ * 打开一个 CSV 文件流。
+ *
+ * 优先在线程里写入；线程不可用或打开失败时退回主线程直接写。
+ *
+ * @param path 目标文件路径
+ */
+export async function openCsvStream(path: string): Promise<CsvFileStream> {
+  const current = getPool();
+  if (current) {
+    try {
+      const { token } = (await current.execute('streamOpen', {
+        path,
+      })) as { token: string };
+      return new WorkerCsvStream(current, token);
+    } catch (error) {
+      current.fallback += 1;
+      logger.warn(
+        `CSV 线程打开文件失败，回退主线程：${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+  return InlineCsvStream.open(path);
+}
+
+/** 读取线程池指标，供服务监控展示 */
+export function getCsvWorkerStats(): CsvWorkerStats {
+  const current = getPool();
+  if (!current) {
+    return {
+      active: 0,
+      completed: 0,
+      enabled: false,
+      failed: 0,
+      fallback: 0,
+      idle: 0,
+      poolSize: 0,
+      queued: 0,
+      timedOut: 0,
+    };
+  }
+  return current.stats();
 }
 
 /** 关闭线程池，供优雅退出使用 */

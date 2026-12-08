@@ -1,4 +1,5 @@
 import type { AuthUser } from '../../common/current-user.decorator';
+import type { CsvCell } from '../csv/csv-core';
 
 import {
   BadRequestException,
@@ -26,6 +27,9 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserListQueryDto } from './dto/user-list-query.dto';
 import { UserEntity } from './user.entity';
+
+/** 单次导出的最大行数 */
+const EXPORT_MAX_ROWS = 5000;
 
 /** 用户列表查询参数 */
 export type UserListQuery = UserListQueryDto;
@@ -205,14 +209,20 @@ export class UsersService {
   }
 
   /**
-   * 按当前筛选条件导出用户 CSV。   *
-   * 最多导出 5000 条，避免一次性占用过多内存；数据权限与列表一致。
+   * 分批导出用户，供流式写文件使用。
+   *
+   * 第一批带表头，后续批次只含数据行；最多 5000 条，数据权限与列表一致。
+   * 每批独立查询部门与角色名称，避免一次性把整表加载进内存。
    *
    * @param query 查询参数
    * @param operator 当前登录用户
+   * @param batchSize 每批条数
    */
-  async exportCsv(query: UserListQuery, operator: AuthUser) {
-    const qb = await this.createListQuery(query, operator);
+  async *exportBatches(
+    query: UserListQuery,
+    operator: AuthUser,
+    batchSize = 500,
+  ): AsyncGenerator<CsvCell[][]> {
     const header = [
       '用户ID',
       '登录账号',
@@ -224,30 +234,60 @@ export class UsersService {
       '备注',
       '创建时间',
     ];
-    if (!qb) return serializeCsvAsync([header]);
+    const qb = await this.createListQuery(query, operator);
+    if (!qb) {
+      yield [header];
+      return;
+    }
+    qb.orderBy('user.create_time', 'ASC').addOrderBy('user.id', 'ASC');
 
-    const items = await qb.take(5000).getMany();
-    const deptMap = await this.buildDeptMap(items);
-    const roleMap = await this.buildRoleMap(items);
     const genderText: Record<number, string> = { 0: '未知', 1: '男', 2: '女' };
     const statusText: Record<number, string> = { 0: '禁用', 1: '启用' };
+    const size = Math.max(1, Math.min(batchSize, EXPORT_MAX_ROWS));
 
-    const rows = items.map((item) => {
-      const record = this.toListItem(item, deptMap, roleMap);
-      return [
-        record.id,
-        record.username,
-        record.name,
-        genderText[record.gender] ?? '',
-        statusText[record.status] ?? '',
-        record.deptName ?? '',
-        (record.roleNames ?? []).join('、'),
-        record.remark ?? '',
-        formatDateTime(item.createTime),
-      ];
-    });
+    let offset = 0;
+    let first = true;
+    while (offset < EXPORT_MAX_ROWS) {
+      const take = Math.min(size, EXPORT_MAX_ROWS - offset);
+      const items = await qb.clone().skip(offset).take(take).getMany();
+      if (items.length === 0) break;
+      const deptMap = await this.buildDeptMap(items);
+      const roleMap = await this.buildRoleMap(items);
+      const rows = items.map((item) => {
+        const record = this.toListItem(item, deptMap, roleMap);
+        return [
+          record.id,
+          record.username,
+          record.name,
+          genderText[record.gender] ?? '',
+          statusText[record.status] ?? '',
+          record.deptName ?? '',
+          (record.roleNames ?? []).join('、'),
+          record.remark ?? '',
+          formatDateTime(item.createTime),
+        ];
+      });
+      yield first ? [header, ...rows] : rows;
+      first = false;
+      offset += items.length;
+      if (items.length < take) break;
+    }
+    if (first) yield [header];
+  }
 
-    return serializeCsvAsync([header, ...rows]);
+  /**
+   * 按当前筛选条件导出用户 CSV。   *
+   * 最多导出 5000 条，避免一次性占用过多内存；数据权限与列表一致。
+   *
+   * @param query 查询参数
+   * @param operator 当前登录用户
+   */
+  async exportCsv(query: UserListQuery, operator: AuthUser) {
+    const rows: CsvCell[][] = [];
+    for await (const batch of this.exportBatches(query, operator)) {
+      rows.push(...batch);
+    }
+    return serializeCsvAsync(rows);
   }
 
   /**

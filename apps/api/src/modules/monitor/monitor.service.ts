@@ -16,6 +16,7 @@ import { DataSource } from 'typeorm';
 
 import { formatDateTime } from '../../common/date.util';
 import { RedisService } from '../../redis/redis.service';
+import { getCsvWorkerStats } from '../csv/csv-engine';
 
 /** CPU 时间片采样，用于计算两次请求之间的使用率 */
 interface CpuSample {
@@ -60,6 +61,7 @@ export class MonitorService {
     return {
       collectedAt: formatDateTime(new Date()),
       cpu: this.cpuStatus(),
+      csvWorker: getCsvWorkerStats(),
       database,
       disk: this.diskStatus(),
       memory: this.memoryStatus(),

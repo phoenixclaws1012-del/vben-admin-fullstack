@@ -15,6 +15,9 @@ import { IpLocationService } from './ip-location.service';
 import { LogService } from './log.service';
 import { LoginLogEntity } from './login-log.entity';
 
+/** 单次导出的最大行数 */
+const EXPORT_MAX_ROWS = 5000;
+
 /** 写入登录日志的参数 */
 export interface LoginLogInput {
   ip?: string;
@@ -52,16 +55,22 @@ export class LoginLogService {
   }
 
   /**
-   * 按当前筛选条件导出登录日志 CSV，最多 5000 条。
+   * 分批导出登录日志，供流式写文件使用。
+   *
+   * 第一批带表头，后续批次只含数据行；最多 5000 条。IP 归属地按批解析，
+   * 全部批次产出后才写操作日志。
    *
    * @param query 查询条件
    * @param operator 当前操作人
+   * @param ip 请求来源 IP
+   * @param batchSize 每批条数
    */
-  async exportCsv(
+  async *exportBatches(
     query: LoginLogListQueryDto,
     operator: AuthUser,
     ip?: string,
-  ) {
+    batchSize = 500,
+  ): AsyncGenerator<CsvCell[][]> {
     const header = [
       '登录时间',
       '登录账号',
@@ -74,21 +83,21 @@ export class LoginLogService {
       '操作系统',
       'User-Agent',
     ];
-    const lines: CsvCell[][] = [header];
     const qb = await this.buildQuery(query, operator);
+    const size = Math.max(1, Math.min(batchSize, EXPORT_MAX_ROWS));
     let exported = 0;
+    let first = true;
     if (qb) {
-      const rows = await qb
-        .orderBy('log.login_time', 'DESC')
-        .addOrderBy('log.id', 'ASC')
-        .take(5000)
-        .getMany();
-      exported = rows.length;
-      const location = await this.ipLocation.resolveMany(
-        rows.map((row) => row.ip),
-      );
-      for (const row of rows) {
-        lines.push([
+      qb.orderBy('log.login_time', 'DESC').addOrderBy('log.id', 'ASC');
+      let offset = 0;
+      while (offset < EXPORT_MAX_ROWS) {
+        const take = Math.min(size, EXPORT_MAX_ROWS - offset);
+        const rows = await qb.clone().skip(offset).take(take).getMany();
+        if (rows.length === 0) break;
+        const location = await this.ipLocation.resolveMany(
+          rows.map((row) => row.ip),
+        );
+        const data = rows.map((row) => [
           formatDateTime(row.loginTime),
           row.username,
           row.name,
@@ -100,8 +109,14 @@ export class LoginLogService {
           row.os,
           row.userAgent,
         ]);
+        yield first ? [header, ...data] : data;
+        first = false;
+        exported += rows.length;
+        offset += rows.length;
+        if (rows.length < take) break;
       }
     }
+    if (first) yield [header];
     await this.logs.record({
       action: 'export',
       httpStatus: 200,
@@ -115,7 +130,24 @@ export class LoginLogService {
       username: operator?.username ?? null,
       userId: operator?.id ?? null,
     });
-    return serializeCsvAsync(lines);
+  }
+
+  /**
+   * 按当前筛选条件导出登录日志 CSV，最多 5000 条。
+   *
+   * @param query 查询条件
+   * @param operator 当前操作人
+   */
+  async exportCsv(
+    query: LoginLogListQueryDto,
+    operator: AuthUser,
+    ip?: string,
+  ) {
+    const rows: CsvCell[][] = [];
+    for await (const batch of this.exportBatches(query, operator, ip)) {
+      rows.push(...batch);
+    }
+    return serializeCsvAsync(rows);
   }
 
   /**

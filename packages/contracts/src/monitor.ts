@@ -100,6 +100,28 @@ export interface MonitorRedis {
   error?: string;
 }
 
+/** CSV 计算线程池指标 */
+export interface MonitorCsvWorker {
+  /** 是否有可用线程池 */
+  enabled: boolean;
+  /** 配置的线程数 */
+  poolSize: number;
+  /** 正在执行的线程数 */
+  active: number;
+  /** 空闲线程数 */
+  idle: number;
+  /** 排队任务数 */
+  queued: number;
+  /** 已完成任务数 */
+  completed: number;
+  /** 失败任务数 */
+  failed: number;
+  /** 超时任务数 */
+  timedOut: number;
+  /** 回退主线程次数 */
+  fallback: number;
+}
+
 /** 服务监控快照 */
 export interface ServerMonitor {
   cpu: MonitorCpu;
@@ -108,6 +130,7 @@ export interface ServerMonitor {
   node: MonitorNode;
   database: MonitorDatabase;
   redis: MonitorRedis;
+  csvWorker: MonitorCsvWorker;
   /** 采集时间 */
   collectedAt: string;
 }

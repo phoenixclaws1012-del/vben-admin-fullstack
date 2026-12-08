@@ -19,7 +19,6 @@ import { Repository } from 'typeorm';
 import { formatDateTime } from '../../common/date.util';
 import { firstInt } from '../../common/query.util';
 import { serializeCsv } from '../csv/csv-core';
-import { countCsvRowsAsync } from '../csv/csv-engine';
 import { TransferTaskListQueryDto } from './dto/transfer-task-list-query.dto';
 import {
   ensureTransferStorage,
@@ -226,6 +225,18 @@ export class TransferService {
   }
 
   /**
+   * 导出文件路径。
+   *
+   * 目录不存在时自动创建，worker 直接往这个路径流式写入。
+   *
+   * @param id 任务 ID
+   */
+  async exportFilePath(id: string) {
+    await ensureTransferStorage();
+    return transferFilePath(id, '.csv');
+  }
+
+  /**
    * 任务失败：导出最多重试 2 次；导入不自动重试，避免重复写入。
    *
    * @param id 任务 ID
@@ -261,18 +272,13 @@ export class TransferService {
   }
 
   /**
-   * 导出完成：写入 CSV 并回写统计。
+   * 导出完成：文件已由 worker 流式写完，只回写统计。
    *
    * @param id 任务 ID
-   * @param content CSV 内容
+   * @param filePath 结果文件路径
+   * @param total 数据行数（不含表头）
    */
-  async finishExport(id: string, content: string) {
-    const task = await this.tasks.findOne({ where: { id } });
-    if (!task) throw new NotFoundException('任务不存在');
-    await ensureTransferStorage();
-    const filePath = transferFilePath(id, '.csv');
-    await writeFile(filePath, content, 'utf8');
-    const total = await countCsvRowsAsync(content);
+  async finishExportFile(id: string, filePath: string, total: number) {
     await this.tasks.update(id, {
       expiresAt: this.expiresAt(),
       failed: 0,

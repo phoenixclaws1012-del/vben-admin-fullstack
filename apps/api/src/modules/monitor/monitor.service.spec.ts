@@ -42,6 +42,11 @@ describe('monitor service', () => {
       connected: true,
       connections: 3,
     });
+    expect(snapshot.csvWorker).toMatchObject({
+      active: 0,
+      enabled: false,
+      queued: 0,
+    });
     expect(snapshot.redis).toMatchObject({
       connected: true,
       hitRate: 90,

@@ -199,11 +199,13 @@ export class DictService {
   }
 
   /**
-   * 导出全部字典（类型 + 数据）为 CSV。
+   * 分批导出全部字典（类型 + 数据），供流式写文件使用。
    *
-   * 没有数据项的类型也会输出一行，保证编码和名称可追溯。
+   * 没有数据项的类型也会输出一行，保证编码和名称可追溯；批次按 500 行切分。
+   *
+   * @param batchSize 每批条数
    */
-  async exportCsv() {
+  async *exportBatches(batchSize = 500): AsyncGenerator<CsvCell[][]> {
     const types = await this.typeRepo.find({ order: { code: 'ASC' } });
     const items = await this.dataRepo.find({
       order: { dictCode: 'ASC', sort: 'ASC' },
@@ -226,11 +228,11 @@ export class DictService {
       '类型备注',
       '数据备注',
     ];
-    const lines: CsvCell[][] = [header];
+    const rows: CsvCell[][] = [header];
     for (const type of types) {
-      const rows = byCode.get(type.code) ?? [];
-      if (rows.length === 0) {
-        lines.push([
+      const typeItems = byCode.get(type.code) ?? [];
+      if (typeItems.length === 0) {
+        rows.push([
           type.code,
           type.name,
           '',
@@ -243,8 +245,8 @@ export class DictService {
         ]);
         continue;
       }
-      for (const item of rows) {
-        lines.push([
+      for (const item of typeItems) {
+        rows.push([
           type.code,
           type.name,
           item.label,
@@ -257,7 +259,24 @@ export class DictService {
         ]);
       }
     }
-    return serializeCsvAsync(lines);
+
+    const size = Math.max(1, batchSize);
+    for (let index = 0; index < rows.length; index += size) {
+      yield rows.slice(index, index + size);
+    }
+  }
+
+  /**
+   * 导出全部字典（类型 + 数据）为 CSV。
+   *
+   * 没有数据项的类型也会输出一行，保证编码和名称可追溯。
+   */
+  async exportCsv() {
+    const rows: CsvCell[][] = [];
+    for await (const batch of this.exportBatches()) {
+      rows.push(...batch);
+    }
+    return serializeCsvAsync(rows);
   }
 
   /* ------------------------------ 前台字典 ------------------------------ */

@@ -549,6 +549,8 @@ test('服务监控返回 CPU、内存与依赖连通性', async ({ request }) =>
   expect(body.disk.total).toBeGreaterThan(0);
   expect(body.database.connected).toBe(true);
   expect(body.redis.connected).toBe(true);
+  expect(body.csvWorker.enabled).toBe(true);
+  expect(body.csvWorker.poolSize).toBeGreaterThan(0);
 });
 
 test('通知可创建、发布、已读、撤回并删除', async ({ request }) => {
