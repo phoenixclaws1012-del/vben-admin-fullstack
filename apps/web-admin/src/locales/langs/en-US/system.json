@@ -576,6 +576,14 @@
     "errorFile": "Error File",
     "downloadErrorFile": "Download Error File",
     "noErrorFile": "No Error File",
+    "errorDetail": "Failure Details",
+    "rowNo": "Row",
+    "errorReason": "Reason",
+    "retryFailed": "Retry Failed Rows",
+    "retrySubmitted": "Retry queued. Track the new task in this list.",
+    "retryConfirmTitle": "Retry Failed Rows",
+    "retryConfirm": "Only the {0} failed rows will be imported again; succeeded rows are untouched.",
+    "retryNoPayload": "This task has no retryable failure details",
     "refresh": "Refresh"
   }
 }

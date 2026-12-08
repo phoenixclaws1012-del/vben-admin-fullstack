@@ -4,7 +4,7 @@ import type { SystemTransferApi } from '#/api';
 
 import { onMounted, onUnmounted } from 'vue';
 
-import { Page } from '@vben/common-ui';
+import { Page, useVbenModal } from '@vben/common-ui';
 
 import { Button, Tag } from 'antdv-next';
 
@@ -26,6 +26,12 @@ import {
   useTransferColumns,
   useTransferGridFormSchema,
 } from './data';
+import ErrorDetail from './modules/error-detail.vue';
+
+const [ErrorModal, errorModalApi] = useVbenModal({
+  connectedComponent: ErrorDetail,
+  destroyOnClose: true,
+});
 
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
@@ -79,6 +85,10 @@ async function onDownloadError(row: SystemTransferApi.TransferTaskItem) {
   const blob = await downloadTransferError(row.id);
   downloadBlob(blob, `${row.fileName.replace(/\.[^.]+$/, '')}-errors.csv`);
   message.success($t('system.transfer.downloadErrorFile'));
+}
+
+function onErrorDetail(row: SystemTransferApi.TransferTaskItem) {
+  errorModalApi.setData({ onRetried: refreshGrid, task: row }).open();
 }
 
 async function onDownloadFile(row: SystemTransferApi.TransferTaskItem) {
@@ -137,7 +147,15 @@ onUnmounted(() => {
           {{ $t('system.transfer.downloadFile') }}
         </Button>
         <Button
-          v-else-if="row.hasErrorFile"
+          v-else-if="row.canRetry"
+          size="small"
+          type="link"
+          @click="onErrorDetail(row)"
+        >
+          {{ $t('system.transfer.errorDetail') }}
+        </Button>
+        <Button
+          v-else-if="row.failed > 0"
           size="small"
           type="link"
           @click="onDownloadError(row)"
@@ -159,5 +177,6 @@ onUnmounted(() => {
         </span>
       </template>
     </Grid>
+    <ErrorModal />
   </Page>
 </template>

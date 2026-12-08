@@ -229,6 +229,58 @@ test('导入导出中心：任务列表与错误文件入口可用', async ({ pa
   ).toBeVisible({ timeout: 15_000 });
 });
 
+test('导入导出中心：失败明细可预览并重试失败行', async ({ page }) => {
+  const suffix = Date.now();
+  const fileName = `e2e-ui-retry-${suffix}.csv`;
+  const csv = [
+    '登录账号,姓名,初始密码,部门名称,角色编码,性别,状态,备注',
+    `e2e_ui_bad_${suffix},界面重试,E2e12345,不存在的部门,user,男,启用,`,
+  ].join('\r\n');
+  const form = new FormData();
+  form.set('file', new Blob([csv], { type: 'text/csv' }), fileName);
+  const created = await apiFetch('/api/system/user/import', {
+    body: form,
+    method: 'POST',
+  });
+  const taskId = created.data.taskId;
+  let task: any;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const detail = await apiFetch(`/api/system/transfer/detail/${taskId}`);
+    task = detail.data;
+    if (['failed', 'partial', 'success'].includes(task.status)) break;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  expect(task.status).toBe('failed');
+  expect(task.canRetry).toBe(true);
+
+  await login(page);
+  await page.goto('/system/transfer');
+  const row = page.locator('tr', { hasText: fileName }).first();
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  // 操作列是固定列，vxe 会单独渲染一份，按按钮文本定位最新任务的操作
+  await page.getByRole('button', { name: '失败明细' }).first().click();
+
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(fileName)).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByText('不存在的部门')).toBeVisible({
+    timeout: 15_000,
+  });
+  await dialog.getByRole('button', { name: '重试失败行' }).click();
+  await page
+    .locator('.ant-modal-confirm-btns')
+    .getByRole('button')
+    .last()
+    .click();
+  await expect(page.getByText(/已提交重试/).first()).toBeVisible({
+    timeout: 15_000,
+  });
+
+  const retryName = `${fileName.replace(/\.csv$/, '')}-retry.csv`;
+  await expect(page.locator('tr', { hasText: retryName }).first()).toBeVisible({
+    timeout: 30_000,
+  });
+});
+
 test('参数变更记录：入口与脱敏字段可见', async ({ page }) => {
   await login(page);
   await page.goto('/system/config');

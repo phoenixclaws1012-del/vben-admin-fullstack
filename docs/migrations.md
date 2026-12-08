@@ -30,6 +30,7 @@
 | `1796556100000-ConfigEncryption.ts` | 参数加密与审计 | `sys_config` 增加 `is_encrypted`；新增 `sys_config_log` 记录变更前后值与操作人 |
 | `1796556200000-JobLockRetry.ts` | 任务锁与重试 | `sys_job` 增加 `retry_times/retry_interval`；`sys_job_log` 增加 `attempt/worker_id` |
 | `1796556300000-TransferAsync.ts` | 导入导出异步化 | `sys_transfer_task` 增加 `payload/file_path/expires_at/retry_count/worker_id/started_at/finished_at` 与过期索引 |
+| `1796556400000-TransferErrorPayload.ts` | 失败明细留存 | `sys_transfer_task` 增加 `error_payload`（加密的失败行，供重导与明细分页） |
 
 ## 2. 新库初始化
 

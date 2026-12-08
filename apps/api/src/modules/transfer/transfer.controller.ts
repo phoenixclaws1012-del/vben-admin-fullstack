@@ -1,16 +1,20 @@
 import type { Response } from 'express';
 
+import type { AuthUser } from '../../common/current-user.decorator';
+
 import {
   Controller,
   Get,
   Header,
   Param,
+  Post,
   Query,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions, SkipWrap } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
@@ -58,11 +62,35 @@ export class TransferController {
     return file.content;
   }
 
+  /** 分页预览失败明细，密码类字段已剔除 */
+  @ApiOperation({ summary: '导入失败明细' })
+  @Get(':id/errors')
+  @Permissions('System:Transfer:List')
+  async errors(
+    @Param('id') id: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.transfers.errorDetail(
+      id,
+      page ? Number(page) : 1,
+      pageSize ? Number(pageSize) : 20,
+    );
+  }
+
   /** 分页查询导入导出任务 */
   @ApiOperation({ summary: '导入导出任务列表' })
   @Get('list')
   @Permissions('System:Transfer:List')
   async list(@Query() query: TransferTaskListQueryDto) {
     return this.transfers.list(query);
+  }
+
+  /** 失败行重导，只重新入队失败行 */
+  @ApiOperation({ summary: '重试失败行' })
+  @Permissions('System:Transfer:Create')
+  @Post(':id/retry-failed')
+  async retryFailed(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.transfers.retryFailed(id, user);
   }
 }

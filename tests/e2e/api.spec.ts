@@ -829,6 +829,101 @@ test('导入用户失败时记录任务并生成脱敏错误文件', async ({ re
   expect(text).not.toContain('E2e12345');
 });
 
+test('失败明细分页脱敏，失败行重导只重新入队失败行', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const suffix = Date.now().toString().slice(-6);
+  const okName = `e2e_rx_ok_${suffix}`;
+  const csv = [
+    '登录账号,姓名,初始密码,部门名称,角色编码,性别,状态,备注',
+    `${okName},重试成功行,E2e12345,总部,user,男,启用,`,
+    `e2e_rx_bad_${suffix},重试失败行,E2e12345,不存在的部门,user,男,启用,`,
+  ].join('\r\n');
+  const imported = await request.post('/api/system/user/import', {
+    headers,
+    multipart: {
+      file: {
+        buffer: Buffer.from(csv),
+        mimeType: 'text/csv',
+        name: `e2e-retry-${suffix}.csv`,
+      },
+    },
+  });
+  expect(imported.ok()).toBeTruthy();
+  const importedBody = await imported.json();
+  const task = await waitTransferTask(
+    request,
+    headers,
+    importedBody.data.taskId,
+  );
+  expect(task.status).toBe('partial');
+  expect(task.failed).toBe(1);
+  expect(task.canRetry).toBe(true);
+
+  const errors = await request.get(
+    `/api/system/transfer/${task.id}/errors?page=1&pageSize=10`,
+    { headers },
+  );
+  expect(errors.ok()).toBeTruthy();
+  const errorBody = await errors.json();
+  expect(errorBody.data.total).toBe(1);
+  const failedRow = errorBody.data.items[0];
+  expect(failedRow.row).toBe(3);
+  expect(failedRow.message).toContain('部门不存在');
+  expect(failedRow.data['登录账号']).toBe(`e2e_rx_bad_${suffix}`);
+  expect(JSON.stringify(failedRow.data)).not.toContain('E2e12345');
+
+  const retried = await request.post(
+    `/api/system/transfer/${task.id}/retry-failed`,
+    { headers },
+  );
+  expect(retried.ok()).toBeTruthy();
+  const retriedBody = await retried.json();
+  expect(retriedBody.data.status).toBe('pending');
+  const retryTask = await waitTransferTask(
+    request,
+    headers,
+    retriedBody.data.taskId,
+  );
+  expect(retryTask.fileName).toBe(`e2e-retry-${suffix}-retry.csv`);
+  expect(retryTask.total).toBe(1);
+  expect(retryTask.failed).toBe(1);
+});
+
+test('成功任务没有失败明细时拒绝重试', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const suffix = Date.now().toString().slice(-6);
+  const csv = [
+    '登录账号,姓名,初始密码,部门名称,角色编码,性别,状态,备注',
+    `e2e_rx_done_${suffix},全部成功,E2e12345,总部,user,男,启用,`,
+  ].join('\r\n');
+  const imported = await request.post('/api/system/user/import', {
+    headers,
+    multipart: {
+      file: {
+        buffer: Buffer.from(csv),
+        mimeType: 'text/csv',
+        name: `e2e-retry-done-${suffix}.csv`,
+      },
+    },
+  });
+  const importedBody = await imported.json();
+  const task = await waitTransferTask(
+    request,
+    headers,
+    importedBody.data.taskId,
+  );
+  expect(task.status).toBe('success');
+  expect(task.canRetry).toBe(false);
+
+  const retried = await request.post(
+    `/api/system/transfer/${task.id}/retry-failed`,
+    { headers },
+  );
+  expect(retried.status()).toBe(400);
+  const body = await retried.json();
+  expect(body.message).toContain('没有可重试的失败明细');
+});
+
 test('导入用户单行超长时在入队前拒绝', async ({ request }) => {
   const headers = { Authorization: `Bearer ${token}` };
   const csv = [

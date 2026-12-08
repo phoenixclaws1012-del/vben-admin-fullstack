@@ -28,9 +28,18 @@ export class TransferTaskEntity {
   @Index()
   createTime!: Date;
 
-  /** 错误文件内容（CSV），仅导入失败时生成 */
+  /** 错误文件内容（CSV），仅导入失败时生成，已剔除密码类字段 */
   @Column({ name: 'error_file', type: 'text', nullable: true })
   errorFile!: null | string;
+
+  /**
+   * 失败明细密文，仅导入失败时生成。
+   *
+   * 明文为 `{ header, rows }`，保留原始行数据（含初始密码）用于失败行
+   * 重导，因此必须加密存储；预览接口只返回脱敏后的字段。
+   */
+  @Column({ name: 'error_payload', nullable: true, type: 'text' })
+  errorPayload!: null | string;
 
   /** 过期时间，到期后清理结果文件与错误文件 */
   @Column({ name: 'expires_at', nullable: true, type: 'timestamptz' })

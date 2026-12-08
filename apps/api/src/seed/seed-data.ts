@@ -465,6 +465,17 @@ export const MENU_SEED: MenuSeedNode[] = [
           order: 14,
           title: 'system.transfer.title',
         },
+        children: [
+          {
+            id: '21401',
+            pid: '214',
+            name: 'SystemTransferCreate',
+            type: 'button',
+            authCode: 'System:Transfer:Create',
+            status: 1,
+            meta: { title: 'system.transfer.retryFailed' },
+          },
+        ],
       },
       {
         id: '207',
@@ -607,6 +618,7 @@ export const ROLE_SEED = [
       '21303',
       '21304',
       '214',
+      '21401',
     ],
     dataScope: 1,
     deptIds: [],

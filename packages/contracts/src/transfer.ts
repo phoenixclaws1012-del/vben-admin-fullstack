@@ -12,6 +12,26 @@ export type TransferStatus =
   | 'running'
   | 'success';
 
+/** 导入失败明细行 */
+export interface TransferErrorRow {
+  /** 原文件行号，从 1 开始（含表头） */
+  row: number;
+  /** 失败原因 */
+  message: string;
+  /** 账号，字典导入为空 */
+  username?: string;
+  /** 原始数据，已剔除密码类字段 */
+  data?: Record<string, string>;
+}
+
+/** 导入失败明细分页结果 */
+export interface TransferErrorPage {
+  /** 当前页明细 */
+  items: TransferErrorRow[];
+  /** 失败总条数 */
+  total: number;
+}
+
 /** 导入导出任务记录 */
 export interface TransferTaskItem {
   /** 主键 */
@@ -38,6 +58,8 @@ export interface TransferTaskItem {
   hasFile: boolean;
   /** 已重试次数 */
   retryCount: number;
+  /** 是否可重试失败行（保留了加密的失败明细） */
+  canRetry: boolean;
   /** 操作人姓名 */
   operatorName: null | string;
   /** 创建时间 */

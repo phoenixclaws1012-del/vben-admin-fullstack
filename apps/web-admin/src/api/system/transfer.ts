@@ -1,5 +1,6 @@
 import type {
   TransferEnqueueResult as TransferEnqueueResultContract,
+  TransferErrorPage as TransferErrorPageContract,
   TransferTaskItem as TransferTaskItemContract,
   TransferTaskListQuery as TransferTaskListQueryContract,
   TransferTaskListResult as TransferTaskListResultContract,
@@ -10,6 +11,7 @@ import { requestClient } from '#/api/request';
 
 export namespace SystemTransferApi {
   export type TransferEnqueueResult = TransferEnqueueResultContract;
+  export type TransferErrorPage = TransferErrorPageContract;
   export type TransferTaskItem = TransferTaskItemContract;
   export type TransferTaskListQuery = TransferTaskListQueryContract;
   export type TransferTaskListResult = TransferTaskListResultContract;
@@ -58,6 +60,33 @@ async function downloadTransferError(id: string) {
   return requestClient.download(`/system/transfer/${id}/error-file`);
 }
 
+/**
+ * 分页查询失败明细
+ *
+ * @param id 任务 ID
+ * @param params 分页参数
+ */
+async function getTransferErrors(
+  id: string,
+  params: { page?: number; pageSize?: number } = {},
+) {
+  return requestClient.get<SystemTransferApi.TransferErrorPage>(
+    `/system/transfer/${id}/errors`,
+    { params },
+  );
+}
+
+/**
+ * 重试失败行，只重新入队失败行
+ *
+ * @param id 任务 ID
+ */
+async function retryTransferFailed(id: string) {
+  return requestClient.post<SystemTransferApi.TransferEnqueueResult>(
+    `/system/transfer/${id}/retry-failed`,
+  );
+}
+
 /** 轮询任务直到成功、部分成功或失败 */
 async function waitTransferTask(
   id: string,
@@ -74,7 +103,9 @@ async function waitTransferTask(
 export {
   downloadTransferError,
   downloadTransferFile,
+  getTransferErrors,
   getTransferList,
   getTransferTask,
+  retryTransferFailed,
   waitTransferTask,
 };

@@ -1203,7 +1203,7 @@ export class UsersService {
       total: bodyRows.length,
       success,
       failed: errors.length,
-      errors: errors.slice(0, 100),
+      errors,
       failedReport:
         errors.length > 0 ? this.buildImportFailureReport(errors) : undefined,
     };

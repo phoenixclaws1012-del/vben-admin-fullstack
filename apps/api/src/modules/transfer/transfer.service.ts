@@ -1,5 +1,7 @@
 import type {
   ImportTaskResult,
+  TransferErrorPage,
+  TransferErrorRow,
   TransferModule,
   TransferStatus,
   TransferTaskItem,
@@ -23,6 +25,7 @@ import { Repository } from 'typeorm';
 
 import { formatDateTime } from '../../common/date.util';
 import { firstInt } from '../../common/query.util';
+import { decryptSecret, encryptSecret } from '../config/config-crypto.util';
 import {
   CSV_MAX_LINE_BYTES,
   findOversizedLine,
@@ -40,8 +43,41 @@ import { TransferTaskEntity } from './transfer-task.entity';
 /** 列表最多返回条数 */
 const MAX_PAGE_SIZE = 200;
 
-/** 错误明细最多写入文件的行数 */
-const MAX_ERROR_ROWS = 100;
+/** 失败明细分页最多返回条数 */
+const MAX_ERROR_PAGE_SIZE = 100;
+
+/** 导入失败明细的留存结构 */
+interface ImportErrorPayload {
+  /** 原文件表头 */
+  header: string[];
+  /** 失败行 */
+  rows: TransferErrorRow[];
+}
+
+/** 各模块失败行重导时使用的表头，与导入模板保持一致 */
+const IMPORT_HEADERS: Record<'dict' | 'user', string[]> = {
+  dict: [
+    '字典编码',
+    '字典名称',
+    '字典标签',
+    '字典键值',
+    '颜色',
+    '排序',
+    '状态',
+    '类型备注',
+    '数据备注',
+  ],
+  user: [
+    '登录账号',
+    '姓名',
+    '初始密码',
+    '部门名称',
+    '角色编码',
+    '性别',
+    '状态',
+    '备注',
+  ],
+};
 
 /** 导出任务最多自动重试次数 */
 const MAX_EXPORT_RETRIES = 2;
@@ -116,7 +152,11 @@ export class TransferService {
       .getMany();
     for (const row of rows) {
       await this.safeUnlink(row.filePath);
-      await this.tasks.update(row.id, { errorFile: null, filePath: null });
+      await this.tasks.update(row.id, {
+        errorFile: null,
+        errorPayload: null,
+        filePath: null,
+      });
     }
     if (rows.length > 0) {
       this.logger.log(`清理 ${rows.length} 个过期导入导出文件`);
@@ -225,6 +265,40 @@ export class TransferService {
   }
 
   /**
+   * 分页读取失败明细，返回脱敏后的行。
+   *
+   * @param id 任务 ID
+   * @param page 页码
+   * @param pageSize 每页条数
+   */
+  async errorDetail(
+    id: string,
+    page = 1,
+    pageSize = 20,
+  ): Promise<TransferErrorPage> {
+    const task = await this.tasks.findOne({ where: { id } });
+    if (!task) throw new NotFoundException('任务不存在');
+    if (!task.errorPayload) {
+      throw new NotFoundException('该任务没有可预览的失败明细');
+    }
+    const { rows } = this.readErrorPayload(task);
+    const current = Math.max(1, firstInt(page, 1));
+    const size = Math.min(
+      MAX_ERROR_PAGE_SIZE,
+      Math.max(1, firstInt(pageSize, 20)),
+    );
+    const items = rows
+      .slice((current - 1) * size, current * size)
+      .map((item) => ({
+        row: item.row,
+        message: item.message,
+        username: item.username,
+        data: this.safeData(item.data),
+      }));
+    return { items, total: rows.length };
+  }
+
+  /**
    * 读取错误文件。
    *
    * @param id 任务 ID
@@ -316,10 +390,21 @@ export class TransferService {
     if (!task) throw new NotFoundException('任务不存在');
     const failed = result.failed ?? 0;
     const success = result.success ?? 0;
-    const errorFile =
-      failed > 0 ? this.buildErrorCsv(result.errors ?? []) : null;
+    const errors = result.errors ?? [];
+    const errorFile = failed > 0 ? this.buildErrorCsv(errors) : null;
+    const module = this.importModule(task);
+    const errorPayload =
+      failed > 0 && errors.length > 0
+        ? encryptSecret(
+            JSON.stringify({
+              header: IMPORT_HEADERS[module],
+              rows: errors,
+            } satisfies ImportErrorPayload),
+          )
+        : null;
     await this.tasks.update(id, {
       errorFile,
+      errorPayload,
       expiresAt: errorFile ? this.expiresAt() : null,
       failed,
       filePath: null,
@@ -374,6 +459,49 @@ export class TransferService {
       .execute();
   }
 
+  /**
+   * 失败行重导：用留存明细重建 CSV 入队，成功行不会重复写入。
+   *
+   * @param id 原任务 ID
+   * @param operator 当前操作人
+   */
+  async retryFailed(
+    id: string,
+    operator: AuthUser,
+  ): Promise<{ status: 'pending'; taskId: string }> {
+    const task = await this.tasks.findOne({ where: { id } });
+    if (!task) throw new NotFoundException('任务不存在');
+    if (task.kind !== 'import') {
+      throw new BadRequestException('只有导入任务支持重试失败行');
+    }
+    if (!task.errorPayload) {
+      throw new BadRequestException(
+        '该任务没有可重试的失败明细，请重新导入原文件',
+      );
+    }
+    const { header, rows } = this.readErrorPayload(task);
+    if (rows.length === 0) {
+      throw new BadRequestException('失败明细为空，无需重试');
+    }
+    const columns =
+      header.length > 0 ? header : IMPORT_HEADERS[this.importModule(task)];
+    const buffer = Buffer.from(
+      serializeCsv([
+        columns,
+        ...rows.map((item) =>
+          columns.map((name) => String(item.data?.[name] ?? '')),
+        ),
+      ]),
+      'utf8',
+    );
+    return this.enqueueImport({
+      buffer,
+      fileName: this.retryFileName(task.fileName),
+      module: task.module,
+      operator,
+    });
+  }
+
   /** 入队前校验 CSV 单行长度，超长文件不进队列 */
   private assertCsvLineLength(buffer: Buffer, fileName: string) {
     if (!fileName.toLowerCase().endsWith('.csv')) return;
@@ -402,7 +530,7 @@ export class TransferService {
     errors: NonNullable<ImportTaskResult['errors']>,
   ): string {
     const header = ['行号', '账号', '错误原因', '原始数据'];
-    const rows = errors.slice(0, MAX_ERROR_ROWS).map((item) => {
+    const rows = errors.map((item) => {
       const safe = this.safeData(item.data);
       return [
         String(item.row),
@@ -419,6 +547,16 @@ export class TransferService {
     return new Date(Date.now() + TRANSFER_RETENTION_DAYS * 24 * 60 * 60 * 1000);
   }
 
+  /**
+   * 解析并校验任务可导入模块。
+   *
+   * @param task 任务实体
+   */
+  private importModule(task: TransferTaskEntity): 'dict' | 'user' {
+    if (task.module === 'user' || task.module === 'dict') return task.module;
+    throw new BadRequestException(`模块 ${task.module} 不支持导入`);
+  }
+
   /** 构造任务载荷 */
   private payload(
     operator: AuthUser,
@@ -426,6 +564,24 @@ export class TransferService {
     ip?: string,
   ): TransferTaskPayload {
     return query ? { ip, operator, query } : { ip, operator };
+  }
+
+  /**
+   * 解密失败明细。
+   *
+   * @param task 任务实体
+   */
+  private readErrorPayload(task: TransferTaskEntity): ImportErrorPayload {
+    try {
+      const parsed = JSON.parse(
+        decryptSecret(task.errorPayload),
+      ) as ImportErrorPayload;
+      return { header: parsed.header ?? [], rows: parsed.rows ?? [] };
+    } catch {
+      throw new BadRequestException(
+        '失败明细已无法解密（密钥可能已轮换），请重新导入原文件',
+      );
+    }
   }
 
   /**
@@ -437,6 +593,15 @@ export class TransferService {
   private resolveStatus(success: number, failed: number): TransferStatus {
     if (failed === 0) return 'success';
     return success > 0 ? 'partial' : 'failed';
+  }
+
+  /**
+   * 失败行重导的文件名。
+   *
+   * @param fileName 原文件名
+   */
+  private retryFileName(fileName: string): string {
+    return `${fileName.replace(/\.[^.]+$/, '')}-retry.csv`.slice(0, 255);
   }
 
   /**
@@ -468,6 +633,7 @@ export class TransferService {
    */
   private toItem(task: TransferTaskEntity): TransferTaskItem {
     return {
+      canRetry: Boolean(task.errorPayload),
       createTime: formatDateTime(task.createTime),
       failed: task.failed,
       fileName: task.fileName,

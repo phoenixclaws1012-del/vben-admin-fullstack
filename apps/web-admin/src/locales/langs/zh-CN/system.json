@@ -578,6 +578,14 @@
     "errorFile": "错误文件",
     "downloadErrorFile": "下载错误文件",
     "noErrorFile": "无错误文件",
+    "errorDetail": "失败明细",
+    "rowNo": "行号",
+    "errorReason": "错误原因",
+    "retryFailed": "重试失败行",
+    "retrySubmitted": "已提交重试，进度请看列表中的新任务",
+    "retryConfirmTitle": "重试失败行",
+    "retryConfirm": "只重新导入 {0} 条失败行，已成功的行不会重复写入。",
+    "retryNoPayload": "该任务没有可重试的失败明细",
     "refresh": "刷新"
   }
 }

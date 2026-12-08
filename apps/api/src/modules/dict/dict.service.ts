@@ -610,7 +610,7 @@ export class DictService {
       total: rows.length - 1,
       success,
       failed: errors.length,
-      errors: errors.slice(0, 100),
+      errors,
     };
   }
 }

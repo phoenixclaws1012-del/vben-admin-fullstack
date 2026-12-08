@@ -578,6 +578,14 @@
     "errorFile": "錯誤檔案",
     "downloadErrorFile": "下載錯誤檔案",
     "noErrorFile": "無錯誤檔案",
+    "errorDetail": "失敗明細",
+    "rowNo": "列號",
+    "errorReason": "錯誤原因",
+    "retryFailed": "重試失敗列",
+    "retrySubmitted": "已提交重試，進度請看列表中的新任務",
+    "retryConfirmTitle": "重試失敗列",
+    "retryConfirm": "只重新匯入 {0} 筆失敗列，已成功的列不會重複寫入。",
+    "retryNoPayload": "該任務沒有可重試的失敗明細",
     "refresh": "重新整理"
   }
 }
