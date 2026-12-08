@@ -24,7 +24,11 @@ import { DataScopeService } from '../data-scope/data-scope.service';
 import { LogListQueryDto } from '../log/dto/log-list-query.dto';
 import { LogService } from '../log/log.service';
 import { MenuService } from '../menu/menu.service';
-import { BatchUserDeleteDto, BatchUserStatusDto } from './dto/batch-user.dto';
+import {
+  BatchUserDeleteDto,
+  BatchUserLeaderDeptsDto,
+  BatchUserStatusDto,
+} from './dto/batch-user.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserListQueryDto } from './dto/user-list-query.dto';
@@ -155,6 +159,17 @@ export class UsersController {
   @SkipWrap()
   importTemplateXlsx() {
     return this.users.importTemplateXlsx();
+  }
+
+  /** 批量查询用户负责的部门，用于批量停用/删除前的影响提示 */
+  @ApiOperation({ summary: '批量查询用户负责的部门' })
+  @Permissions('System:User:List')
+  @Post('leader-depts/batch')
+  async leaderDeptImpacts(
+    @Body() body: BatchUserLeaderDeptsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.users.leaderDeptImpacts(body.ids, user);
   }
 
   /** 查询用户负责的部门，用于编辑前的影响提示 */

@@ -39,3 +39,16 @@ export class BatchUserDeleteDto {
   @IsUUID('all', { each: true })
   ids!: string[];
 }
+
+/**
+ * 批量查询用户负责的部门。
+ */
+export class BatchUserLeaderDeptsDto {
+  /** 用户 ID 列表 */
+  @ApiProperty({ type: [String] })
+  @ArrayMaxSize(200)
+  @ArrayMinSize(1)
+  @IsArray()
+  @IsUUID('all', { each: true })
+  ids!: string[];
+}

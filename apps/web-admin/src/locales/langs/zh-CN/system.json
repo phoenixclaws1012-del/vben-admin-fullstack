@@ -37,8 +37,12 @@
     "batchDelete": "批量删除",
     "batchNoSelection": "请先勾选用户",
     "leaderImpactTitle": "该用户仍是部门负责人",
+    "leaderImpactBatchTitle": "选中用户中有人是部门负责人",
     "leaderImpactDept": "该用户是部门「{0}」的负责人，调整部门后负责人关系会保留，可在部门管理中更换；删除用户会被拦截。",
-    "leaderImpactDisable": "该用户是部门「{0}」的负责人，停用后这些部门会显示「负责人已停用」，建议先在部门管理中更换负责人。"
+    "leaderImpactDisable": "该用户是部门「{0}」的负责人，停用后这些部门会显示「负责人已停用」，建议先在部门管理中更换负责人。",
+    "leaderImpactDisableIntro": "其中以下用户仍是部门负责人，停用后对应部门会显示「负责人已停用」：",
+    "leaderImpactDeleteIntro": "其中以下用户仍是部门负责人，删除会被拦截，请先更换负责人：",
+    "leaderImpactMore": "另有 {0} 人未列出"
   },
   "dict": {
     "title": "字典管理",

@@ -37,8 +37,12 @@
     "batchDelete": "批次刪除",
     "batchNoSelection": "請先勾選使用者",
     "leaderImpactTitle": "該使用者仍是部門負責人",
+    "leaderImpactBatchTitle": "選中使用者中有人是部門負責人",
     "leaderImpactDept": "該使用者是部門「{0}」的負責人，調整部門後負責人關係會保留，可在部門管理中更換；刪除使用者會被攔截。",
-    "leaderImpactDisable": "該使用者是部門「{0}」的負責人，停用後這些部門會顯示「負責人已停用」，建議先在部門管理中更換負責人。"
+    "leaderImpactDisable": "該使用者是部門「{0}」的負責人，停用後這些部門會顯示「負責人已停用」，建議先在部門管理中更換負責人。",
+    "leaderImpactDisableIntro": "其中以下使用者仍是部門負責人，停用後對應部門會顯示「負責人已停用」：",
+    "leaderImpactDeleteIntro": "其中以下使用者仍是部門負責人，刪除會被攔截，請先更換負責人：",
+    "leaderImpactMore": "另有 {0} 人未列出"
   },
   "dict": {
     "title": "字典管理",

@@ -6,7 +6,7 @@ import type { Recordable } from '@vben/types';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SystemDeptApi, SystemUserApi } from '#/api';
 
-import { onMounted, ref, watch } from 'vue';
+import { h, onMounted, ref, watch } from 'vue';
 
 import { Page, Tree, useVbenDrawer, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
@@ -21,6 +21,7 @@ import {
   deleteUser,
   exportUsers,
   getDeptList,
+  getUserLeaderDeptImpacts,
   getUserList,
   updateUser,
 } from '#/api';
@@ -233,6 +234,50 @@ function selectedUserIds() {
   return (rows as SystemUserApi.SystemUser[]).map((row) => row.id);
 }
 
+/**
+ * 组装批量操作中的负责人影响提示。
+ *
+ * 只做提示与确认，不做拦截：停用允许继续，删除仍由后端硬拦截。
+ *
+ * @param intro 引导语
+ * @param impacts 受影响用户及其负责部门
+ * @returns 可直接用于 Modal.confirm 的内容
+ */
+function renderLeaderImpacts(
+  intro: [string, string],
+  impacts: SystemUserApi.UserLeaderDeptImpact[],
+) {
+  const shown = impacts.slice(0, 8);
+  const rest = impacts.length - shown.length;
+  return h('div', [
+    h('p', { style: 'margin:0' }, intro[0]),
+    h('p', { style: 'margin:8px 0 0' }, intro[1]),
+    h(
+      'ul',
+      { style: 'margin:8px 0 0;padding-left:18px;line-height:1.7' },
+      shown.map((item) =>
+        h('li', `${item.userName}：${item.deptNames.join('、')}`),
+      ),
+    ),
+    rest > 0
+      ? h(
+          'p',
+          { style: 'margin:6px 0 0;color:#999' },
+          $t('system.user.leaderImpactMore', [String(rest)]),
+        )
+      : null,
+  ]);
+}
+
+/**
+ * 查询选中用户中担任部门负责人的部分，失败时降级为不影响流程。
+ *
+ * @param ids 选中的用户 ID
+ */
+async function getLeaderImpacts(ids: string[]) {
+  return getUserLeaderDeptImpacts(ids).catch(() => []);
+}
+
 function showBatchResult(
   result: SystemUserApi.BatchUserResult,
   action: string,
@@ -258,12 +303,26 @@ async function onBatchStatus(status: 0 | 1) {
     return;
   }
   const action = status === 1 ? '批量启用' : '批量禁用';
+  const impacts = status === 0 ? await getLeaderImpacts(ids) : [];
   await new Promise((resolve, reject) => {
     Modal.confirm({
-      content: `确定${action}选中的 ${ids.length} 个用户吗？`,
+      content:
+        impacts.length > 0
+          ? renderLeaderImpacts(
+              [
+                `确定${action}选中的 ${ids.length} 个用户吗？`,
+                $t('system.user.leaderImpactDisableIntro'),
+              ],
+              impacts,
+            )
+          : `确定${action}选中的 ${ids.length} 个用户吗？`,
+      okButtonProps: { danger: status === 0 },
       onCancel: () => reject(new Error('已取消')),
       onOk: () => resolve(true),
-      title: action,
+      title:
+        impacts.length > 0 && status === 0
+          ? $t('system.user.leaderImpactBatchTitle')
+          : action,
     });
   });
   const result = await batchUpdateUserStatus(ids, status);
@@ -277,9 +336,19 @@ async function onBatchDelete() {
     message.warning($t('system.user.batchNoSelection'));
     return;
   }
+  const impacts = await getLeaderImpacts(ids);
   await new Promise((resolve, reject) => {
     Modal.confirm({
-      content: `确定删除选中的 ${ids.length} 个用户吗？此操作不可恢复。`,
+      content:
+        impacts.length > 0
+          ? renderLeaderImpacts(
+              [
+                `确定删除选中的 ${ids.length} 个用户吗？此操作不可恢复。`,
+                $t('system.user.leaderImpactDeleteIntro'),
+              ],
+              impacts,
+            )
+          : `确定删除选中的 ${ids.length} 个用户吗？此操作不可恢复。`,
       okButtonProps: { danger: true },
       onCancel: () => reject(new Error('已取消')),
       onOk: () => resolve(true),

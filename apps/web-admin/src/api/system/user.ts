@@ -3,6 +3,7 @@ import type {
   OperationLog as OperationLogContract,
   SystemUser as SystemUserContract,
   SystemUserLeaderDept as SystemUserLeaderDeptContract,
+  SystemUserLeaderDeptImpact as SystemUserLeaderDeptImpactContract,
   SystemUserOption as SystemUserOptionContract,
   UpdateUserInput as UpdateUserContract,
   UserListQuery as UserListQueryContract,
@@ -18,6 +19,7 @@ export namespace SystemUserApi {
   export type UserListQuery = UserListQueryContract;
   export type UserOption = SystemUserOptionContract;
   export type UserLeaderDept = SystemUserLeaderDeptContract;
+  export type UserLeaderDeptImpact = SystemUserLeaderDeptImpactContract;
   export type UserHistoryItem = OperationLogContract;
   export interface UserImportError {
     data?: Record<string, string>;
@@ -121,6 +123,17 @@ async function getUserLeaderDepts(id: string) {
 }
 
 /**
+ * 批量查询用户担任负责人的部门，用于批量停用/删除前的影响提示
+ * @param ids 用户 ID 列表
+ */
+async function getUserLeaderDeptImpacts(ids: string[]) {
+  return requestClient.post<Array<SystemUserApi.UserLeaderDeptImpact>>(
+    '/system/user/leader-depts/batch',
+    { ids },
+  );
+}
+
+/**
  * 按当前筛选条件导出用户 CSV
  * @param params 查询参数
  */
@@ -177,6 +190,7 @@ export {
   exportUsers,
   getUserDetail,
   getUserHistory,
+  getUserLeaderDeptImpacts,
   getUserLeaderDepts,
   getUserList,
   getUserOptions,

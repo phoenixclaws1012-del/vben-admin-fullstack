@@ -394,6 +394,39 @@ export class UsersService {
   }
 
   /**
+   * 批量查询「谁是哪些部门的负责人」。
+   *
+   * 供批量停用/删除前统一提示使用。只返回当前操作人数据范围内、
+   * 且确实担任负责人的用户，范围外用户静默忽略，避免泄露部门名。
+   *
+   * @param ids 用户 ID 列表
+   * @param operator 当前登录用户
+   */
+  async leaderDeptImpacts(ids: string[], operator: AuthUser) {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0) return [];
+    const scope = await this.dataScope.resolve(operator);
+    const users = await this.repo.find({ where: { id: In(unique) } });
+    const accessible = users.filter(
+      (user) =>
+        // 本人不会被批量停用/删除，提示里也无意义
+        user.id !== operator.id && this.dataScope.canAccessUser(scope, user),
+    );
+    const ledMap = await this.buildLeaderDeptMap(
+      accessible.map((user) => user.id),
+    );
+    const idOrder = new Map(unique.map((id, index) => [id, index]));
+    return accessible
+      .filter((user) => (ledMap.get(user.id)?.length ?? 0) > 0)
+      .toSorted((a, b) => (idOrder.get(a.id) ?? 0) - (idOrder.get(b.id) ?? 0))
+      .map((user) => ({
+        userId: user.id,
+        userName: user.name,
+        deptNames: ledMap.get(user.id) ?? [],
+      }));
+  }
+
+  /**
    * 查询指定用户担任负责人的部门。
    *
    * 用于编辑用户时提示「转部门 / 停用」会影响的部门，编辑前先做数据范围校验。

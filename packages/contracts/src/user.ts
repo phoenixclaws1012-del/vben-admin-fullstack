@@ -83,6 +83,16 @@ export interface SystemUserLeaderDept {
   name: string;
 }
 
+/** 单个用户作为负责人的部门汇总，用于批量停用前的影响提示 */
+export interface SystemUserLeaderDeptImpact {
+  /** 用户 ID */
+  userId: string;
+  /** 用户姓名 */
+  userName: string;
+  /** 该用户担任负责人的部门名称 */
+  deptNames: string[];
+}
+
 /** 用户列表查询参数 */
 export interface UserListQuery {
   /** 当前页码 */
