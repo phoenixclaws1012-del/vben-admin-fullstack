@@ -17,7 +17,16 @@ test('部门管理：新增带负责人和联系方式的部门，删除后清�
     await expect(dialog.getByText('新增')).toBeVisible();
 
     await dialog.getByLabel('部门名称').fill(name);
-    await dialog.getByLabel('负责人').fill('E2E负责人');
+    // 负责人已改为下拉选择（ApiSelect）：输入关键字过滤后回车选中
+    const leaderSelect = dialog.getByLabel('负责人', { exact: true });
+    await leaderSelect.click();
+    await leaderSelect.fill('Admin');
+    await leaderSelect.press('Enter');
+    const leaderText = await dialog
+      .locator('[name="leaderId"] .ant-select-content')
+      .innerText();
+    const leaderName = leaderText.split('（')[0].trim();
+    expect(leaderName).toBe('Admin');
     await dialog.getByLabel('联系电话').fill('13800009999');
     await dialog.getByLabel('联系邮箱').fill('e2e@example.com');
     await dialog.locator('button', { hasText: '确 认' }).click();
@@ -25,7 +34,7 @@ test('部门管理：新增带负责人和联系方式的部门，删除后清�
 
     const row = page.locator('tr', { hasText: name }).first();
     await expect(row).toBeVisible({ timeout: 15_000 });
-    await expect(row.getByText('E2E负责人')).toBeVisible();
+    await expect(row.getByText(leaderName)).toBeVisible();
     await expect(row.getByText('13800009999')).toBeVisible();
 
     const list = await apiFetch<{ data: any[] }>('/api/system/dept/list');
@@ -45,13 +54,8 @@ test('字典管理：导入入口、缓存刷新与字典数据页可用', async
     timeout: 30_000,
   });
 
-  // 工具栏按钮文字由组件渲染带间距，按去空格后的文本定位
-  await page.evaluate(() => {
-    const button = [...document.querySelectorAll('button')].find(
-      (item) => item.textContent?.replaceAll(/\s/g, '') === '导入',
-    );
-    button?.click();
-  });
+  // 导入已改为工具栏圆形图标按钮，按 title 定位
+  await page.locator('.vxe-toolbar button[title="导入"]').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('批量导入字典')).toBeVisible();
   await expect(dialog.getByText(/单次最多 500 条/)).toBeVisible();
