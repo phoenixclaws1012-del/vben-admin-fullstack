@@ -805,13 +805,19 @@ test('定时任务可创建、立即执行、记录日志并拒绝非法配置',
 
 test('导入导出中心可查看任务并下载错误文件', async ({ request }) => {
   const headers = { Authorization: `Bearer ${token}` };
+  const all = await request.get('/api/system/transfer/list?page=1&pageSize=1', {
+    headers,
+  });
+  expect(all.ok()).toBeTruthy();
+  const allBody = await all.json();
+  expect(allBody.data.total).toBeGreaterThanOrEqual(4);
+
   const response = await request.get(
     '/api/system/transfer/list?page=1&pageSize=200&module=user&status=partial',
     { headers },
   );
   expect(response.ok()).toBeTruthy();
   const body = await response.json();
-  expect(body.data.total).toBeGreaterThanOrEqual(4);
   const partial = body.data.items.find(
     (item: any) => item.id === '44444444-4444-4444-8444-444444444401',
   );
