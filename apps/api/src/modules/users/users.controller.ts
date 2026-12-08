@@ -157,6 +157,14 @@ export class UsersController {
     return this.users.importTemplateXlsx();
   }
 
+  /** 查询用户负责的部门，用于编辑前的影响提示 */
+  @ApiOperation({ summary: '查询用户负责的部门' })
+  @Get(':id/leader-depts')
+  @Permissions('System:User:List')
+  async leaderDepts(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.users.leaderDepts(id, user);
+  }
+
   /** 分页查询用户列表 */
   @ApiOperation({ summary: '分页查询用户列表' })
   @Get('list')
@@ -186,21 +194,6 @@ export class UsersController {
     return this.users.options(keyword, user);
   }
 
-  /* eslint-disable perfectionist/sort-classes -- `:id` 必须排在所有静态 GET 路由之后，否则会抢占 `list`、`options` 等路径 */
-  /**
-   * 查询用户详情。
-   *
-   * 必须放在 `list`、`export`、`options` 等静态路由之后，
-   * 否则 `:id` 会先匹配到 `/system/user/list`。
-   */
-  @ApiOperation({ summary: '查询用户详情' })
-  @Get(':id')
-  @Permissions('System:User:List')
-  async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.users.detail(id, user);
-  }
-  /* eslint-enable perfectionist/sort-classes */
-
   /** 删除用户，不能删除自己 */
   @ApiOperation({ summary: '删除用户' })
   @Delete(':id')
@@ -221,6 +214,21 @@ export class UsersController {
     await this.assertCanAssignRoles(user, body.roles, id);
     return this.users.update(id, body, user);
   }
+
+  /* eslint-disable perfectionist/sort-classes -- `:id` 必须注册在所有静态路由之后，避免抢占 /list、/export、/options */
+  /**
+   * 查询用户详情。
+   *
+   * 必须放在 `list`、`export`、`options` 等静态路由之后，
+   * 否则 `:id` 会先匹配到 `/system/user/list`。
+   */
+  @ApiOperation({ summary: '查询用户详情' })
+  @Get(':id')
+  @Permissions('System:User:List')
+  async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.users.detail(id, user);
+  }
+  /* eslint-enable perfectionist/sort-classes */
 
   /**
    * 角色赋值属于高危操作，单独要求 `System:Role:Edit` 权限，

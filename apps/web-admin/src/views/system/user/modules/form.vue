@@ -5,8 +5,10 @@ import { computed, nextTick, ref } from 'vue';
 
 import { useVbenDrawer } from '@vben/common-ui';
 
+import { Modal } from 'antdv-next';
+
 import { useVbenForm } from '#/adapter/form';
-import { createUser, updateUser } from '#/api/system/user';
+import { createUser, getUserLeaderDepts, updateUser } from '#/api/system/user';
 import { $t } from '#/locales';
 import { message } from '#/utils/message';
 
@@ -30,6 +32,10 @@ const [Drawer, drawerApi] = useVbenDrawer<null | SystemUserApi.SystemUser>({
     if (!id.value && !values.password) {
       message.warning($t('system.user.passwordRequired'));
       return;
+    }
+    if (id.value) {
+      const proceed = await confirmLeaderImpact(values);
+      if (!proceed) return;
     }
     drawerApi.lock();
     (id.value
@@ -68,6 +74,46 @@ const [Drawer, drawerApi] = useVbenDrawer<null | SystemUserApi.SystemUser>({
 });
 
 defineExpose({ drawerApi });
+
+/**
+ * 用户仍是部门负责人时，转部门或停用前提示影响。
+ *
+ * 负责人关系不会随转部门自动解除，停用后部门会显示「负责人已停用」，
+ * 这里只做提示与确认，真正的更换在部门管理里完成。
+ *
+ * @param values 表单值
+ * @returns 是否继续提交
+ */
+async function confirmLeaderImpact(
+  values: Record<string, any>,
+): Promise<boolean> {
+  if (!id.value || !formData.value) return true;
+  const deptChanged =
+    (values.deptId ?? null) !== (formData.value.deptId ?? null);
+  const willDisable =
+    Number(values.status) === 0 && Number(formData.value.status) !== 0;
+  if (!deptChanged && !willDisable) return true;
+
+  const depts = await getUserLeaderDepts(id.value).catch(() => []);
+  if (depts.length === 0) return true;
+  const names = depts.map((dept) => dept.name).join('、');
+  const content = willDisable
+    ? $t('system.user.leaderImpactDisable', [names])
+    : $t('system.user.leaderImpactDept', [names]);
+
+  return new Promise<boolean>((resolve) => {
+    Modal.confirm({
+      content,
+      onCancel() {
+        resolve(false);
+      },
+      onOk() {
+        resolve(true);
+      },
+      title: $t('system.user.leaderImpactTitle'),
+    });
+  });
+}
 
 /**
  * 编辑时密码留空表示不修改，从提交参数中移除，避免后端按空密码校验。

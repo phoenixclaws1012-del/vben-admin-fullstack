@@ -10,7 +10,7 @@ import { $t } from '#/locales';
 
 /** 数据范围选项 */
 function getDataScopeOptions() {
-  return [1, 2, 3, 4, 5].map((value) => ({
+  return [1, 2, 3, 4, 5, 6].map((value) => ({
     label: $t(`system.role.dataScopes.${value}`),
     value,
   }));

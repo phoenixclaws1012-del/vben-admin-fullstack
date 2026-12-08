@@ -4,8 +4,11 @@ import type { Status } from './common';
  * 系统角色契约。
  */
 
-/** 数据范围：1 全部、2 自定义部门、3 本部门、4 本部门及以下、5 仅本人 */
-export type DataScope = 1 | 2 | 3 | 4 | 5;
+/**
+ * 数据范围：1 全部、2 自定义部门、3 本部门、4 本部门及以下、5 仅本人、
+ * 6 本人负责的部门（含下级部门）
+ */
+export type DataScope = 1 | 2 | 3 | 4 | 5 | 6;
 
 /** 角色 */
 export interface SystemRole {

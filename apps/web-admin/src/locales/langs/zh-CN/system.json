@@ -35,7 +35,10 @@
     "batchEnable": "批量启用",
     "batchDisable": "批量禁用",
     "batchDelete": "批量删除",
-    "batchNoSelection": "请先勾选用户"
+    "batchNoSelection": "请先勾选用户",
+    "leaderImpactTitle": "该用户仍是部门负责人",
+    "leaderImpactDept": "该用户是部门「{0}」的负责人，调整部门后负责人关系会保留，可在部门管理中更换；删除用户会被拦截。",
+    "leaderImpactDisable": "该用户是部门「{0}」的负责人，停用后这些部门会显示「负责人已停用」，建议先在部门管理中更换负责人。"
   },
   "dict": {
     "title": "字典管理",
@@ -95,7 +98,8 @@
     "phone": "联系电话",
     "email": "联系邮箱",
     "sortSuccess": "排序已保存",
-    "sortFailed": "排序保存失败"
+    "sortFailed": "排序保存失败",
+    "leaderMissingFilter": "只看负责人空缺"
   },
   "menu": {
     "list": "菜单列表",
@@ -233,7 +237,8 @@
       "2": "自定义部门",
       "3": "本部门",
       "4": "本部门及以下",
-      "5": "仅本人"
+      "5": "仅本人",
+      "6": "本人负责的部门"
     },
     "deptIds": "可见部门",
     "deptIdsHelp": "仅“自定义部门”时需要选择",

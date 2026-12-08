@@ -243,13 +243,30 @@ export class DataScopeService {
           deptScoped = true;
           if (operator.deptId) {
             deptIds.add(operator.deptId);
-            const descendants = await this.descendantIds(operator.deptId);
+            const descendants = await this.expandWithDescendants([
+              operator.deptId,
+            ]);
             for (const id of descendants) deptIds.add(id);
           }
           break;
         }
         case 5: {
           selfOnly = true;
+          break;
+        }
+        case 6: {
+          // 本人负责的部门：按负责人绑定关系取部门，并包含其下级部门
+          deptScoped = true;
+          const led = await this.deptRepo.find({
+            select: ['id'],
+            where: { leaderId: userId },
+          });
+          const ledIds = led.map((dept) => dept.id);
+          for (const id of ledIds) deptIds.add(id);
+          if (ledIds.length > 0) {
+            const descendants = await this.expandWithDescendants(ledIds);
+            for (const id of descendants) deptIds.add(id);
+          }
           break;
         }
       }
@@ -274,11 +291,14 @@ export class DataScopeService {
   }
 
   /**
-   * 查询指定部门的全部下级部门 ID（不含自身）。
+   * 批量展开多个根部门的全部下级部门 ID（不含根部门自身）。
    *
-   * @param rootId 根部门 ID
+   * 部门表只查一次，避免多根节点时重复全表扫描。
+   *
+   * @param rootIds 根部门 ID 列表
    */
-  private async descendantIds(rootId: string): Promise<string[]> {
+  private async expandWithDescendants(rootIds: string[]): Promise<string[]> {
+    if (rootIds.length === 0) return [];
     const rows = await this.deptRepo.find({ select: ['id', 'pid'] });
     const children = new Map<string, string[]>();
     for (const row of rows) {
@@ -289,8 +309,8 @@ export class DataScopeService {
     }
 
     const result: string[] = [];
-    const queue = [...(children.get(rootId) ?? [])];
-    const visited = new Set<string>([rootId]);
+    const visited = new Set<string>(rootIds);
+    const queue = rootIds.flatMap((id) => children.get(id) ?? []);
     while (queue.length > 0) {
       const id = queue.shift();
       if (id === undefined) break;

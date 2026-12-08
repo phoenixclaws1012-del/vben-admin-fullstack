@@ -35,7 +35,10 @@
     "batchEnable": "批次啟用",
     "batchDisable": "批次停用",
     "batchDelete": "批次刪除",
-    "batchNoSelection": "請先勾選使用者"
+    "batchNoSelection": "請先勾選使用者",
+    "leaderImpactTitle": "該使用者仍是部門負責人",
+    "leaderImpactDept": "該使用者是部門「{0}」的負責人，調整部門後負責人關係會保留，可在部門管理中更換；刪除使用者會被攔截。",
+    "leaderImpactDisable": "該使用者是部門「{0}」的負責人，停用後這些部門會顯示「負責人已停用」，建議先在部門管理中更換負責人。"
   },
   "dict": {
     "title": "字典管理",
@@ -95,7 +98,8 @@
     "phone": "聯絡電話",
     "email": "聯絡信箱",
     "sortSuccess": "排序已儲存",
-    "sortFailed": "排序儲存失敗"
+    "sortFailed": "排序儲存失敗",
+    "leaderMissingFilter": "只看負責人空缺"
   },
   "menu": {
     "list": "選單列表",
@@ -233,7 +237,8 @@
       "2": "自訂部門",
       "3": "本部門",
       "4": "本部門及以下",
-      "5": "僅本人"
+      "5": "僅本人",
+      "6": "本人負責的部門"
     },
     "deptIds": "可見部門",
     "deptIdsHelp": "僅「自訂部門」時需要選擇",

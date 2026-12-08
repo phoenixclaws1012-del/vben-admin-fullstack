@@ -75,6 +75,14 @@ export interface SystemUserOption {
   disabled: boolean;
 }
 
+/** 用户作为负责人的部门，用于转部门或停用前的影响提示 */
+export interface SystemUserLeaderDept {
+  /** 部门 ID */
+  id: string;
+  /** 部门名称 */
+  name: string;
+}
+
 /** 用户列表查询参数 */
 export interface UserListQuery {
   /** 当前页码 */

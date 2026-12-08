@@ -35,7 +35,10 @@
     "batchEnable": "Enable selected",
     "batchDisable": "Disable selected",
     "batchDelete": "Delete selected",
-    "batchNoSelection": "Select users first"
+    "batchNoSelection": "Select users first",
+    "leaderImpactTitle": "This user still leads departments",
+    "leaderImpactDept": "This user leads \"{0}\". After changing the department the leader relation is kept and can be replaced in department management; deleting the user is blocked.",
+    "leaderImpactDisable": "This user leads \"{0}\". After disabling, these departments show \"leader disabled\"; replace the leader in department management first."
   },
   "dict": {
     "title": "Dictionary",
@@ -94,7 +97,8 @@
     "phone": "Phone",
     "email": "Email",
     "sortSuccess": "Order saved",
-    "sortFailed": "Failed to save order"
+    "sortFailed": "Failed to save order",
+    "leaderMissingFilter": "Leader missing only"
   },
   "menu": {
     "title": "Menu Management",
@@ -231,7 +235,8 @@
       "2": "Custom Departments",
       "3": "Own Department",
       "4": "Own Department and Below",
-      "5": "Self Only"
+      "5": "Self Only",
+      "6": "Departments I Lead"
     },
     "deptIds": "Visible Departments",
     "deptIdsHelp": "Required only when the scope is custom departments",

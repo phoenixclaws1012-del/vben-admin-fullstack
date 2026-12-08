@@ -195,8 +195,7 @@ export class UsersService {
   }
 
   /**
-   * 按当前筛选条件导出用户 CSV。
-   *
+   * 按当前筛选条件导出用户 CSV。   *
    * 最多导出 5000 条，避免一次性占用过多内存；数据权限与列表一致。
    *
    * @param query 查询参数
@@ -392,6 +391,24 @@ export class UsersService {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, sheet, '用户导入');
     return XLSX.write(book, { bookType: 'xlsx', type: 'buffer' }) as Buffer;
+  }
+
+  /**
+   * 查询指定用户担任负责人的部门。
+   *
+   * 用于编辑用户时提示「转部门 / 停用」会影响的部门，编辑前先做数据范围校验。
+   *
+   * @param id 用户 ID
+   * @param operator 当前登录用户
+   */
+  async leaderDepts(id: string, operator: AuthUser) {
+    await this.detail(id, operator);
+    const depts = await this.deptRepo.find({
+      order: { sort: 'ASC' },
+      select: ['id', 'name'],
+      where: { leaderId: id },
+    });
+    return depts.map((dept) => ({ id: dept.id, name: dept.name }));
   }
 
   /**

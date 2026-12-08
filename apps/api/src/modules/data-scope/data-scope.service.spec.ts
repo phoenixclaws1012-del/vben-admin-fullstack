@@ -21,15 +21,21 @@ describe('dataScopeService', () => {
 
   beforeEach(() => {
     roleFind = jest.fn().mockResolvedValue([]);
-    deptFind = jest
-      .fn()
-      .mockResolvedValue([
+    deptFind = jest.fn().mockImplementation(({ where }: any = {}) => {
+      // 按负责人查询时只返回其负责的部门（本例固定为部门 2）
+      if (where?.leaderId) {
+        return Promise.resolve([
+          { id: '2', leaderId: where.leaderId } as DeptEntity,
+        ]);
+      }
+      return Promise.resolve([
         dept('1'),
         dept('2', '1'),
         dept('21', '2'),
         dept('22', '21'),
         dept('3', '1'),
       ]);
+    });
     service = new DataScopeService(
       { find: roleFind } as unknown as Repository<RoleEntity>,
       { find: deptFind } as unknown as Repository<DeptEntity>,
@@ -66,6 +72,35 @@ describe('dataScopeService', () => {
     expect(scope.all).toBe(false);
     expect(scope.selfOnly).toBe(false);
     expect(scope.deptIds.toSorted()).toEqual(['2', '21', '22']);
+  });
+
+  it('本人负责的部门按负责人关系取值并包含下级', async () => {
+    roleFind.mockResolvedValue([role(6)]);
+    const scope = await service.resolve({
+      id: 'u1',
+      roles: ['leader'],
+      // 本人部门为 3，但只负责 2，验证按负责人关系而不是本部门取值
+      deptId: '3',
+    });
+    expect(scope.all).toBe(false);
+    expect(scope.selfOnly).toBe(false);
+    expect(scope.deptIds.toSorted()).toEqual(['2', '21', '22']);
+  });
+
+  it('本人负责的部门为空时退化为仅本人', async () => {
+    roleFind.mockResolvedValue([role(6)]);
+    deptFind.mockImplementation(() => Promise.resolve([]));
+    const scope = await service.resolve({
+      id: 'u1',
+      roles: ['leader'],
+      deptId: '3',
+    });
+    expect(scope).toMatchObject({
+      all: false,
+      deptIds: [],
+      selfOnly: true,
+      userId: 'u1',
+    });
   });
 
   it('自定义部门按配置合并', async () => {

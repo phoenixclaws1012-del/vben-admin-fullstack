@@ -2,6 +2,7 @@ import type {
   CreateUserInput as CreateUserContract,
   OperationLog as OperationLogContract,
   SystemUser as SystemUserContract,
+  SystemUserLeaderDept as SystemUserLeaderDeptContract,
   SystemUserOption as SystemUserOptionContract,
   UpdateUserInput as UpdateUserContract,
   UserListQuery as UserListQueryContract,
@@ -16,6 +17,7 @@ export namespace SystemUserApi {
   export type UpdateUserInput = UpdateUserContract;
   export type UserListQuery = UserListQueryContract;
   export type UserOption = SystemUserOptionContract;
+  export type UserLeaderDept = SystemUserLeaderDeptContract;
   export type UserHistoryItem = OperationLogContract;
   export interface UserImportError {
     data?: Record<string, string>;
@@ -109,6 +111,16 @@ async function getUserOptions(keyword?: string) {
 }
 
 /**
+ * 查询指定用户担任负责人的部门
+ * @param id 用户 ID
+ */
+async function getUserLeaderDepts(id: string) {
+  return requestClient.get<Array<SystemUserApi.UserLeaderDept>>(
+    `/system/user/${id}/leader-depts`,
+  );
+}
+
+/**
  * 按当前筛选条件导出用户 CSV
  * @param params 查询参数
  */
@@ -165,6 +177,7 @@ export {
   exportUsers,
   getUserDetail,
   getUserHistory,
+  getUserLeaderDepts,
   getUserList,
   getUserOptions,
   importUsers,
