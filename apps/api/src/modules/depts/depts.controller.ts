@@ -15,6 +15,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions } from '../../common/decorators';
 import { SortItemsDto } from '../../common/dto/sort-items.dto';
+import { RequireDeptScope } from '../data-scope/require-dept-scope.decorator';
 import { DeptsService } from './depts.service';
 import { CreateDeptDto } from './dto/create-dept.dto';
 import { UpdateDeptDto } from './dto/update-dept.dto';
@@ -40,6 +41,7 @@ export class DeptsController {
   @ApiOperation({ summary: '查询部门负责人变更记录' })
   @Get(':id/leader-logs')
   @Permissions('System:Dept:List')
+  @RequireDeptScope()
   async leaderLogs(
     @Param('id') id: string,
     @Query('limit') limit: string | undefined,
@@ -60,6 +62,7 @@ export class DeptsController {
   @ApiOperation({ summary: '删除部门' })
   @Delete(':id')
   @Permissions('System:Dept:Delete')
+  @RequireDeptScope()
   async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.depts.remove(id, user);
   }
@@ -76,6 +79,7 @@ export class DeptsController {
   @ApiOperation({ summary: '更新部门' })
   @Permissions('System:Dept:Edit')
   @Put(':id')
+  @RequireDeptScope()
   async update(
     @Param('id') id: string,
     @Body() body: UpdateDeptDto,

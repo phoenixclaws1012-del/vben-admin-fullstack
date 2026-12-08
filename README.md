@@ -60,7 +60,7 @@
 **工程化**
 
 - pnpm + Turbo Monorepo，前后端共享 `@vben/contracts` 类型。
-- 严格 TypeScript；18 个 Jest 套件 / 85 个单测；11 个 API E2E；4 个浏览器 E2E。
+- 严格 TypeScript；18 个 Jest 套件 / 89 个单测；12 个 API E2E（含数据权限矩阵）；4 个浏览器 E2E。
 - GitHub Actions 覆盖类型检查、单测、构建、API E2E 与浏览器 E2E。
 
 ## 技术栈
@@ -196,7 +196,7 @@ pnpm dev:admin
 | `pnpm check:type` | 全仓库类型检查 |
 | `pnpm lint` | ESLint / oxlint / stylelint |
 | `pnpm test:unit` | 前端 Vitest |
-| `pnpm -F @vben/api test` | 后端 Jest（18 套件 / 85 用例） |
+| `pnpm -F @vben/api test` | 后端 Jest（18 套件 / 89 用例） |
 | `pnpm exec playwright test --config=playwright.e2e.config.ts` | API E2E（需 API 已启动） |
 | `pnpm exec playwright test --config=playwright.ui.config.ts` | 浏览器 E2E（需前后端已启动） |
 | `pnpm package:2c2g` | 生成 2C2G 部署包到 `release/` |

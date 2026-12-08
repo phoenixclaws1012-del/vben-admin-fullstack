@@ -5,29 +5,41 @@ import { ForbiddenException } from '@nestjs/common';
 
 import { DataScopeGuard } from './data-scope.guard';
 import { DataScopeService } from './data-scope.service';
+import { GLOBAL_SCOPE_KEY } from './require-global-scope.decorator';
 
 /** 构造执行上下文 */
-function context(user?: { id: string }): ExecutionContext {
+function context(
+  user?: { id: string },
+  request: Record<string, unknown> = {},
+): ExecutionContext {
   return {
-    getHandler: () => undefined,
     getClass: () => undefined,
-    switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    getHandler: () => undefined,
+    switchToHttp: () => ({ getRequest: () => ({ user, ...request }) }),
   } as unknown as ExecutionContext;
 }
 
 describe('dataScopeGuard', () => {
   let required: boolean;
+  let deptParam: string | undefined;
+  let assertDeptAccessible: jest.Mock;
   let assertGlobalConfigAccess: jest.Mock;
   let guard: DataScopeGuard;
 
   beforeEach(() => {
     required = true;
+    deptParam = undefined;
     assertGlobalConfigAccess = jest.fn().mockResolvedValue(undefined);
+    assertDeptAccessible = jest.fn();
     const reflector = {
-      getAllAndOverride: jest.fn(() => required),
+      getAllAndOverride: jest.fn((key: string) =>
+        key === GLOBAL_SCOPE_KEY ? required : deptParam,
+      ),
     } as unknown as Reflector;
     const service = {
+      assertDeptAccessible,
       assertGlobalConfigAccess,
+      resolve: jest.fn().mockResolvedValue({ all: false, deptIds: ['d1'] }),
     } as unknown as DataScopeService;
     guard = new DataScopeGuard(reflector, service);
   });
@@ -55,5 +67,46 @@ describe('dataScopeGuard', () => {
   it('无登录用户时放行，由认证守卫负责', async () => {
     await expect(guard.canActivate(context())).resolves.toBe(true);
     expect(assertGlobalConfigAccess).not.toHaveBeenCalled();
+  });
+
+  it('部门参数在范围内时放行', async () => {
+    required = false;
+    deptParam = 'id';
+    await expect(
+      guard.canActivate(context({ id: 'u1' }, { params: { id: 'd1' } })),
+    ).resolves.toBe(true);
+    expect(assertDeptAccessible).toHaveBeenCalledWith(
+      { all: false, deptIds: ['d1'] },
+      'd1',
+    );
+  });
+
+  it('部门参数越权时抛出 403', async () => {
+    required = false;
+    deptParam = 'id';
+    assertDeptAccessible.mockImplementation(() => {
+      throw new ForbiddenException('无权访问该部门');
+    });
+    await expect(
+      guard.canActivate(context({ id: 'u1' }, { params: { id: 'd9' } })),
+    ).rejects.toThrow('无权访问该部门');
+  });
+
+  it('参数缺失时交由业务层处理', async () => {
+    required = false;
+    deptParam = 'id';
+    await expect(
+      guard.canActivate(context({ id: 'u1' }, { params: {} })),
+    ).resolves.toBe(true);
+    expect(assertDeptAccessible).not.toHaveBeenCalled();
+  });
+
+  it('部门参数也可从请求体读取', async () => {
+    required = false;
+    deptParam = 'deptId';
+    await expect(
+      guard.canActivate(context({ id: 'u1' }, { body: { deptId: 'd1' } })),
+    ).resolves.toBe(true);
+    expect(assertDeptAccessible).toHaveBeenCalled();
   });
 });
