@@ -56,6 +56,8 @@ export class UsersService {
     const scope = await this.dataScope.resolve(operator);
     const users = await this.repo.find({ where: { id: In(unique) } });
     const map = new Map(users.map((user) => [user.id, user]));
+    // 负责人不能直接删除，否则部门负责人会静默丢失
+    const ledMap = await this.buildLeaderDeptMap(unique);
     const errors: Array<{ id: string; message: string }> = [];
     let success = 0;
 
@@ -69,8 +71,14 @@ export class UsersService {
         errors.push({ id, message: '不能删除当前登录用户' });
         continue;
       }
+      const ledDepts = ledMap.get(id);
       try {
         this.dataScope.assertUserAccessible(scope, user);
+        if (ledDepts?.length) {
+          throw new BadRequestException(
+            `该用户是部门「${ledDepts.join('、')}」的负责人，请先更换负责人`,
+          );
+        }
         await this.repo.remove(user);
         success += 1;
       } catch (error) {
@@ -415,6 +423,54 @@ export class UsersService {
   }
 
   /**
+   * 查询用户下拉选项，供部门负责人选择器使用。
+   *
+   * 只返回当前操作人可见范围内的用户，以及可见部门的现任负责人
+   * （负责人可能来自上级部门，需保证编辑时能正常回显）。
+   *
+   * @param keyword 姓名或账号关键词
+   * @param operator 当前登录用户
+   */
+  async options(keyword: string | undefined, operator: AuthUser) {
+    const kw = String(keyword ?? '').trim();
+    const qb = this.repo
+      .createQueryBuilder('user')
+      .orderBy('user.status', 'DESC')
+      .addOrderBy('user.name', 'ASC')
+      .take(200);
+    if (kw) {
+      qb.andWhere('(user.name ILIKE :kw OR user.username ILIKE :kw)', {
+        kw: `%${kw}%`,
+      });
+    }
+    const scope = await this.dataScope.resolve(operator);
+    if (!scope.all) {
+      const conds: string[] = [];
+      const params: Record<string, unknown> = { scopeUserId: scope.userId };
+      if (scope.selfOnly) conds.push('user.id = :scopeUserId');
+      if (scope.deptIds.length > 0) {
+        params.scopeDeptIds = scope.deptIds;
+        conds.push(
+          'user.dept_id IN (:...scopeDeptIds)',
+          `user.id IN (SELECT d.leader_id FROM sys_dept d WHERE d.leader_id IS NOT NULL AND d.id IN (:...scopeDeptIds))`,
+        );
+      }
+      if (conds.length === 0) return [];
+      qb.andWhere(`(${conds.join(' OR ')})`, params);
+    }
+    const items = await qb.getMany();
+    const deptMap = await this.buildDeptMap(items);
+    return items.map((item) => ({
+      id: item.id,
+      name: item.name,
+      username: item.username,
+      deptId: item.deptId,
+      deptName: item.deptId ? (deptMap.get(item.deptId) ?? null) : null,
+      disabled: item.status !== 1,
+    }));
+  }
+
+  /**
    * 删除用户。
    *
    * @param id 待删除用户 ID
@@ -428,6 +484,15 @@ export class UsersService {
     if (!user) throw new NotFoundException('用户不存在');
     const scope = await this.dataScope.resolve(operator);
     this.dataScope.assertUserAccessible(scope, user);
+    const ledDepts = await this.deptRepo.find({
+      where: { leaderId: id },
+      select: ['name'],
+    });
+    if (ledDepts.length > 0) {
+      throw new BadRequestException(
+        `该用户是部门「${ledDepts.map((dept) => dept.name).join('、')}」的负责人，请先更换负责人`,
+      );
+    }
     await this.repo.remove(user);
     return null;
   }
@@ -637,6 +702,27 @@ export class UsersService {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, sheet, '导入失败明细');
     return XLSX.write(book, { bookType: 'xlsx', type: 'base64' }) as string;
+  }
+
+  /**
+   * 查询一批用户分别担任哪些部门的负责人。
+   *
+   * @param userIds 用户 ID 列表
+   */
+  private async buildLeaderDeptMap(userIds: string[]) {
+    const map = new Map<string, string[]>();
+    if (userIds.length === 0) return map;
+    const depts = await this.deptRepo.find({
+      where: { leaderId: In(userIds) },
+      select: ['name', 'leaderId'],
+    });
+    for (const dept of depts) {
+      if (!dept.leaderId) continue;
+      const names = map.get(dept.leaderId) ?? [];
+      names.push(dept.name);
+      map.set(dept.leaderId, names);
+    }
+    return map;
   }
 
   /**

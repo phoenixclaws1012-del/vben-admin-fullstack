@@ -29,6 +29,11 @@ export class DeptEntity {
   @Column({ type: 'varchar', length: 64, nullable: true })
   leader!: null | string;
 
+  /** 负责人用户 ID，绑定 `sys_user.id` */
+  @Column({ name: 'leader_id', type: 'varchar', length: 64, nullable: true })
+  @Index()
+  leaderId!: null | string;
+
   /** 部门名称 */
   @Column({ type: 'varchar', length: 64 })
   name!: string;

@@ -59,6 +59,22 @@ export interface CreateUserInput {
 /** 更新用户入参 */
 export type UpdateUserInput = Partial<CreateUserInput>;
 
+/** 用户下拉选项，供部门负责人等选择器使用 */
+export interface SystemUserOption {
+  /** 用户 ID */
+  id: string;
+  /** 用户姓名 */
+  name: string;
+  /** 登录用户名 */
+  username: string;
+  /** 所属部门 ID */
+  deptId: null | string;
+  /** 所属部门名称 */
+  deptName?: null | string;
+  /** 是否已停用：停用用户仍可回显，但不能被新选中 */
+  disabled: boolean;
+}
+
 /** 用户列表查询参数 */
 export interface UserListQuery {
   /** 当前页码 */

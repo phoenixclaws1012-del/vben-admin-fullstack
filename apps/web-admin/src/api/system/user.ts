@@ -2,6 +2,7 @@ import type {
   CreateUserInput as CreateUserContract,
   OperationLog as OperationLogContract,
   SystemUser as SystemUserContract,
+  SystemUserOption as SystemUserOptionContract,
   UpdateUserInput as UpdateUserContract,
   UserListQuery as UserListQueryContract,
 } from '@vben/contracts';
@@ -14,6 +15,7 @@ export namespace SystemUserApi {
   export type CreateUserInput = CreateUserContract;
   export type UpdateUserInput = UpdateUserContract;
   export type UserListQuery = UserListQueryContract;
+  export type UserOption = SystemUserOptionContract;
   export type UserHistoryItem = OperationLogContract;
   export interface UserImportError {
     data?: Record<string, string>;
@@ -96,6 +98,17 @@ async function getUserHistory(id: string, params: Recordable<any> = {}) {
 }
 
 /**
+ * 获取用户下拉选项，供部门负责人等选择器使用
+ * @param keyword 姓名或账号关键词
+ */
+async function getUserOptions(keyword?: string) {
+  return requestClient.get<Array<SystemUserApi.UserOption>>(
+    '/system/user/options',
+    { params: { keyword } },
+  );
+}
+
+/**
  * 按当前筛选条件导出用户 CSV
  * @param params 查询参数
  */
@@ -153,6 +166,7 @@ export {
   getUserDetail,
   getUserHistory,
   getUserList,
+  getUserOptions,
   importUsers,
   updateUser,
 };

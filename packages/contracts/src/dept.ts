@@ -12,7 +12,16 @@ export interface SystemDept {
   pid: null | string;
   /** 部门名称 */
   name: string;
-  /** 负责人 */
+  /** 负责人用户 ID，为空表示未设置负责人 */
+  leaderId: null | string;
+  /** 负责人姓名，列表接口回填；负责人未绑定时兜底返回历史文本 */
+  leaderName?: null | string;
+  /** 负责人状态：1 启用、0 禁用；未设置负责人时为空 */
+  leaderStatus?: null | Status;
+  /**
+   * 负责人历史文本。
+   * @deprecated 已改为 `leaderId` 绑定系统用户，仅用于兼容旧数据展示
+   */
   leader: null | string;
   /** 联系电话 */
   phone: null | string;
@@ -34,6 +43,12 @@ export interface SystemDept {
 export interface CreateDeptInput {
   name: string;
   pid?: null | string;
+  /** 负责人用户 ID */
+  leaderId?: null | string;
+  /**
+   * 负责人历史文本。
+   * @deprecated 请改用 `leaderId`
+   */
   leader?: null | string;
   phone?: null | string;
   email?: null | string;

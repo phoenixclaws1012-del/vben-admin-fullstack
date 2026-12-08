@@ -1,4 +1,5 @@
 import type { VxeTableGridColumns } from '@vben/plugins/vxe-table';
+import type { Recordable } from '@vben/types';
 
 import type { VbenFormSchema } from '#/adapter/form';
 import type { OnActionClickFn } from '#/adapter/vxe-table';
@@ -6,6 +7,7 @@ import type { SystemDeptApi } from '#/api/system/dept';
 
 import { z } from '#/adapter/form';
 import { getDeptList } from '#/api/system/dept';
+import { getUserOptions } from '#/api/system/user';
 import { $t } from '#/locales';
 
 /**
@@ -39,11 +41,27 @@ export function useSchema(): VbenFormSchema[] {
       label: $t('system.dept.parentDept'),
     },
     {
-      component: 'Input',
+      component: 'ApiSelect',
       componentProps: {
-        maxLength: 64,
+        allowClear: true,
+        api: () => getUserOptions(),
+        class: 'w-full',
+        labelField: 'name',
+        // 下拉里带上所属部门，避免同名用户无法区分
+        labelFn: (item: Recordable<any>) => {
+          const dept = item.deptName ? `（${item.deptName}）` : '';
+          const disabled = item.disabled
+            ? `（${$t('system.dept.leaderDisabled')}）`
+            : '';
+          return `${item.name}${dept}${disabled}`;
+        },
+        optionFilterProp: 'label',
+        placeholder: $t('system.dept.leaderPlaceholder'),
+        showSearch: true,
+        valueField: 'id',
       },
-      fieldName: 'leader',
+      fieldName: 'leaderId',
+      help: $t('system.dept.leaderHelp'),
       label: $t('system.dept.leader'),
     },
     {
@@ -122,9 +140,15 @@ export function useColumns(
       width: 150,
     },
     {
-      field: 'leader',
+      field: 'leaderName',
+      formatter: ({ row }) => {
+        if (!row.leaderName) return $t('system.dept.leaderEmpty');
+        return row.leaderStatus === 0
+          ? `${row.leaderName}（${$t('system.dept.leaderDisabled')}）`
+          : row.leaderName;
+      },
       title: $t('system.dept.leader'),
-      width: 110,
+      width: 130,
     },
     {
       field: 'phone',

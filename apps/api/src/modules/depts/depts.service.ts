@@ -44,10 +44,14 @@ export class DeptsService {
     }
     const name = String(body?.name ?? '').trim();
     if (!name) throw new BadRequestException('部门名称不能为空');
+    const leaderId = body?.leaderId ? String(body.leaderId) : null;
+    await this.assertValidLeader(leaderId);
     const entity = this.repo.create({
       name,
       pid: body?.pid ?? null,
-      leader: body?.leader ?? null,
+      leaderId,
+      // 绑定用户后不再保留历史文本，避免两个来源展示不一致
+      leader: leaderId ? null : (body?.leader ?? null),
       phone: body?.phone ?? null,
       email: body?.email ?? null,
       status: Number(body?.status ?? 1),
@@ -93,9 +97,17 @@ export class DeptsService {
     if (!scope.all) {
       rows = rows.filter((row) => scope.deptIds.includes(row.id));
     }
+    const leaderMap = await this.buildLeaderMap(rows);
     const nodes = new Map<string, any>();
     for (const row of rows) {
-      nodes.set(row.id, { ...row, children: [] });
+      const leader = row.leaderId ? leaderMap.get(row.leaderId) : undefined;
+      nodes.set(row.id, {
+        ...row,
+        // 优先展示绑定用户的最新姓名，未绑定时回退到历史文本
+        leaderName: leader?.name ?? row.leader ?? null,
+        leaderStatus: leader?.status ?? null,
+        children: [],
+      });
     }
     const roots: any[] = [];
     for (const node of nodes.values()) {
@@ -146,6 +158,13 @@ export class DeptsService {
     }
     if (body?.status !== undefined) dept.status = Number(body.status);
     if (body?.leader !== undefined) dept.leader = body.leader || null;
+    if (body?.leaderId !== undefined) {
+      const leaderId = body.leaderId ? String(body.leaderId) : null;
+      await this.assertValidLeader(leaderId);
+      dept.leaderId = leaderId;
+      // 绑定用户后清空历史文本；解绑时两个字段一起清空，语义保持一致
+      dept.leader = null;
+    }
     if (body?.phone !== undefined) dept.phone = body.phone || null;
     if (body?.email !== undefined) dept.email = body.email || null;
     if (body?.remark !== undefined) dept.remark = body.remark || null;
@@ -204,5 +223,41 @@ export class DeptsService {
       visited.add(current);
       current = parentMap.get(current) ?? null;
     }
+  }
+
+  /**
+   * 校验负责人用户存在且处于启用状态。
+   *
+   * @param leaderId 负责人用户 ID，为空表示不设置负责人
+   */
+  private async assertValidLeader(leaderId: null | string): Promise<void> {
+    if (!leaderId) return;
+    const user = await this.userRepo.findOne({
+      where: { id: leaderId },
+      select: ['id', 'status'],
+    });
+    if (!user) throw new BadRequestException('负责人用户不存在');
+    if (user.status !== 1) {
+      throw new BadRequestException('负责人账号已停用，请选择启用状态的用户');
+    }
+  }
+
+  /**
+   * 批量查询部门负责人，避免树形渲染时逐行查库。
+   *
+   * @param rows 部门列表
+   */
+  private async buildLeaderMap(rows: DeptEntity[]) {
+    const ids = [
+      ...new Set(
+        rows.map((row) => row.leaderId).filter((id): id is string => !!id),
+      ),
+    ];
+    if (ids.length === 0) return new Map<string, UserEntity>();
+    const users = await this.userRepo.find({
+      where: { id: In(ids) },
+      select: ['id', 'name', 'status'],
+    });
+    return new Map(users.map((user) => [user.id, user]));
   }
 }

@@ -172,9 +172,25 @@ export class UsersController {
   }
 
   /**
+   * 用户下拉选项，供部门负责人选择器使用。
+   *
+   * 部门编辑也会用到，所以同时放行 `System:Dept:Edit`。
+   */
+  @ApiOperation({ summary: '用户下拉选项' })
+  @Get('options')
+  @Permissions('System:User:List', 'System:Dept:Edit')
+  async options(
+    @Query('keyword') keyword: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.users.options(keyword, user);
+  }
+
+  /* eslint-disable perfectionist/sort-classes -- `:id` 必须排在所有静态 GET 路由之后，否则会抢占 `list`、`options` 等路径 */
+  /**
    * 查询用户详情。
    *
-   * 必须放在 `list`、`export` 等静态路由之后，
+   * 必须放在 `list`、`export`、`options` 等静态路由之后，
    * 否则 `:id` 会先匹配到 `/system/user/list`。
    */
   @ApiOperation({ summary: '查询用户详情' })
@@ -183,6 +199,7 @@ export class UsersController {
   async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.users.detail(id, user);
   }
+  /* eslint-enable perfectionist/sort-classes */
 
   /** 删除用户，不能删除自己 */
   @ApiOperation({ summary: '删除用户' })

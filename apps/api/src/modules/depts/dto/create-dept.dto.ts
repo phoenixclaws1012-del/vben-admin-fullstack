@@ -22,12 +22,19 @@ export class CreateDeptDto implements CreateDeptInput {
   @MaxLength(128)
   email?: null | string;
 
-  /** 负责人 */
-  @ApiPropertyOptional({ nullable: true })
+  /** 负责人历史文本 */
+  @ApiPropertyOptional({ nullable: true, deprecated: true })
   @IsOptional()
   @IsString()
   @MaxLength(64)
   leader?: null | string;
+
+  /** 负责人用户 ID */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  leaderId?: null | string;
 
   /** 部门名称 */
   @ApiProperty({ example: '研发部' })
