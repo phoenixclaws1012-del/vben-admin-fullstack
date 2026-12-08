@@ -103,7 +103,12 @@
     "email": "联系邮箱",
     "sortSuccess": "排序已保存",
     "sortFailed": "排序保存失败",
-    "leaderMissingFilter": "只看负责人空缺"
+    "leaderMissingFilter": "只看负责人空缺",
+    "leaderLog": "变更记录",
+    "leaderLogTitle": "负责人变更记录",
+    "leaderLogEmpty": "暂无变更记录",
+    "leaderLogOperator": "操作人：{0}",
+    "leaderLogUnbind": "已解绑负责人"
   },
   "menu": {
     "list": "菜单列表",

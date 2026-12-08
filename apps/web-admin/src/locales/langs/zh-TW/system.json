@@ -103,7 +103,12 @@
     "email": "聯絡信箱",
     "sortSuccess": "排序已儲存",
     "sortFailed": "排序儲存失敗",
-    "leaderMissingFilter": "只看負責人空缺"
+    "leaderMissingFilter": "只看負責人空缺",
+    "leaderLog": "變更記錄",
+    "leaderLogTitle": "負責人變更記錄",
+    "leaderLogEmpty": "暫無變更記錄",
+    "leaderLogOperator": "操作人：{0}",
+    "leaderLogUnbind": "已解綁負責人"
   },
   "menu": {
     "list": "選單列表",

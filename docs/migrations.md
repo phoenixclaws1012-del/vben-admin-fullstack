@@ -20,6 +20,7 @@
 | `1796555100000-AddUserAvatar.ts` | 用户头像 | `sys_user.avatar` |
 | `1796555200000-BindDeptLeader.ts` | 部门负责人外键 | `sys_dept.leader_id` 及索引，按姓名回填 |
 | `1796555300000-TrimDemoData.ts` | 精简演示数据 | 只留 5 个部门、5 个用户，重绑负责人，清空测试日志 |
+| `1796555400000-DeptLeaderLog.ts` | 部门负责人变更记录 | 新增 `sys_dept_leader_log`，记录旧/新负责人与操作人 |
 
 ## 2. 新库初始化
 

@@ -10,6 +10,7 @@ import { In, Repository } from 'typeorm';
 
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { UserEntity } from '../users/user.entity';
+import { DeptLeaderLogEntity } from './dept-leader-log.entity';
 import { DeptEntity } from './dept.entity';
 import { CreateDeptDto } from './dto/create-dept.dto';
 import { UpdateDeptDto } from './dto/update-dept.dto';
@@ -24,6 +25,8 @@ export class DeptsService {
     private readonly repo: Repository<DeptEntity>,
     @InjectRepository(UserEntity)
     private readonly userRepo: Repository<UserEntity>,
+    @InjectRepository(DeptLeaderLogEntity)
+    private readonly leaderLogRepo: Repository<DeptLeaderLogEntity>,
     private readonly dataScope: DataScopeService,
   ) {}
 
@@ -58,7 +61,38 @@ export class DeptsService {
       remark: body?.remark ?? null,
       sort: Number(body?.sort ?? 0),
     });
-    return this.repo.save(entity);
+    const saved = await this.repo.save(entity);
+    if (saved.leaderId) {
+      // 新建即带负责人时也留一条记录，保证履历完整
+      await this.recordLeaderChange(
+        saved,
+        null,
+        null,
+        saved.leaderId,
+        operator,
+      );
+    }
+    return saved;
+  }
+
+  /**
+   * 查询部门的负责人变更记录，按时间倒序。
+   *
+   * @param id 部门 ID
+   * @param operator 当前登录用户，用于数据范围校验
+   * @param limit 最多返回条数
+   */
+  async leaderLogs(id: string, operator: AuthUser, limit = 50) {
+    const dept = await this.repo.findOne({ where: { id } });
+    if (!dept) throw new NotFoundException('部门不存在');
+    const scope = await this.dataScope.resolve(operator);
+    this.dataScope.assertDeptAccessible(scope, dept.id);
+    const take = Math.min(200, Math.max(1, Number(limit) || 50));
+    return this.leaderLogRepo.find({
+      order: { createTime: 'DESC' },
+      take,
+      where: { deptId: id },
+    });
   }
 
   /**
@@ -141,6 +175,7 @@ export class DeptsService {
   async update(id: string, body: UpdateDeptDto, operator: AuthUser) {
     const dept = await this.repo.findOne({ where: { id } });
     if (!dept) throw new NotFoundException('部门不存在');
+    const previousLeaderId = dept.leaderId ?? null;
     const scope = await this.dataScope.resolve(operator);
     this.dataScope.assertDeptAccessible(scope, dept.id);
     if (body?.name !== undefined) dept.name = String(body.name).trim();
@@ -169,7 +204,17 @@ export class DeptsService {
     if (body?.email !== undefined) dept.email = body.email || null;
     if (body?.remark !== undefined) dept.remark = body.remark || null;
     if (body?.sort !== undefined) dept.sort = Number(body.sort);
-    return this.repo.save(dept);
+    const saved = await this.repo.save(dept);
+    if ((saved.leaderId ?? null) !== previousLeaderId) {
+      await this.recordLeaderChange(
+        saved,
+        previousLeaderId,
+        null,
+        saved.leaderId ?? null,
+        operator,
+      );
+    }
+    return saved;
   }
 
   /**
@@ -259,5 +304,46 @@ export class DeptsService {
       select: ['id', 'name', 'status'],
     });
     return new Map(users.map((user) => [user.id, user]));
+  }
+  /**
+   * 写入一条负责人变更记录。
+   *
+   * 姓名按当前用户表落快照，用户改名或删除后历史仍然可读。
+   *
+   * @param dept 变更后的部门
+   * @param oldLeaderId 旧负责人 ID
+   * @param oldLeaderName 旧负责人姓名，为空时按 ID 反查
+   * @param newLeaderId 新负责人 ID
+   * @param operator 操作人
+   */
+  private async recordLeaderChange(
+    dept: DeptEntity,
+    oldLeaderId: null | string,
+    oldLeaderName: null | string,
+    newLeaderId: null | string,
+    operator: AuthUser,
+  ) {
+    const ids = [oldLeaderId, newLeaderId].filter((id): id is string => !!id);
+    const users =
+      ids.length > 0
+        ? await this.userRepo.find({ where: { id: In([...new Set(ids)]) } })
+        : [];
+    const nameMap = new Map(users.map((user) => [user.id, user.name]));
+    try {
+      await this.leaderLogRepo.insert({
+        deptId: dept.id,
+        deptName: dept.name,
+        oldLeaderId,
+        oldLeaderName: oldLeaderId
+          ? (oldLeaderName ?? nameMap.get(oldLeaderId) ?? null)
+          : null,
+        newLeaderId,
+        newLeaderName: newLeaderId ? (nameMap.get(newLeaderId) ?? null) : null,
+        operatorId: operator.id,
+        operatorName: operator.name,
+      });
+    } catch {
+      // 审计写入失败不应阻断业务，操作日志里仍有这次部门修改
+    }
   }
 }

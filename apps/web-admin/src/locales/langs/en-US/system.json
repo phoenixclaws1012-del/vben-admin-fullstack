@@ -102,7 +102,12 @@
     "email": "Email",
     "sortSuccess": "Order saved",
     "sortFailed": "Failed to save order",
-    "leaderMissingFilter": "Leader missing only"
+    "leaderMissingFilter": "Leader missing only",
+    "leaderLog": "Change history",
+    "leaderLogTitle": "Leader change history",
+    "leaderLogEmpty": "No changes yet",
+    "leaderLogOperator": "By {0}",
+    "leaderLogUnbind": "Leader unbound"
   },
   "menu": {
     "title": "Menu Management",

@@ -8,6 +8,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
@@ -33,6 +34,18 @@ export class DeptsController {
   @Post()
   async create(@Body() body: CreateDeptDto, @CurrentUser() user: AuthUser) {
     return this.depts.create(body, user);
+  }
+
+  /** 查询部门负责人变更记录 */
+  @ApiOperation({ summary: '查询部门负责人变更记录' })
+  @Get(':id/leader-logs')
+  @Permissions('System:Dept:List')
+  async leaderLogs(
+    @Param('id') id: string,
+    @Query('limit') limit: string | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.depts.leaderLogs(id, user, Number(limit));
   }
 
   /** 查询部门树 */

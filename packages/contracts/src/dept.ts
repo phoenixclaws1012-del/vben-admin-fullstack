@@ -59,3 +59,25 @@ export interface CreateDeptInput {
 
 /** 更新部门入参 */
 export type UpdateDeptInput = Partial<CreateDeptInput>;
+
+/** 部门负责人变更记录 */
+export interface SystemDeptLeaderLog {
+  /** 记录 ID */
+  id: string;
+  /** 部门 ID */
+  deptId: string;
+  /** 部门名称快照 */
+  deptName: string;
+  /** 旧负责人 ID，首次设置时为空 */
+  oldLeaderId: null | string;
+  /** 旧负责人姓名快照 */
+  oldLeaderName: null | string;
+  /** 新负责人 ID，解绑时为空 */
+  newLeaderId: null | string;
+  /** 新负责人姓名快照 */
+  newLeaderName: null | string;
+  /** 操作人姓名 */
+  operatorName: null | string;
+  /** 变更时间，ISO 字符串 */
+  createTime: string;
+}

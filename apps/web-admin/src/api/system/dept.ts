@@ -1,6 +1,7 @@
 import type {
   CreateDeptInput as CreateDeptContract,
   SystemDept as SystemDeptContract,
+  SystemDeptLeaderLog as SystemDeptLeaderLogContract,
   UpdateDeptInput as UpdateDeptContract,
 } from '@vben/contracts';
 
@@ -10,6 +11,7 @@ export namespace SystemDeptApi {
   export type SystemDept = SystemDeptContract;
   export type CreateDeptInput = CreateDeptContract;
   export type UpdateDeptInput = UpdateDeptContract;
+  export type SystemDeptLeaderLog = SystemDeptLeaderLogContract;
 }
 
 /**
@@ -18,6 +20,18 @@ export namespace SystemDeptApi {
 async function getDeptList() {
   return requestClient.get<Array<SystemDeptApi.SystemDept>>(
     '/system/dept/list',
+  );
+}
+
+/**
+ * 查询部门负责人变更记录
+ * @param id 部门 ID
+ * @param limit 最多返回条数
+ */
+async function getDeptLeaderLogs(id: string, limit = 50) {
+  return requestClient.get<Array<SystemDeptApi.SystemDeptLeaderLog>>(
+    `/system/dept/${id}/leader-logs`,
+    { params: { limit } },
   );
 }
 
@@ -55,4 +69,11 @@ async function sortDepts(items: Array<{ id: string; sort: number }>) {
   return requestClient.post('/system/dept/sort', { items });
 }
 
-export { createDept, deleteDept, getDeptList, sortDepts, updateDept };
+export {
+  createDept,
+  deleteDept,
+  getDeptLeaderLogs,
+  getDeptList,
+  sortDepts,
+  updateDept,
+};

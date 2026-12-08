@@ -190,6 +190,11 @@ export function useColumns(
             auth: 'System:Dept:Edit',
           },
           {
+            code: 'leaderLog',
+            text: $t('system.dept.leaderLog'),
+            auth: 'System:Dept:List',
+          },
+          {
             code: 'delete', // 默认的删除按钮
             auth: 'System:Dept:Delete',
             disabled: (row: SystemDeptApi.SystemDept) => {
@@ -197,6 +202,10 @@ export function useColumns(
             },
           },
         ],
+        props: {
+          menuCodes: ['leaderLog'],
+          mode: 'menu',
+        },
       },
       field: 'operation',
       fixed: 'right',
