@@ -513,5 +513,32 @@
     "refresh": "刷新",
     "title": "在线用户",
     "username": "登录账号"
+  },
+  "transfer": {
+    "title": "导入导出中心",
+    "list": "导入导出任务列表",
+    "kind": "类型",
+    "kindImport": "导入",
+    "kindExport": "导出",
+    "module": "模块",
+    "moduleUser": "用户",
+    "moduleOperationLog": "操作日志",
+    "moduleLoginLog": "登录日志",
+    "moduleDict": "字典",
+    "fileName": "文件名",
+    "total": "总条数",
+    "success": "成功",
+    "failed": "失败",
+    "status": "状态",
+    "statusSuccess": "成功",
+    "statusPartial": "部分成功",
+    "statusFailed": "失败",
+    "message": "结果说明",
+    "operator": "操作人",
+    "createTime": "时间",
+    "errorFile": "错误文件",
+    "downloadErrorFile": "下载错误文件",
+    "noErrorFile": "无错误文件",
+    "refresh": "刷新"
   }
 }

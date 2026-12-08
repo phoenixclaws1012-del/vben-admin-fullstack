@@ -3,6 +3,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
+import { TransferModule } from '../transfer/transfer.module';
 import { IpLocationService } from './ip-location.service';
 import { LogArchiveEntity } from './log-archive.entity';
 import { LogController } from './log.controller';
@@ -19,6 +20,7 @@ import { LoginLogService } from './login-log.service';
   imports: [
     TypeOrmModule.forFeature([LogArchiveEntity, LogEntity, LoginLogEntity]),
     DataScopeModule,
+    TransferModule,
   ],
   controllers: [LogController],
   providers: [

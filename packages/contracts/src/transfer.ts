@@ -1,0 +1,73 @@
+/** 任务类型：导入或导出 */
+export type TransferKind = 'export' | 'import';
+
+/** 任务所属模块 */
+export type TransferModule = 'dict' | 'loginLog' | 'operationLog' | 'user';
+
+/** 任务状态：成功、部分成功、失败 */
+export type TransferStatus = 'failed' | 'partial' | 'success';
+
+/** 导入导出任务记录 */
+export interface TransferTaskItem {
+  /** 主键 */
+  id: string;
+  /** 任务类型 */
+  kind: TransferKind;
+  /** 业务模块 */
+  module: TransferModule;
+  /** 文件名 */
+  fileName: string;
+  /** 总条数 */
+  total: number;
+  /** 成功条数 */
+  success: number;
+  /** 失败条数 */
+  failed: number;
+  /** 状态 */
+  status: TransferStatus;
+  /** 结果说明 */
+  message: null | string;
+  /** 是否有错误文件 */
+  hasErrorFile: boolean;
+  /** 操作人姓名 */
+  operatorName: null | string;
+  /** 创建时间 */
+  createTime: string;
+}
+
+/** 导入导出任务列表查询 */
+export interface TransferTaskListQuery {
+  /** 任务类型 */
+  kind?: TransferKind;
+  /** 业务模块 */
+  module?: TransferModule;
+  /** 任务状态 */
+  status?: TransferStatus;
+  /** 页码 */
+  page?: number;
+  /** 每页条数 */
+  pageSize?: number;
+}
+
+/** 导入导出任务分页结果 */
+export interface TransferTaskListResult {
+  items: TransferTaskItem[];
+  total: number;
+}
+
+/** 导入结果（现有接口返回结构） */
+export interface ImportTaskResult {
+  /** 总条数 */
+  total: number;
+  /** 成功条数 */
+  success: number;
+  /** 失败条数 */
+  failed: number;
+  /** 错误明细 */
+  errors?: Array<{
+    row: number;
+    message: string;
+    username?: string;
+    data?: Record<string, string>;
+  }>;
+}

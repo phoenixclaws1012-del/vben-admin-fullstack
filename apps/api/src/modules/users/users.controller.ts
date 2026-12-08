@@ -24,6 +24,7 @@ import { DataScopeService } from '../data-scope/data-scope.service';
 import { LogListQueryDto } from '../log/dto/log-list-query.dto';
 import { LogService } from '../log/log.service';
 import { MenuService } from '../menu/menu.service';
+import { TransferService } from '../transfer/transfer.service';
 import {
   BatchUserDeleteDto,
   BatchUserLeaderDeptsDto,
@@ -47,6 +48,7 @@ export class UsersController {
     private readonly menus: MenuService,
     private readonly dataScope: DataScopeService,
     private readonly logs: LogService,
+    private readonly transfers: TransferService,
   ) {}
 
   /** 批量删除用户 */
@@ -91,7 +93,14 @@ export class UsersController {
     @Query() query: UserListQueryDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.users.exportCsv(query, user);
+    const content = await this.users.exportCsv(query, user);
+    await this.transfers.recordExport({
+      content,
+      fileName: 'users.csv',
+      module: 'user',
+      operator: user,
+    });
+    return content;
   }
 
   /** 查询指定用户的操作历史 */
@@ -128,7 +137,28 @@ export class UsersController {
     if (!codes.includes('System:Role:Edit')) {
       throw new ForbiddenException('没有分配角色的权限');
     }
-    return this.users.importFile(file.buffer, file.originalname, user);
+    try {
+      const result = await this.users.importFile(
+        file.buffer,
+        file.originalname,
+        user,
+      );
+      const taskId = await this.transfers.recordImport({
+        fileName: file.originalname,
+        module: 'user',
+        operator: user,
+        result,
+      });
+      return { ...result, taskId };
+    } catch (error) {
+      await this.transfers.recordImportFailure({
+        fileName: file.originalname,
+        message: error instanceof Error ? error.message : String(error),
+        module: 'user',
+        operator: user,
+      });
+      throw error;
+    }
   }
 
   /** 下载用户导入模板 */

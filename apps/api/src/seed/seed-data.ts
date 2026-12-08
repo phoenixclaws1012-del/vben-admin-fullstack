@@ -452,6 +452,21 @@ export const MENU_SEED: MenuSeedNode[] = [
         ],
       },
       {
+        id: '214',
+        pid: '2',
+        name: 'SystemTransfer',
+        path: '/system/transfer',
+        component: '/system/transfer/list',
+        type: 'menu',
+        authCode: 'System:Transfer:List',
+        status: 1,
+        meta: {
+          icon: 'lucide:arrow-up-down',
+          order: 14,
+          title: 'system.transfer.title',
+        },
+      },
+      {
         id: '207',
         pid: '2',
         name: 'SystemLog',
@@ -555,6 +570,7 @@ const LIST_IDS = [
   '209',
   '212',
   '213',
+  '214',
 ];
 
 export const ROLE_SEED = [
@@ -590,6 +606,7 @@ export const ROLE_SEED = [
       '21302',
       '21303',
       '21304',
+      '214',
     ],
     dataScope: 1,
     deptIds: [],
@@ -811,5 +828,72 @@ export const JOB_SEED = [
     cron: '0 * * * *',
     status: 0,
     remark: '每小时刷新一次菜单缓存，默认停用',
+  },
+];
+
+/**
+ * 导入导出任务演示数据：覆盖成功、部分成功、失败与错误文件。
+ */
+export const TRANSFER_TASK_SEED = [
+  {
+    id: '44444444-4444-4444-8444-444444444401',
+    kind: 'import',
+    module: 'user',
+    fileName: 'users-1208.csv',
+    total: 12,
+    success: 11,
+    failed: 1,
+    status: 'partial',
+    message: '成功 11 条，失败 1 条',
+    errorFile:
+      '\uFEFF行号,账号,错误原因,原始数据\r\n13,zhangsan,部门不存在：测试中心,"{""登录账号"":""zhangsan"",""姓名"":""张三""}"\r\n',
+    operatorId: null,
+    operatorName: '叶明',
+    createTime: new Date('2026-12-08T09:20:00+08:00'),
+  },
+  {
+    id: '44444444-4444-4444-8444-444444444402',
+    kind: 'export',
+    module: 'operationLog',
+    fileName: 'operation-logs.csv',
+    total: 86,
+    success: 86,
+    failed: 0,
+    status: 'success',
+    message: '导出 86 条',
+    errorFile: null,
+    operatorId: null,
+    operatorName: '叶明',
+    createTime: new Date('2026-12-08T09:12:00+08:00'),
+  },
+  {
+    id: '44444444-4444-4444-8444-444444444403',
+    kind: 'import',
+    module: 'dict',
+    fileName: 'dict-data.csv',
+    total: 8,
+    success: 8,
+    failed: 0,
+    status: 'success',
+    message: '成功 8 条，失败 0 条',
+    errorFile: null,
+    operatorId: null,
+    operatorName: '叶明',
+    createTime: new Date('2026-12-08T08:55:00+08:00'),
+  },
+  {
+    id: '44444444-4444-4444-8444-444444444404',
+    kind: 'export',
+    module: 'user',
+    fileName: 'users.csv',
+    total: 24,
+    success: 24,
+    failed: 0,
+    status: 'success',
+    message: '导出 24 条',
+    errorFile: null,
+    operatorId: null,
+    operatorName: '叶明',
+    createTime: new Date('2026-12-08T08:40:00+08:00'),
   },
 ];

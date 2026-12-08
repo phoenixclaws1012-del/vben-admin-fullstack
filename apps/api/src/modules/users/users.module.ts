@@ -7,6 +7,7 @@ import { DeptEntity } from '../depts/dept.entity';
 import { LogModule } from '../log/log.module';
 import { MenuModule } from '../menu/menu.module';
 import { RoleEntity } from '../roles/role.entity';
+import { TransferModule } from '../transfer/transfer.module';
 import { UserEntity } from './user.entity';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
@@ -18,6 +19,7 @@ import { UsersService } from './users.service';
     LogModule,
     DataScopeModule,
     SystemConfigModule,
+    TransferModule,
   ],
   controllers: [UsersController],
   providers: [UsersService],

@@ -13,5 +13,6 @@ export type * from './notice';
 export type * from './online';
 export type * from './role';
 export type * from './timezone';
+export type * from './transfer';
 
 export type * from './user';

@@ -18,6 +18,7 @@ import { NoticeModule } from './modules/notice/notice.module';
 import { OnlineModule } from './modules/online/online.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { TimezoneModule } from './modules/timezone/timezone.module';
+import { TransferModule } from './modules/transfer/transfer.module';
 import { UsersModule } from './modules/users/users.module';
 import { RedisModule } from './redis/redis.module';
 import { SeedModule } from './seed/seed.module';
@@ -69,6 +70,7 @@ import { SeedModule } from './seed/seed.module';
     CacheModule,
     NoticeModule,
     JobModule,
+    TransferModule,
   ],
 })
 export class AppModule {}

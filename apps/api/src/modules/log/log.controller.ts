@@ -5,6 +5,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions, SkipWrap } from '../../common/decorators';
+import { TransferService } from '../transfer/transfer.service';
 import { LogListQueryDto } from './dto/log-list-query.dto';
 import { LoginLogListQueryDto } from './dto/login-log-list-query.dto';
 import { LogService } from './log.service';
@@ -20,6 +21,7 @@ export class LogController {
   constructor(
     private readonly logs: LogService,
     private readonly loginLogs: LoginLogService,
+    private readonly transfers: TransferService,
   ) {}
 
   /** 分页查询归档日志 */
@@ -58,7 +60,14 @@ export class LogController {
     @CurrentUser() user: AuthUser,
     @Req() request: { ip?: string },
   ) {
-    return this.logs.exportCsv(query, user, request.ip);
+    const content = await this.logs.exportCsv(query, user, request.ip);
+    await this.transfers.recordExport({
+      content,
+      fileName: 'operation-logs.csv',
+      module: 'operationLog',
+      operator: user,
+    });
+    return content;
   }
 
   /** 按当前筛选条件导出登录日志 CSV */
@@ -73,7 +82,14 @@ export class LogController {
     @CurrentUser() user: AuthUser,
     @Req() request: { ip?: string },
   ) {
-    return this.loginLogs.exportCsv(query, user, request.ip);
+    const content = await this.loginLogs.exportCsv(query, user, request.ip);
+    await this.transfers.recordExport({
+      content,
+      fileName: 'login-logs.csv',
+      module: 'loginLog',
+      operator: user,
+    });
+    return content;
   }
 
   /** 分页查询操作日志 */

@@ -513,5 +513,32 @@
     "refresh": "重新整理",
     "title": "線上使用者",
     "username": "登入帳號"
+  },
+  "transfer": {
+    "title": "匯入匯出中心",
+    "list": "匯入匯出任務列表",
+    "kind": "類型",
+    "kindImport": "匯入",
+    "kindExport": "匯出",
+    "module": "模組",
+    "moduleUser": "使用者",
+    "moduleOperationLog": "操作日誌",
+    "moduleLoginLog": "登入日誌",
+    "moduleDict": "字典",
+    "fileName": "檔名",
+    "total": "總筆數",
+    "success": "成功",
+    "failed": "失敗",
+    "status": "狀態",
+    "statusSuccess": "成功",
+    "statusPartial": "部分成功",
+    "statusFailed": "失敗",
+    "message": "結果說明",
+    "operator": "操作人",
+    "createTime": "時間",
+    "errorFile": "錯誤檔案",
+    "downloadErrorFile": "下載錯誤檔案",
+    "noErrorFile": "無錯誤檔案",
+    "refresh": "重新整理"
   }
 }

@@ -1,3 +1,5 @@
+import type { AuthUser } from '../../common/current-user.decorator';
+
 import {
   BadRequestException,
   Body,
@@ -16,9 +18,11 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions, SkipWrap } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
+import { TransferService } from '../transfer/transfer.service';
 import { DictService } from './dict.service';
 import { CreateDictDataDto } from './dto/create-dict-data.dto';
 import { CreateDictTypeDto } from './dto/create-dict-type.dto';
@@ -35,7 +39,10 @@ import { UpdateDictTypeDto } from './dto/update-dict-type.dto';
 @Controller('system/dict')
 @UseGuards(DataScopeGuard)
 export class SystemDictController {
-  constructor(private readonly dict: DictService) {}
+  constructor(
+    private readonly dict: DictService,
+    private readonly transfers: TransferService,
+  ) {}
 
   /** 校验字典编码是否已存在 */
   @ApiOperation({ summary: '校验字典编码是否存在' })
@@ -101,8 +108,15 @@ export class SystemDictController {
   @Permissions('System:Dict:List')
   @RequireGlobalScope()
   @SkipWrap()
-  async export() {
-    return this.dict.exportCsv();
+  async export(@CurrentUser() user: AuthUser) {
+    const content = await this.dict.exportCsv();
+    await this.transfers.recordExport({
+      content,
+      fileName: 'dict-export.csv',
+      module: 'dict',
+      operator: user,
+    });
+    return content;
   }
 
   /** 批量导入字典数据 */
@@ -113,12 +127,32 @@ export class SystemDictController {
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
   )
-  async import(@UploadedFile() file: Express.Multer.File | undefined) {
+  async import(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+  ) {
     if (!file) throw new BadRequestException('请选择 CSV 或 XLSX 文件');
     if (!/\.(csv|xlsx)$/i.test(file.originalname)) {
       throw new BadRequestException('仅支持 CSV 或 XLSX 文件，请先下载模板');
     }
-    return this.dict.importFile(file.buffer, file.originalname);
+    try {
+      const result = await this.dict.importFile(file.buffer, file.originalname);
+      const taskId = await this.transfers.recordImport({
+        fileName: file.originalname,
+        module: 'dict',
+        operator: user,
+        result,
+      });
+      return { ...result, taskId };
+    } catch (error) {
+      await this.transfers.recordImportFailure({
+        fileName: file.originalname,
+        message: error instanceof Error ? error.message : String(error),
+        module: 'dict',
+        operator: user,
+      });
+      throw error;
+    }
   }
 
   /** 下载字典导入模板 */
@@ -181,7 +215,10 @@ export class SystemDictController {
 @Controller('dict')
 @UseGuards(DataScopeGuard)
 export class DictController {
-  constructor(private readonly dict: DictService) {}
+  constructor(
+    private readonly dict: DictService,
+    private readonly transfers: TransferService,
+  ) {}
 
   /** 查询全部启用字典，按编码分组 */
   @ApiOperation({ summary: '查询全部启用字典' })

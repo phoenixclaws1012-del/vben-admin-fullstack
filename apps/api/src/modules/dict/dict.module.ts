@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
+import { TransferModule } from '../transfer/transfer.module';
 import { DictDataEntity } from './dict-data.entity';
 import { DictTypeEntity } from './dict-type.entity';
 import { DictController, SystemDictController } from './dict.controller';
@@ -11,6 +12,7 @@ import { DictService } from './dict.service';
   imports: [
     TypeOrmModule.forFeature([DictTypeEntity, DictDataEntity]),
     DataScopeModule,
+    TransferModule,
   ],
   controllers: [SystemDictController, DictController],
   providers: [DictService],

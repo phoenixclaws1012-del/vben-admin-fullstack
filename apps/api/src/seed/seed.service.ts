@@ -13,6 +13,7 @@ import { MenuEntity } from '../modules/menu/menu.entity';
 import { NoticeReadEntity } from '../modules/notice/notice-read.entity';
 import { NoticeEntity } from '../modules/notice/notice.entity';
 import { RoleEntity } from '../modules/roles/role.entity';
+import { TransferTaskEntity } from '../modules/transfer/transfer-task.entity';
 import { UserEntity } from '../modules/users/user.entity';
 import { RedisService } from '../redis/redis.service';
 import {
@@ -25,6 +26,7 @@ import {
   NOTICE_READ_SEED,
   NOTICE_SEED,
   ROLE_SEED,
+  TRANSFER_TASK_SEED,
   USER_SEED,
 } from './seed-data';
 
@@ -83,6 +85,8 @@ export class SeedService implements OnApplicationBootstrap {
     private readonly noticeReadRepo: Repository<NoticeReadEntity>,
     @InjectRepository(JobEntity)
     private readonly jobRepo: Repository<JobEntity>,
+    @InjectRepository(TransferTaskEntity)
+    private readonly transferRepo: Repository<TransferTaskEntity>,
     private readonly redis: RedisService,
   ) {}
 
@@ -96,6 +100,7 @@ export class SeedService implements OnApplicationBootstrap {
     await this.seedDicts();
     await this.seedNotices();
     await this.seedJobs();
+    await this.seedTransfers();
     await this.redis.del('cache:menu:all');
     const version = await this.redis.get('dict:version');
     if (!version) {
@@ -214,6 +219,15 @@ export class SeedService implements OnApplicationBootstrap {
       ROLE_SEED.map((item) => ({ ...item })) as unknown as RoleEntity[],
     );
     this.logger.log(`Seeded ${ROLE_SEED.length} roles`);
+  }
+
+  /** 导入导出任务为空时写入演示记录 */
+  private async seedTransfers() {
+    if ((await this.transferRepo.count()) > 0) return;
+    await this.transferRepo.save(
+      TRANSFER_TASK_SEED as unknown as TransferTaskEntity[],
+    );
+    this.logger.log(`Seeded ${TRANSFER_TASK_SEED.length} transfer tasks`);
   }
 
   /** 用户为空时写入用户种子，默认密码统一为 123456 */

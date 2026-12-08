@@ -191,3 +191,25 @@ test('通知公告与定时任务页面可用', async ({ page }) => {
     }
   }
 });
+
+test('导入导出中心：任务列表与错误文件入口可用', async ({ page }) => {
+  await login(page);
+  await page.goto('/system/transfer');
+  await expect(page.getByText('导入导出任务列表')).toBeVisible({
+    timeout: 30_000,
+  });
+
+  const row = page.locator('tr', { hasText: 'users-1208.csv' }).first();
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await expect(row.getByText('部分成功')).toBeVisible();
+  // 操作列是固定列，按文本定位下载入口
+  await expect(page.getByText('下载错误文件').first()).toBeVisible();
+
+  // 按类型筛选仍保留任务
+  await page.getByLabel('类型').first().click();
+  await page.getByText('导入', { exact: true }).last().click();
+  await page.locator('button', { hasText: '搜 索' }).first().click();
+  await expect(
+    page.locator('tr', { hasText: 'users-1208.csv' }).first(),
+  ).toBeVisible({ timeout: 15_000 });
+});

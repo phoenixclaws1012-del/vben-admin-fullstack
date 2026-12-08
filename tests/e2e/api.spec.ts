@@ -1,3 +1,5 @@
+import { Buffer } from 'node:buffer';
+
 import { expect, test } from 'playwright/test';
 
 const username = process.env.E2E_USERNAME ?? 'vben';
@@ -637,4 +639,96 @@ test('定时任务可创建、立即执行、记录日志并拒绝非法配置',
     headers,
   });
   expect(removed.ok()).toBeTruthy();
+});
+
+test('导入导出中心可查看任务并下载错误文件', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const response = await request.get(
+    '/api/system/transfer/list?page=1&pageSize=50',
+    { headers },
+  );
+  expect(response.ok()).toBeTruthy();
+  const body = await response.json();
+  expect(body.data.total).toBeGreaterThanOrEqual(4);
+  const partial = body.data.items.find(
+    (item: any) => item.id === '44444444-4444-4444-8444-444444444401',
+  );
+  expect(partial).toBeTruthy();
+  expect(partial.status).toBe('partial');
+  expect(partial.failed).toBe(1);
+  expect(partial.hasErrorFile).toBe(true);
+
+  const errorFile = await request.get(
+    `/api/system/transfer/${partial.id}/error-file`,
+    { headers },
+  );
+  expect(errorFile.ok()).toBeTruthy();
+  const text = await errorFile.text();
+  expect(text).toContain('行号');
+  expect(text).toContain('部门不存在');
+  // 错误文件不能带出用户初始密码
+  expect(text).not.toContain('初始密码');
+});
+
+test('导出用户后自动生成导出任务记录', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const exported = await request.get(
+    '/api/system/user/export?page=1&pageSize=5',
+    { headers },
+  );
+  expect(exported.ok()).toBeTruthy();
+
+  const list = await request.get(
+    '/api/system/transfer/list?kind=export&module=user&page=1&pageSize=5',
+    { headers },
+  );
+  expect(list.ok()).toBeTruthy();
+  const body = await list.json();
+  expect(body.data.items[0].fileName).toBe('users.csv');
+  expect(body.data.items[0].status).toBe('success');
+  expect(body.data.items[0].total).toBeGreaterThan(0);
+});
+
+test('导入用户失败时记录任务并生成脱敏错误文件', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const csv = [
+    '登录账号,姓名,初始密码,部门名称,角色编码,性别,状态,备注',
+    'e2e_import_fail,导入失败,E2e12345,不存在的部门,user,男,启用,',
+  ].join('\r\n');
+  const imported = await request.post('/api/system/user/import', {
+    headers,
+    multipart: {
+      file: {
+        buffer: Buffer.from(csv),
+        mimeType: 'text/csv',
+        name: 'e2e-users.csv',
+      },
+    },
+  });
+  expect(imported.ok()).toBeTruthy();
+  const importedBody = await imported.json();
+  expect(importedBody.data.total).toBe(1);
+  expect(importedBody.data.success).toBe(0);
+  expect(importedBody.data.failed).toBe(1);
+  expect(importedBody.data.taskId).toBeTruthy();
+
+  const list = await request.get(
+    '/api/system/transfer/list?kind=import&module=user&page=1&pageSize=5',
+    { headers },
+  );
+  const listBody = await list.json();
+  const task = listBody.data.items.find(
+    (item: any) => item.id === importedBody.data.taskId,
+  );
+  expect(task).toBeTruthy();
+  expect(task.status).toBe('failed');
+  expect(task.hasErrorFile).toBe(true);
+
+  const file = await request.get(`/api/system/transfer/${task.id}/error-file`, {
+    headers,
+  });
+  expect(file.ok()).toBeTruthy();
+  const text = await file.text();
+  expect(text).toContain('不存在的部门');
+  expect(text).not.toContain('E2e12345');
 });

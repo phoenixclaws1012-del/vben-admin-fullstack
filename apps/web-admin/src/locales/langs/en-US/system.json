@@ -511,5 +511,32 @@
     "refresh": "Refresh",
     "title": "Online Users",
     "username": "Account"
+  },
+  "transfer": {
+    "title": "Import / Export Center",
+    "list": "Transfer Tasks",
+    "kind": "Type",
+    "kindImport": "Import",
+    "kindExport": "Export",
+    "module": "Module",
+    "moduleUser": "Users",
+    "moduleOperationLog": "Operation Logs",
+    "moduleLoginLog": "Login Logs",
+    "moduleDict": "Dictionaries",
+    "fileName": "File",
+    "total": "Total",
+    "success": "Succeeded",
+    "failed": "Failed",
+    "status": "Status",
+    "statusSuccess": "Success",
+    "statusPartial": "Partial",
+    "statusFailed": "Failed",
+    "message": "Result",
+    "operator": "Operator",
+    "createTime": "Time",
+    "errorFile": "Error File",
+    "downloadErrorFile": "Download Error File",
+    "noErrorFile": "No Error File",
+    "refresh": "Refresh"
   }
 }

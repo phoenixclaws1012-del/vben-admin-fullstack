@@ -9,4 +9,5 @@ export * from './monitor';
 export * from './notice';
 export * from './online';
 export * from './role';
+export * from './transfer';
 export * from './user';
