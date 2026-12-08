@@ -11,7 +11,11 @@ import * as XLSX from 'xlsx';
 
 import { firstInt, firstString } from '../../common/query.util';
 import { RedisService } from '../../redis/redis.service';
-import { parseCsvAsync, serializeCsvAsync } from '../csv/csv-engine';
+import {
+  parseCsvAsync,
+  readCsvRows,
+  serializeCsvAsync,
+} from '../csv/csv-engine';
 import { DictDataEntity } from './dict-data.entity';
 import { DictTypeEntity } from './dict-type.entity';
 import { CreateDictDataDto } from './dto/create-dict-data.dto';
@@ -282,6 +286,24 @@ export class DictService {
   /* ------------------------------ 前台字典 ------------------------------ */
 
   /**
+   * 流式导入字典 CSV。
+   *
+   * 分块读取临时文件，累计到 501 行就停止并判定超限，不把整份文件
+   * 读进内存；表头校验与逐行写入复用 `importRows`。
+   *
+   * @param path 上传的 CSV 临时文件路径
+   */
+  async importCsvFile(path: string) {
+    const { rows, truncated } = await readCsvRows(path, { maxRows: 501 });
+    if (truncated) {
+      throw new BadRequestException(
+        '单次最多导入 500 条字典数据，请拆分文件后重试',
+      );
+    }
+    return this.importRows(rows);
+  }
+
+  /**
    * 批量导入字典数据（CSV 或 XLSX）。
    *
    * 字典类型必须已存在；同一字典编码下键值相同则更新，否则新增。
@@ -312,8 +334,7 @@ export class DictService {
     throw new BadRequestException('仅支持 CSV 或 XLSX 文件，请先下载模板');
   }
 
-  /** 字典导入模板 CSV，含一行示例 */
-  importTemplate() {
+  /** 字典导入模板 CSV，含一行示例 */ importTemplate() {
     const header = [
       '字典编码',
       '字典名称',

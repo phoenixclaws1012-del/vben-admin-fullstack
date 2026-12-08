@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { BadRequestException } from '@nestjs/common';
 
 import { UsersService } from './users.service';
@@ -137,6 +141,25 @@ describe('usersService import/export', () => {
     await expect(
       service.importCsv(Buffer.from('账号,姓名\r\na,b'), operator),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects a csv file with more than 200 data rows before full parse', async () => {
+    const { repo, service } = createService();
+    const dir = await mkdtemp(join(tmpdir(), 'vben-user-'));
+    const path = join(dir, 'oversized.csv');
+    try {
+      const lines = ['登录账号,姓名,初始密码,部门名称,角色编码,性别,状态,备注'];
+      for (let index = 0; index < 201; index += 1) {
+        lines.push(`user${index},用户${index},Abc12345,,,,启用,`);
+      }
+      await writeFile(path, lines.join('\r\n'), 'utf8');
+      await expect(service.importCsvFile(path, operator)).rejects.toThrow(
+        '单次最多导入 200 条用户',
+      );
+      expect(repo.createQueryBuilder).not.toHaveBeenCalled();
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
   });
 
   it('exports one column per header cell and keeps status/dept aligned', async () => {

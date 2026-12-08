@@ -7,11 +7,18 @@ import { existsSync } from 'node:fs';
 import { open, unlink } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { TextDecoder } from 'node:util';
 import { Worker as ThreadWorker } from 'node:worker_threads';
 
 import { Logger } from '@nestjs/common';
 
-import { countCsvRows, CSV_BOM, parseCsvText, serializeCsv } from './csv-core';
+import {
+  countCsvRows,
+  CSV_BOM,
+  CsvRowParser,
+  parseCsvText,
+  serializeCsv,
+} from './csv-core';
 
 /** 线程数上限，2C2G 机器按 2 条线程足够 */
 const MAX_POOL_SIZE = 4;
@@ -435,6 +442,62 @@ export async function openCsvStream(path: string): Promise<CsvFileStream> {
     }
   }
   return InlineCsvStream.open(path);
+}
+
+/** 读取 CSV 文件时每次读取的字节数 */
+const READ_CHUNK_BYTES = 64 * 1024;
+
+/** 流式读取 CSV 的结果 */
+export interface CsvFileRows {
+  /** 解析出的行，含表头 */
+  rows: string[][];
+  /** 数据行超过上限时为 true，rows 已截断到上限 */
+  truncated: boolean;
+}
+
+/**
+ * 流式读取 CSV 文件。
+ *
+ * 按 64KB 分块解码与解析，达到 `maxRows` 行后立即停止，不再读剩余
+ * 文件，避免超大文件整份进内存。UTF-8 多字节字符跨块由流式解码器处理。
+ *
+ * @param path 文件路径
+ * @param options maxRows 最多保留的行数（含表头）
+ */
+export async function readCsvRows(
+  path: string,
+  options: { maxRows: number },
+): Promise<CsvFileRows> {
+  const maxRows = Math.max(1, options.maxRows);
+  const handle = await open(path, 'r');
+  const parser = new CsvRowParser();
+  const decoder = new TextDecoder('utf-8');
+  const buffer = Buffer.alloc(READ_CHUNK_BYTES);
+  const rows: string[][] = [];
+  let truncated = false;
+  try {
+    while (true) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
+      if (bytesRead === 0) break;
+      const text = decoder.decode(buffer.subarray(0, bytesRead), {
+        stream: true,
+      });
+      rows.push(...parser.push(text));
+      if (rows.length > maxRows) {
+        truncated = true;
+        break;
+      }
+    }
+    if (!truncated) {
+      const tail = decoder.decode();
+      if (tail !== '') rows.push(...parser.push(tail));
+      rows.push(...parser.end());
+    }
+  } finally {
+    await handle.close();
+  }
+  if (rows.length > maxRows) truncated = true;
+  return { rows: rows.slice(0, maxRows), truncated };
 }
 
 /** 读取线程池指标，供服务监控展示 */

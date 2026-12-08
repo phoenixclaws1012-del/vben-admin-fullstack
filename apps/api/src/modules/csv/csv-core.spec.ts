@@ -1,9 +1,10 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
   countCsvRows,
+  CsvRowParser,
   escapeCsvCell,
   parseCsvText,
   serializeCsv,
@@ -13,6 +14,7 @@ import {
   countCsvRowsAsync,
   openCsvStream,
   parseCsvAsync,
+  readCsvRows,
   serializeCsvAsync,
 } from './csv-engine';
 
@@ -40,10 +42,25 @@ describe('csv-core', () => {
       '\uFEFFa,b\r\n1,"第一行\n第二行"\r\n"x""y",2\r\n',
     );
     expect(rows).toEqual([
-      ['\uFEFFa', 'b'],
+      ['a', 'b'],
       ['1', '第一行\n第二行'],
       ['x"y', '2'],
     ]);
+  });
+
+  it('分块解析保留跨块的引号、转义与 CRLF 状态', () => {
+    const parser = new CsvRowParser();
+    expect(parser.push('a,b\r')).toEqual([['a', 'b']]);
+    expect(parser.push('\n"x')).toEqual([]);
+    expect(parser.push('""y",2\r\n')).toEqual([['x"y', '2']]);
+    expect(parser.end()).toEqual([]);
+  });
+
+  it('分块解析只在首块去掉 BOM', () => {
+    const parser = new CsvRowParser();
+    expect(parser.push('\uFEFF账号')).toEqual([]);
+    expect(parser.push(',姓名\r\n')).toEqual([['账号', '姓名']]);
+    expect(parser.end()).toEqual([]);
   });
 
   it('解析丢弃全空行', () => {
@@ -97,6 +114,46 @@ describe('csv-engine', () => {
       expect(await stream.close()).toBe(3);
       const content = await readFile(path, 'utf8');
       expect(content).toBe('\uFEFF账号,姓名\r\na,张三\r\nb,李四\r\n');
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
+  });
+
+  it('流式读取 CSV 超过上限即截断，不读完整文件', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'vben-csv-'));
+    const path = join(dir, 'big.csv');
+    try {
+      const lines = ['账号,姓名'];
+      for (let index = 0; index < 300; index += 1) {
+        lines.push(`user${index},姓名${index}`);
+      }
+      await writeFile(path, `\uFEFF${lines.join('\r\n')}\r\n`, 'utf8');
+      const limited = await readCsvRows(path, { maxRows: 10 });
+      expect(limited.truncated).toBe(true);
+      expect(limited.rows).toHaveLength(10);
+      expect(limited.rows[0]).toEqual(['账号', '姓名']);
+
+      const all = await readCsvRows(path, { maxRows: 500 });
+      expect(all.truncated).toBe(false);
+      expect(all.rows).toHaveLength(301);
+      expect(all.rows[300]).toEqual(['user299', '姓名299']);
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
+  });
+
+  it('流式读取跨 64KB 分块的中文与引号内容', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'vben-csv-'));
+    const path = join(dir, 'chunk.csv');
+    try {
+      const padding = '注'.repeat(40_000);
+      const lines = ['账号,备注', `a,"${padding}"`, 'b,普通'];
+      await writeFile(path, `${lines.join('\r\n')}\r\n`, 'utf8');
+      const result = await readCsvRows(path, { maxRows: 10 });
+      expect(result.truncated).toBe(false);
+      expect(result.rows).toHaveLength(3);
+      expect(result.rows[1][1]).toBe(padding);
+      expect(result.rows[2]).toEqual(['b', '普通']);
     } finally {
       await rm(dir, { force: true, recursive: true });
     }

@@ -829,6 +829,34 @@ test('导入用户失败时记录任务并生成脱敏错误文件', async ({ re
   expect(text).not.toContain('E2e12345');
 });
 
+test('导入用户超过 200 条时任务失败并提示拆分', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const lines = ['登录账号,姓名,初始密码,部门名称,角色编码,性别,状态,备注'];
+  for (let index = 0; index < 201; index += 1) {
+    lines.push(`e2e_bulk_${index},批量${index},E2e12345,,,,启用,`);
+  }
+  const imported = await request.post('/api/system/user/import', {
+    headers,
+    multipart: {
+      file: {
+        buffer: Buffer.from(lines.join('\r\n')),
+        mimeType: 'text/csv',
+        name: 'e2e-bulk-users.csv',
+      },
+    },
+  });
+  expect(imported.ok()).toBeTruthy();
+  const importedBody = await imported.json();
+  const task = await waitTransferTask(
+    request,
+    headers,
+    importedBody.data.taskId,
+  );
+  expect(task.status).toBe('failed');
+  expect(task.message).toContain('单次最多导入 200 条用户');
+  expect(task.success).toBe(0);
+});
+
 test('敏感参数加密存储、明文查看与变更记录脱敏', async ({ request }) => {
   const headers = { Authorization: `Bearer ${token}` };
   const key = `e2e.secret.${Date.now()}`;

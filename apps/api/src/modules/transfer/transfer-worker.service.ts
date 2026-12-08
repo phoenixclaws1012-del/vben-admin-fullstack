@@ -160,18 +160,26 @@ export class TransferWorkerService
         return;
       }
       if (!task.filePath) throw new Error('导入临时文件不存在');
-      const buffer = await readFile(task.filePath);
+      // CSV 走流式读取，超限时只读到第 201/501 行即停止；XLSX 仍需整份交给解析库
+      const isCsv = task.fileName.toLowerCase().endsWith('.csv');
       if (task.module === 'user') {
-        const result = await this.users.importFile(
-          buffer,
-          task.fileName,
-          operator,
-        );
+        const result = isCsv
+          ? await this.users.importCsvFile(task.filePath, operator)
+          : await this.users.importFile(
+              await readFile(task.filePath),
+              task.fileName,
+              operator,
+            );
         await this.transfers.finishImport(task.id, result);
         return;
       }
       if (task.module === 'dict') {
-        const result = await this.dict.importFile(buffer, task.fileName);
+        const result = isCsv
+          ? await this.dict.importCsvFile(task.filePath)
+          : await this.dict.importFile(
+              await readFile(task.filePath),
+              task.fileName,
+            );
         await this.transfers.finishImport(task.id, result);
         return;
       }

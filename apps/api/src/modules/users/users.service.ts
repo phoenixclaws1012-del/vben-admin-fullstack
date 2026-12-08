@@ -19,7 +19,11 @@ import {
 } from '../../common/password-policy';
 import { firstBool, firstInt, firstString } from '../../common/query.util';
 import { SystemConfigService } from '../config/config.service';
-import { parseCsvAsync, serializeCsvAsync } from '../csv/csv-engine';
+import {
+  parseCsvAsync,
+  readCsvRows,
+  serializeCsvAsync,
+} from '../csv/csv-engine';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { DeptEntity } from '../depts/dept.entity';
 import { RoleEntity } from '../roles/role.entity';
@@ -351,6 +355,25 @@ export class UsersService {
   async importCsv(buffer: Buffer, operator: AuthUser) {
     const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
     const rows = await parseCsvAsync(text);
+    return this.importRows(rows, operator);
+  }
+
+  /**
+   * 流式导入用户 CSV。
+   *
+   * 分块读取临时文件，累计到 201 行就停止并判定超限，不把整份文件
+   * 读进内存；表头校验与逐行创建复用 `importRows`。
+   *
+   * @param path 上传的 CSV 临时文件路径
+   * @param operator 当前登录用户
+   */
+  async importCsvFile(path: string, operator: AuthUser) {
+    const { rows, truncated } = await readCsvRows(path, { maxRows: 201 });
+    if (truncated) {
+      throw new BadRequestException(
+        '单次最多导入 200 条用户，请拆分文件后重试',
+      );
+    }
     return this.importRows(rows, operator);
   }
 

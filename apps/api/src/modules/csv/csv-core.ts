@@ -43,6 +43,106 @@ export function serializeCsv(
 }
 
 /**
+ * 分块 CSV 行解析器。
+ *
+ * 用于大文件边读边解析：调用方按块 `push` 文本，解析器保留跨块的
+ * 引号、转义和 CRLF 状态，只返回已经完整的行，避免一次性持有整份文本。
+ */
+export class CsvRowParser {
+  /** 是否已处理过 BOM */
+  private bomHandled = false;
+
+  /** 当前单元格 */
+  private cell = '';
+
+  /** 引号内遇到 `"` 后等待下一个字符判断是否为转义 */
+  private pendingQuote = false;
+
+  /** 是否在引号内 */
+  private quoted = false;
+
+  /** 当前行 */
+  private row: string[] = [];
+
+  /** 上一块以 `\r` 结尾，下一块开头的 `\n` 需要吞掉 */
+  private skipLF = false;
+
+  /**
+   * 结束解析，返回最后一行（文件末尾没有换行时）。
+   */
+  end(): string[][] {
+    const rows: string[][] = [];
+    this.pendingQuote = false;
+    this.quoted = false;
+    if (this.cell !== '' || this.row.length > 0) this.flushRow(rows);
+    return rows;
+  }
+
+  /**
+   * 追加一块文本，返回本次解析出的完整行。
+   *
+   * @param chunk 文本块
+   */
+  push(chunk: string): string[][] {
+    const rows: string[][] = [];
+    for (let index = 0; index < chunk.length; index += 1) {
+      const char = chunk[index];
+      if (!this.bomHandled) {
+        this.bomHandled = true;
+        if (char === '\uFEFF') continue;
+      }
+      if (this.pendingQuote) {
+        this.pendingQuote = false;
+        if (char === '"') {
+          this.cell += '"';
+          continue;
+        }
+        this.quoted = false;
+      }
+      if (this.quoted) {
+        if (char === '"') {
+          this.pendingQuote = true;
+        } else {
+          this.cell += char;
+        }
+        continue;
+      }
+      if (char === '"') {
+        this.quoted = true;
+        this.skipLF = false;
+        continue;
+      }
+      if (char === ',') {
+        this.row.push(this.cell);
+        this.cell = '';
+        this.skipLF = false;
+        continue;
+      }
+      if (char === '\r' || char === '\n') {
+        if (char === '\n' && this.skipLF) {
+          this.skipLF = false;
+          continue;
+        }
+        this.flushRow(rows);
+        this.skipLF = char === '\r';
+        continue;
+      }
+      this.cell += char;
+      this.skipLF = false;
+    }
+    return rows;
+  }
+
+  /** 收尾当前行，空行丢弃 */
+  private flushRow(rows: string[][]) {
+    this.row.push(this.cell);
+    this.cell = '';
+    if (this.row.some((value) => value.trim() !== '')) rows.push(this.row);
+    this.row = [];
+  }
+}
+
+/**
  * 解析 CSV 文本，支持双引号包裹、转义双引号和单元格内换行。
  *
  * 全空行会被丢弃，避免文件末尾换行产生空记录。
@@ -50,43 +150,8 @@ export function serializeCsv(
  * @param text CSV 文本
  */
 export function parseCsvText(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i];
-    if (quoted) {
-      if (char === '"') {
-        if (text[i + 1] === '"') {
-          cell += '"';
-          i += 1;
-        } else {
-          quoted = false;
-        }
-      } else {
-        cell += char;
-      }
-      continue;
-    }
-    if (char === '"') {
-      quoted = true;
-    } else if (char === ',') {
-      row.push(cell);
-      cell = '';
-    } else if (char === '\n' || char === '\r') {
-      if (char === '\r' && text[i + 1] === '\n') i += 1;
-      row.push(cell);
-      if (row.some((value) => value.trim() !== '')) rows.push(row);
-      row = [];
-      cell = '';
-    } else {
-      cell += char;
-    }
-  }
-  row.push(cell);
-  if (row.some((value) => value.trim() !== '')) rows.push(row);
-  return rows;
+  const parser = new CsvRowParser();
+  return [...parser.push(text), ...parser.end()];
 }
 
 /**
