@@ -36,6 +36,7 @@ import Detail from './modules/detail.vue';
 import Form from './modules/form.vue';
 import History from './modules/history.vue';
 import ImportModalComponent from './modules/import-modal.vue';
+import ResetPassword from './modules/reset-password.vue';
 
 interface UserSearchFormValues extends Record<string, unknown> {
   createTime?: [Dayjs, Dayjs];
@@ -72,6 +73,11 @@ const [HistoryDrawer, historyDrawerApi] = useVbenDrawer({
 
 const [ImportModal, importModalApi] = useVbenModal({
   connectedComponent: ImportModalComponent,
+  destroyOnClose: true,
+});
+
+const [ResetPasswordModal, resetPasswordModalApi] = useVbenModal({
+  connectedComponent: ResetPassword,
   destroyOnClose: true,
 });
 
@@ -192,6 +198,10 @@ function onDelete(row: SystemUserApi.SystemUser) {
     .catch(() => {
       hideLoading();
     });
+}
+
+function onResetPassword(row: SystemUserApi.SystemUser) {
+  resetPasswordModalApi.setData(row).open();
 }
 
 function updateSelected(records: SystemUserApi.SystemUser[]) {
@@ -418,6 +428,7 @@ watch(inputSearchValue, (value) => {
 <template>
   <Page auto-content-height>
     <FormDrawer @success="onRefresh" />
+    <ResetPasswordModal @success="onRefresh" />
     <DetailDrawer @success="onRefresh" />
     <HistoryDrawer />
     <ImportModal @success="onRefresh" />
@@ -499,6 +510,12 @@ watch(inputSearchValue, (value) => {
                 },
               ]"
               :dropdown-actions="[
+                {
+                  text: $t('system.user.resetPassword'),
+                  icon: 'lucide:key-round',
+                  auth: ['System:User:ResetPwd'],
+                  onClick: () => onResetPassword(row),
+                },
                 {
                   text: $t('system.user.history'),
                   icon: 'lucide:history',

@@ -1,5 +1,6 @@
 export type * from './auth';
 export type * from './common';
+export type * from './config';
 export type * from './dept';
 export type * from './dict';
 export type * from './log';

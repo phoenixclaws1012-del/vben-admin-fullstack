@@ -13,6 +13,7 @@ import { LogService } from './log.service';
 /** 需要写入操作日志的模块路径 → 模块编码 */
 const MODULE_BY_PATH: Record<string, string> = {
   dept: 'dept',
+  config: 'config',
   dict: 'dict',
   log: 'log',
   menu: 'menu',

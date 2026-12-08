@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { SystemConfigModule } from '../config/config.module';
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { DeptEntity } from '../depts/dept.entity';
 import { LogModule } from '../log/log.module';
@@ -16,6 +17,7 @@ import { UsersService } from './users.service';
     MenuModule,
     LogModule,
     DataScopeModule,
+    SystemConfigModule,
   ],
   controllers: [UsersController],
   providers: [UsersService],

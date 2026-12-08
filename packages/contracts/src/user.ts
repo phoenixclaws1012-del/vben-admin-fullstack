@@ -38,8 +38,8 @@ export interface SystemUser {
 export interface CreateUserInput {
   /** 登录用户名；不传时后端自动生成 */
   username?: string;
-  /** 初始登录密码；至少 8 位且同时包含字母和数字，首次登录必须修改 */
-  password: string;
+  /** 初始登录密码；不传时按系统初始密码策略取固定值或随机生成 */
+  password?: string;
   /** 用户姓名 */
   name: string;
   /** 性别 */
@@ -54,6 +54,20 @@ export interface CreateUserInput {
   roles?: string[];
   /** 默认首页 */
   homePath?: string;
+}
+
+/** 创建用户结果；仅随机密码模式会返回一次性明文 */
+export interface CreateUserResult extends SystemUser {
+  /** 系统随机生成的初始密码，只在创建响应中出现一次 */
+  initialPassword?: string;
+}
+
+/** 重置密码结果；仅随机密码模式会返回一次性明文 */
+export interface ResetPasswordResult {
+  /** 是否由系统随机生成 */
+  generated: boolean;
+  /** 随机生成的密码，只展示一次 */
+  initialPassword?: string;
 }
 
 /** 更新用户入参 */

@@ -17,11 +17,17 @@ function createService() {
     canAccessUser: jest.fn().mockReturnValue(true),
     resolve: jest.fn().mockResolvedValue({ all: true }),
   };
+  const configs = {
+    assertPasswordStrength: jest.fn(),
+    initPasswordPolicy: jest.fn().mockResolvedValue({ forceChange: true }),
+    resolvePassword: jest.fn(),
+  };
   const service = new UsersService(
     repo as any,
     deptRepo as any,
     roleRepo as any,
     dataScope as any,
+    configs as any,
   );
   return { dataScope, deptRepo, repo, roleRepo, service };
 }

@@ -1,6 +1,8 @@
 import type {
   CreateUserInput as CreateUserContract,
+  CreateUserResult as CreateUserResultContract,
   OperationLog as OperationLogContract,
+  ResetPasswordResult as ResetPasswordResultContract,
   SystemUser as SystemUserContract,
   SystemUserLeaderDept as SystemUserLeaderDeptContract,
   SystemUserLeaderDeptImpact as SystemUserLeaderDeptImpactContract,
@@ -15,6 +17,8 @@ import { requestClient } from '#/api/request';
 export namespace SystemUserApi {
   export type SystemUser = SystemUserContract;
   export type CreateUserInput = CreateUserContract;
+  export type CreateUserResult = CreateUserResultContract;
+  export type ResetPasswordResult = ResetPasswordResultContract;
   export type UpdateUserInput = UpdateUserContract;
   export type UserListQuery = UserListQueryContract;
   export type UserOption = SystemUserOptionContract;
@@ -60,7 +64,23 @@ async function getUserList(
  * @param data 用户数据
  */
 async function createUser(data: SystemUserApi.CreateUserInput) {
-  return requestClient.post('/system/user', data);
+  return requestClient.post<SystemUserApi.CreateUserResult>(
+    '/system/user',
+    data,
+  );
+}
+
+/**
+ * 重置用户密码；不传密码时按系统策略取固定值或随机生成
+ *
+ * @param id 用户 ID
+ * @param password 新密码
+ */
+async function resetUserPassword(id: string, password?: string) {
+  return requestClient.post<SystemUserApi.ResetPasswordResult>(
+    `/system/user/${id}/reset-password`,
+    { password },
+  );
 }
 
 /**
@@ -195,5 +215,6 @@ export {
   getUserList,
   getUserOptions,
   importUsers,
+  resetUserPassword,
   updateUser,
 };

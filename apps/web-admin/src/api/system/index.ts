@@ -1,3 +1,4 @@
+export * from './config';
 export * from './dept';
 export * from './dict';
 export * from './log';

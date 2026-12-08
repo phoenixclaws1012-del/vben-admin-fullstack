@@ -17,6 +17,7 @@ import {
   PASSWORD_POLICY_MESSAGE,
 } from '../../common/password-policy';
 import { firstBool, firstInt, firstString } from '../../common/query.util';
+import { SystemConfigService } from '../config/config.service';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { DeptEntity } from '../depts/dept.entity';
 import { RoleEntity } from '../roles/role.entity';
@@ -41,6 +42,7 @@ export class UsersService {
     @InjectRepository(RoleEntity)
     private readonly roleRepo: Repository<RoleEntity>,
     private readonly dataScope: DataScopeService,
+    private readonly configs: SystemConfigService,
   ) {}
 
   /**
@@ -154,10 +156,13 @@ export class UsersService {
     if (await this.repo.findOne({ where: { username } })) {
       throw new BadRequestException('登录账号已存在');
     }
-    if (!body?.password) {
-      throw new BadRequestException('请设置初始密码');
-    }
-    const password = await bcrypt.hash(String(body.password), 10);
+    const resolved = await this.configs.resolvePassword(
+      'init',
+      body?.password,
+      username,
+    );
+    const password = await bcrypt.hash(resolved.password, 10);
+    const initPolicy = await this.configs.initPasswordPolicy('init');
     const roles = Array.isArray(body?.roles) ? body.roles : ['user'];
     await this.assertAssignableRoles(roles);
     await this.assertRoleAssignmentAllowed(roles, operator);
@@ -171,11 +176,15 @@ export class UsersService {
       remark: body?.remark ?? null,
       roles,
       homePath: body?.homePath ?? '/dashboard/workspace',
-      // 管理员设置的初始密码，用户首次登录后必须修改
-      mustChangePassword: true,
+      // 按参数配置决定是否要求首次登录改密
+      mustChangePassword: initPolicy.forceChange,
     });
     const saved = await this.repo.save(entity);
-    return this.toListItem(saved);
+    return {
+      ...this.toListItem(saved),
+      // 随机密码只在创建响应里出现一次
+      ...(resolved.generated ? { initialPassword: resolved.password } : {}),
+    };
   }
 
   /**
@@ -548,6 +557,42 @@ export class UsersService {
   }
 
   /**
+   * 管理员重置用户密码。
+   *
+   * 不传密码时按系统重置密码策略取固定值或随机生成；随机密码只在本次
+   * 响应中返回一次，之后无法再次查看。
+   *
+   * @param id 用户 ID
+   * @param password 调用方指定的新密码
+   * @param operator 当前操作人
+   */
+  async resetPassword(
+    id: string,
+    password: string | undefined,
+    operator: AuthUser,
+  ) {
+    const user = await this.repo.findOne({ where: { id } });
+    if (!user) throw new NotFoundException('用户不存在');
+    const scope = await this.dataScope.resolve(operator);
+    this.dataScope.assertUserAccessible(scope, user);
+
+    const resolved = await this.configs.resolvePassword(
+      'reset',
+      password,
+      user.username,
+    );
+    const policy = await this.configs.initPasswordPolicy('reset');
+    user.password = await bcrypt.hash(resolved.password, 10);
+    user.mustChangePassword = policy.forceChange;
+    await this.repo.save(user);
+
+    return {
+      generated: resolved.generated,
+      ...(resolved.generated ? { initialPassword: resolved.password } : {}),
+    };
+  }
+
+  /**
    * 将角色编码转换为角色名称，未知编码原样返回。
    *
    * @param codes 角色编码列表
@@ -603,9 +648,11 @@ export class UsersService {
       user.roles = body.roles;
     }
     if (body?.password) {
+      await this.configs.assertPasswordStrength(body.password, user.username);
       user.password = await bcrypt.hash(String(body.password), 10);
-      // 管理员重置密码后，用户下次登录必须自行修改
-      user.mustChangePassword = true;
+      // 管理员重置密码后，按参数配置决定是否要求下次登录改密
+      const resetPolicy = await this.configs.initPasswordPolicy('reset');
+      user.mustChangePassword = resetPolicy.forceChange;
     }
     if (body?.username && body.username !== user.username) {
       const exists = await this.repo.findOne({

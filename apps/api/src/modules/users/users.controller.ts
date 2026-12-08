@@ -30,6 +30,7 @@ import {
   BatchUserStatusDto,
 } from './dto/batch-user.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserListQueryDto } from './dto/user-list-query.dto';
 import { UsersService } from './users.service';
@@ -243,6 +244,23 @@ export class UsersController {
   async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.users.detail(id, user);
   }
+  /**
+   * 重置用户密码。
+   *
+   * 不传密码时按系统重置密码策略取固定值或随机生成；随机密码只在本次
+   * 响应中返回一次。
+   */
+  @ApiOperation({ summary: '重置用户密码' })
+  @Permissions('System:User:ResetPwd')
+  @Post(':id/reset-password')
+  async resetPassword(
+    @Param('id') id: string,
+    @Body() body: ResetPasswordDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.users.resetPassword(id, body?.password, user);
+  }
+
   /* eslint-enable perfectionist/sort-classes */
 
   /**

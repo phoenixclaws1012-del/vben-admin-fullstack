@@ -1,13 +1,15 @@
 <script lang="ts" setup>
+import type { SystemConfigApi } from '#/api';
 import type { SystemUserApi } from '#/api/system/user';
 
-import { computed, nextTick, ref } from 'vue';
+import { computed, h, nextTick, ref } from 'vue';
 
 import { useVbenDrawer } from '@vben/common-ui';
 
-import { Modal } from 'antdv-next';
+import { Alert, Modal } from 'antdv-next';
 
 import { useVbenForm } from '#/adapter/form';
+import { getPasswordPolicy } from '#/api';
 import { createUser, getUserLeaderDepts, updateUser } from '#/api/system/user';
 import { $t } from '#/locales';
 import { message } from '#/utils/message';
@@ -16,7 +18,20 @@ import { useFormSchema } from '../data';
 
 const emits = defineEmits(['success']);
 
+function getInitPasswordTip(mode: string) {
+  return mode === 'fixed'
+    ? $t('system.user.resetPasswordFixedTip')
+    : $t('system.user.initialPasswordTip');
+}
+
+function getInitPasswordHelp(mode: string) {
+  if (mode === 'fixed') return $t('system.user.resetPasswordFixedTip');
+  if (mode === 'random') return $t('system.user.initialPasswordTip');
+  return $t('system.user.passwordHelp');
+}
+
 const formData = ref<SystemUserApi.SystemUser>();
+const policy = ref<SystemConfigApi.PasswordPolicyResult>();
 
 const [Form, formApi] = useVbenForm({
   schema: useFormSchema(),
@@ -29,8 +44,8 @@ const [Drawer, drawerApi] = useVbenDrawer<null | SystemUserApi.SystemUser>({
     const { valid } = await formApi.validate();
     if (!valid) return;
     const values = await formApi.getValues();
-    if (!id.value && !values.password) {
-      message.warning($t('system.user.passwordRequired'));
+    if (!id.value && !values.password && policy.value?.init.mode === 'manual') {
+      message.warning($t('system.user.passwordPolicyManual'));
       return;
     }
     if (id.value) {
@@ -42,9 +57,20 @@ const [Drawer, drawerApi] = useVbenDrawer<null | SystemUserApi.SystemUser>({
       ? updateUser(id.value, normalizeUpdateValues(values))
       : createUser(normalizeCreateValues(values))
     )
-      .then(() => {
+      .then((result) => {
         emits('success');
         drawerApi.close();
+        const generated = (result as SystemUserApi.CreateUserResult)
+          ?.initialPassword;
+        if (generated) {
+          Modal.success({
+            content: h('div', [
+              h('p', $t('system.user.initialPasswordTip')),
+              h('div', { class: 'mt-2 font-mono text-base' }, generated),
+            ]),
+            title: $t('system.user.initialPassword'),
+          });
+        }
       })
       .catch(() => {
         drawerApi.unlock();
@@ -63,6 +89,15 @@ const [Drawer, drawerApi] = useVbenDrawer<null | SystemUserApi.SystemUser>({
         formData.value = undefined;
         id.value = undefined;
       }
+
+      policy.value = await getPasswordPolicy().catch(() => undefined);
+      const mode = policy.value?.init.mode ?? 'manual';
+      formApi.updateSchema([
+        {
+          fieldName: 'password',
+          help: getInitPasswordHelp(mode),
+        },
+      ]);
 
       // Wait for Vue to flush DOM updates (form fields mounted)
       await nextTick();
@@ -145,6 +180,13 @@ const getDrawerTitle = computed(() => {
 </script>
 <template>
   <Drawer :title="getDrawerTitle">
+    <Alert
+      v-if="!id && policy && policy.init.mode !== 'manual'"
+      class="mx-4 mb-3"
+      :message="getInitPasswordTip(policy.init.mode)"
+      show-icon
+      type="info"
+    />
     <Form />
   </Drawer>
 </template>

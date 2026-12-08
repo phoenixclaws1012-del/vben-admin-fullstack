@@ -23,6 +23,7 @@
 | `1796555400000-DeptLeaderLog.ts` | 部门负责人变更记录 | 新增 `sys_dept_leader_log`，记录旧/新负责人与操作人 |
 | `1796555500000-RoleScopeLog.ts` | 角色数据范围记录 | 新增 `sys_role_scope_log`，记录旧/新范围、部门列表与操作人 |
 | `1796555600000-MenuTrash.ts` | 菜单回收站 | 新增 `sys_menu_trash`，保存删除快照与角色权限，支持恢复 |
+| `1796555700000-SystemConfig.ts` | 系统参数 | 新增 `sys_config`，含唯一键与分类索引，内置项启动时补齐 |
 
 ## 2. 新库初始化
 

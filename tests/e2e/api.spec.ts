@@ -347,3 +347,62 @@ test('菜单删除进入回收站并可恢复', async ({ request }) => {
     await request.delete(`/api/system/menu/trash/${again.id}`, { headers });
   }
 });
+
+test('公开参数只返回白名单且不含敏感值', async ({ request }) => {
+  const response = await request.get('/api/system/config/public');
+  expect(response.ok()).toBeTruthy();
+  const body = await response.json();
+  expect(body.data['ui.table.pageSize']).toBeGreaterThan(0);
+  expect(body.data['user.initPassword.value']).toBeUndefined();
+  expect(body.data['user.resetPassword.value']).toBeUndefined();
+});
+
+test('参数列表对敏感值打码', async ({ request }) => {
+  const response = await request.get(
+    '/api/system/config/list?page=1&pageSize=50',
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  expect(response.ok()).toBeTruthy();
+  const body = await response.json();
+  const secret = body.data.items.find(
+    (item: any) => item.configKey === 'user.initPassword.value',
+  );
+  expect(secret).toBeTruthy();
+  expect(secret.configValue).toBe('');
+  expect(secret.hasValue).toBe(true);
+});
+
+test('参数可新增并删除，内置项不可删除', async ({ request }) => {
+  const key = `e2e.demo.flag${Date.now()}`;
+  const created = await request.post('/api/system/config', {
+    data: {
+      category: 'basic',
+      configKey: key,
+      configValue: 'true',
+      isPublic: true,
+      valueType: 'boolean',
+    },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(created.ok()).toBeTruthy();
+  const createdBody = await created.json();
+  expect(createdBody.data.configValue).toBe('true');
+
+  const removed = await request.delete(
+    `/api/system/config/${createdBody.data.id}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  expect(removed.ok()).toBeTruthy();
+
+  const list = await request.get('/api/system/config/list?page=1&pageSize=50', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const listBody = await list.json();
+  const builtin = listBody.data.items.find(
+    (item: any) => item.configKey === 'user.initPassword.value',
+  );
+  const denied = await request.delete(`/api/system/config/${builtin.id}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(denied.status()).toBe(400);
+});
