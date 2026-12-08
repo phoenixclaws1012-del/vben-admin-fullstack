@@ -53,9 +53,12 @@ async function waitTransferTask(
   taskId: string,
 ) {
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    const response = await request.get(`/api/system/transfer/${taskId}`, {
-      headers,
-    });
+    const response = await request.get(
+      `/api/system/transfer/detail/${taskId}`,
+      {
+        headers,
+      },
+    );
     expect(response.ok()).toBeTruthy();
     const body = await response.json();
     if (['failed', 'partial', 'success'].includes(body.data.status)) {

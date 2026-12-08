@@ -36,7 +36,7 @@ async function getTransferList(
  */
 async function getTransferTask(id: string) {
   return requestClient.get<SystemTransferApi.TransferTaskItem>(
-    `/system/transfer/${id}`,
+    `/system/transfer/detail/${id}`,
   );
 }
 

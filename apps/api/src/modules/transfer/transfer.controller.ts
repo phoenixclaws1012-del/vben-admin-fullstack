@@ -30,7 +30,7 @@ export class TransferController {
 
   /** 查询任务详情，供导入弹窗轮询 */
   @ApiOperation({ summary: '导入导出任务详情' })
-  @Get(':id')
+  @Get('detail/:id')
   @Permissions('System:Transfer:List')
   async detail(@Param('id') id: string) {
     return this.transfers.detail(id);
