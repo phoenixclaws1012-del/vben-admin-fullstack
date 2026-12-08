@@ -56,3 +56,116 @@ describe('menu service remove', () => {
     expect(roleRepo.save).not.toHaveBeenCalled();
   });
 });
+
+describe('menu service impact', () => {
+  const rows = [
+    {
+      authCode: 'System:Menu:List',
+      id: 'm1',
+      meta: { title: '系统管理' },
+      name: 'System',
+      pid: null,
+      type: 'catalog',
+    },
+    {
+      authCode: 'System:User:List',
+      id: 'm2',
+      meta: { title: '用户管理' },
+      name: 'SystemUser',
+      pid: 'm1',
+      type: 'menu',
+    },
+    {
+      authCode: 'System:User:Create',
+      id: 'm3',
+      meta: {},
+      name: 'SystemUserCreate',
+      pid: 'm2',
+      type: 'button',
+    },
+    {
+      authCode: 'System:Role:List',
+      id: 'm9',
+      meta: {},
+      name: 'SystemRole',
+      pid: null,
+      type: 'menu',
+    },
+  ];
+
+  /** 构造带用户仓储的服务实例 */
+  function createService() {
+    const repo = { find: jest.fn().mockResolvedValue(rows) };
+    const roleRepo = {
+      find: jest.fn().mockResolvedValue([
+        {
+          code: 'admin',
+          id: 'r1',
+          name: '管理员',
+          permissions: ['m1'],
+          status: 1,
+        },
+        { code: 'ops', id: 'r2', name: '运维', permissions: ['m3'], status: 1 },
+        {
+          code: 'user',
+          id: 'r3',
+          name: '普通用户',
+          permissions: ['m9'],
+          status: 1,
+        },
+        {
+          code: 'super',
+          id: 'r4',
+          name: '超级管理员',
+          permissions: ['*'],
+          status: 1,
+        },
+      ]),
+    };
+    const redis = { del: jest.fn(), getJson: jest.fn(), setJson: jest.fn() };
+    const userRepo = {
+      query: jest
+        .fn()
+        .mockResolvedValueOnce([
+          { count: 2, roleCode: 'admin' },
+          { count: 1, roleCode: 'ops' },
+          { count: 9, roleCode: 'super' },
+        ])
+        .mockResolvedValueOnce([{ count: 10 }]),
+    };
+    return new MenuService(
+      repo as any,
+      roleRepo as any,
+      redis as any,
+      userRepo as any,
+    );
+  }
+
+  it('汇总下级菜单、受影响角色与去重用户数', async () => {
+    const impact = await createService().impact('m1');
+
+    expect(impact.descendants.map((item) => item.id).toSorted()).toEqual([
+      'm2',
+      'm3',
+    ]);
+    expect(impact.roles.map((role) => role.code).toSorted()).toEqual([
+      'admin',
+      'ops',
+      'super',
+    ]);
+    expect(impact.roles.find((role) => role.code === 'super')?.reason).toBe(
+      'super',
+    );
+    expect(impact.roles.find((role) => role.code === 'ops')?.memberCount).toBe(
+      1,
+    );
+    expect(impact.userCount).toBe(10);
+    expect(impact.permissionCodes).toContain('System:User:Create');
+  });
+
+  it('菜单不存在时抛 404', async () => {
+    await expect(createService().impact('missing')).rejects.toThrow(
+      '菜单不存在',
+    );
+  });
+});

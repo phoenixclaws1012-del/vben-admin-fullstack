@@ -1,6 +1,7 @@
 import type {
   CreateMenuInput as CreateMenuContract,
   SystemMenu as SystemMenuContract,
+  SystemMenuImpact as SystemMenuImpactContract,
   UpdateMenuInput as UpdateMenuContract,
 } from '@vben/contracts';
 
@@ -18,6 +19,8 @@ export namespace SystemMenuApi {
   export const MenuTypes = MENU_TYPES;
 
   export type SystemMenu = SystemMenuContract;
+  /** 菜单变更影响分析结果 */
+  export type SystemMenuImpact = SystemMenuImpactContract;
   export type CreateMenuInput = CreateMenuContract;
   export type UpdateMenuInput = UpdateMenuContract;
 }
@@ -76,6 +79,16 @@ async function deleteMenu(id: string) {
 }
 
 /**
+ * 菜单变更影响分析：删除或改权限码前，查看受影响的角色与用户。
+ * @param id 菜单 ID
+ */
+async function getMenuImpact(id: string) {
+  return requestClient.get<SystemMenuApi.SystemMenuImpact>(
+    `/system/menu/${id}/impact`,
+  );
+}
+
+/**
  * 批量更新菜单排序（拖拽排序）
  * @param items 排序项
  */
@@ -86,6 +99,7 @@ async function sortMenus(items: Array<{ id: string; sort: number }>) {
 export {
   createMenu,
   deleteMenu,
+  getMenuImpact,
   getMenuList,
   isMenuNameExists,
   isMenuPathExists,

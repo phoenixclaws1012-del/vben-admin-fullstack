@@ -229,3 +229,29 @@ test('刷新令牌写入登录日志', async ({ request }) => {
     ),
   ).toBeTruthy();
 });
+
+test('菜单变更影响分析返回受影响角色与用户数', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const list = await request.get('/api/system/menu/list', { headers });
+  const listBody = await list.json();
+  const flat: any[] = [];
+  const walk = (nodes: any[]) => {
+    for (const node of nodes) {
+      flat.push(node);
+      if (node.children?.length) walk(node.children);
+    }
+  };
+  walk(listBody.data);
+  const target = flat.find((node) => node.children?.length);
+  expect(target).toBeTruthy();
+
+  const response = await request.get(`/api/system/menu/${target.id}/impact`, {
+    headers,
+  });
+  expect(response.ok()).toBeTruthy();
+  const body = await response.json();
+  expect(body.data.menu.id).toBe(target.id);
+  expect(body.data.roles.length).toBeGreaterThan(0);
+  expect(body.data.userCount).toBeGreaterThan(0);
+  expect(body.data.descendants.length).toBe(target.children.length);
+});

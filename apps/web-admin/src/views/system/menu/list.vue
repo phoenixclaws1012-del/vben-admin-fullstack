@@ -24,9 +24,15 @@ import { collectFlatOrderChanges, flattenTree } from '#/utils/tree-order';
 
 import { getMenuTypeOptions, useColumns } from './data';
 import Form from './modules/form.vue';
+import Impact from './modules/impact.vue';
 
 const [FormDrawer, formDrawerApi] = useVbenDrawer({
   connectedComponent: Form,
+  destroyOnClose: true,
+});
+
+const [ImpactDrawer, impactDrawerApi] = useVbenDrawer({
+  connectedComponent: Impact,
   destroyOnClose: true,
 });
 
@@ -185,6 +191,10 @@ function onActionClick({
       onEdit(row);
       break;
     }
+    case 'impact': {
+      impactDrawerApi.setData(row).open();
+      break;
+    }
     default: {
       break;
     }
@@ -226,6 +236,7 @@ function onDelete(row: SystemMenuApi.SystemMenu) {
 <template>
   <Page auto-content-height>
     <FormDrawer @success="onRefresh" />
+    <ImpactDrawer />
     <Grid>
       <template #toolbar-tools>
         <Button

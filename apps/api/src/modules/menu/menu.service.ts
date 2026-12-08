@@ -1,3 +1,5 @@
+import type { SystemMenuImpact } from '@vben/contracts';
+
 import type { MenuType } from './menu.entity';
 
 import { randomUUID } from 'node:crypto';
@@ -12,6 +14,7 @@ import { In, Repository } from 'typeorm';
 
 import { RedisService } from '../../redis/redis.service';
 import { RoleEntity } from '../roles/role.entity';
+import { UserEntity } from '../users/user.entity';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
 import { MenuEntity } from './menu.entity';
@@ -37,6 +40,8 @@ export class MenuService {
     @InjectRepository(RoleEntity)
     private readonly roleRepo: Repository<RoleEntity>,
     private readonly redis: RedisService,
+    @InjectRepository(UserEntity)
+    private readonly userRepo?: Repository<UserEntity>,
   ) {}
 
   /**
@@ -102,6 +107,88 @@ export class MenuService {
     const rows = await this.repo.find();
     await this.redis.setJson(CACHE_KEY, rows, 60);
     return rows;
+  }
+
+  /**
+   * 菜单变更影响分析。
+   *
+   * 汇总「删除该菜单会一并删掉哪些下级」「哪些角色会失去这个入口」
+   * 「这些角色下有多少用户」，用于删除或调整权限码前的影响预览。
+   *
+   * @param id 菜单 ID
+   */
+  async impact(id: string): Promise<SystemMenuImpact> {
+    const rows = await this.findAllCached();
+    const target = rows.find((item) => item.id === id);
+    if (!target) throw new NotFoundException('菜单不存在');
+
+    const childrenOf = new Map<string, MenuEntity[]>();
+    for (const row of rows) {
+      if (!row.pid) continue;
+      const list = childrenOf.get(row.pid) ?? [];
+      list.push(row);
+      childrenOf.set(row.pid, list);
+    }
+
+    const affected = [target];
+    const seen = new Set([target.id]);
+    for (let index = 0; index < affected.length; index++) {
+      const current = affected[index];
+      if (!current) continue;
+      for (const child of childrenOf.get(current.id) ?? []) {
+        if (seen.has(child.id)) continue;
+        seen.add(child.id);
+        affected.push(child);
+      }
+    }
+
+    const affectedIds = new Set(affected.map((item) => item.id));
+    const roles = await this.roleRepo.find();
+    const matched: SystemMenuImpact['roles'] = [];
+    for (const role of roles) {
+      const permissions = role.permissions ?? [];
+      const isSuper = role.code === 'super' || permissions.includes('*');
+      if (!isSuper && !permissions.some((item) => affectedIds.has(item))) {
+        continue;
+      }
+      matched.push({
+        code: role.code,
+        id: role.id,
+        memberCount: 0,
+        name: role.name,
+        reason: isSuper ? 'super' : 'explicit',
+        status: role.status as 0 | 1,
+      });
+    }
+
+    const counts = await this.countMembers(matched.map((role) => role.code));
+    for (const role of matched) {
+      role.memberCount = counts.get(role.code) ?? 0;
+    }
+
+    return {
+      descendants: affected
+        .filter((item) => item.id !== target.id)
+        .map((item) => ({
+          authCode: item.authCode,
+          id: item.id,
+          meta: item.meta,
+          name: item.name,
+          type: item.type,
+        })),
+      menu: {
+        authCode: target.authCode,
+        id: target.id,
+        meta: target.meta,
+        name: target.name,
+        type: target.type,
+      },
+      permissionCodes: affected
+        .map((item) => item.authCode)
+        .filter((code): code is string => Boolean(code)),
+      roles: matched,
+      userCount: await this.countUsers(matched.map((role) => role.code)),
+    };
   }
 
   /** 清除菜单缓存，菜单写操作后调用 */
@@ -329,6 +416,48 @@ export class MenuService {
     };
     walk(rootId);
     return result;
+  }
+
+  /**
+   * 统计角色编码对应的成员数。
+   *
+   * @param codes 角色编码
+   */
+  private async countMembers(codes: string[]) {
+    const counts = new Map<string, number>();
+    if (codes.length === 0 || !this.userRepo) return counts;
+    const rows: Array<{ count: number | string; roleCode: string }> =
+      await this.userRepo.query(
+        `SELECT t.role_code AS "roleCode", COUNT(*)::int AS "count"
+         FROM "sys_user" u
+         CROSS JOIN LATERAL jsonb_array_elements_text(u.roles) AS t(role_code)
+         WHERE t.role_code = ANY($1::text[])
+         GROUP BY t.role_code`,
+        [codes],
+      );
+    for (const row of rows) {
+      counts.set(row.roleCode, Number(row.count));
+    }
+    return counts;
+  }
+
+  /**
+   * 统计受影响的去重用户数。
+   *
+   * @param codes 角色编码
+   */
+  private async countUsers(codes: string[]) {
+    if (codes.length === 0 || !this.userRepo) return 0;
+    const rows: Array<{ count: number | string }> = await this.userRepo.query(
+      `SELECT COUNT(*)::int AS "count"
+       FROM "sys_user" u
+       WHERE EXISTS (
+         SELECT 1 FROM jsonb_array_elements_text(u.roles) AS t(role_code)
+         WHERE t.role_code = ANY($1::text[])
+       )`,
+      [codes],
+    );
+    return Number(rows[0]?.count ?? 0);
   }
 
   /**

@@ -130,3 +130,45 @@ export interface CreateMenuInput {
 
 /** 更新菜单入参 */
 export type UpdateMenuInput = Partial<CreateMenuInput>;
+
+/** 菜单变更影响中的角色条目 */
+export interface MenuImpactRole {
+  /** 角色 ID */
+  id: string;
+  /** 角色编码 */
+  code: string;
+  /** 角色名称 */
+  name: string;
+  /** 角色状态 */
+  status: Status;
+  /** 角色成员数 */
+  memberCount: number;
+  /** 命中原因：显式授权或超级管理员 */
+  reason: 'explicit' | 'super';
+}
+
+/** 菜单变更影响分析结果 */
+export interface SystemMenuImpact {
+  /** 被分析的菜单 */
+  menu: {
+    id: string;
+    name: string;
+    type: MenuType;
+    authCode: null | string;
+    meta: MenuMeta;
+  };
+  /** 会被一并删除的下级菜单 */
+  descendants: Array<{
+    id: string;
+    name: string;
+    type: MenuType;
+    authCode: null | string;
+    meta: MenuMeta;
+  }>;
+  /** 受影响角色 */
+  roles: MenuImpactRole[];
+  /** 去重后的受影响用户数 */
+  userCount: number;
+  /** 受影响的权限码（自身与下级） */
+  permissionCodes: string[];
+}

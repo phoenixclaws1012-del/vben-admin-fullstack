@@ -41,6 +41,15 @@ export class SystemMenuController {
     return this.menus.create(body);
   }
 
+  /** 菜单变更影响分析 */
+  @ApiOperation({ summary: '菜单变更影响分析' })
+  @Get(':id/impact')
+  @Permissions('System:Menu:List')
+  @RequireGlobalScope()
+  async impact(@Param('id') id: string) {
+    return this.menus.impact(id);
+  }
+
   /** 查询完整菜单树 */
   @ApiOperation({ summary: '查询完整菜单树' })
   @Get('list')

@@ -103,6 +103,11 @@ export function useColumns(
             auth: 'System:Menu:Create',
           },
           {
+            code: 'impact',
+            text: $t('system.menu.impact'),
+            auth: 'System:Menu:List',
+          },
+          {
             code: 'edit', // 默认的编辑按钮
             auth: 'System:Menu:Edit',
           },
@@ -117,7 +122,7 @@ export function useColumns(
       headerAlign: 'center',
       showOverflow: false,
       title: $t('system.menu.operation'),
-      width: 200,
+      width: 240,
     },
   ];
 }
