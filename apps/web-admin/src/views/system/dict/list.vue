@@ -13,6 +13,7 @@ import { Plus } from '@vben/icons';
 import { useDictStore } from '@vben/stores';
 
 import { Button, Modal } from 'antdv-next';
+import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
@@ -21,6 +22,7 @@ import {
   getDictTypeList,
   refreshDictCache,
 } from '#/api';
+import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
@@ -180,30 +182,38 @@ function refreshGrid() {
     <ImportModal @success="onImportSuccess" />
     <Grid :table-title="$t('system.dict.list')">
       <template #toolbar-tools>
-        <Button
-          v-access:code="'System:Dict:Create'"
-          @click="importModalApi.open()"
-        >
-          {{ $t('system.dict.import') }}
-        </Button>
-        <Button
-          v-access:code="'System:Dict:List'"
-          :loading="exporting"
-          @click="onExport"
-        >
-          {{ $t('system.dict.export') }}
-        </Button>
-        <Button v-access:code="'System:Dict:Edit'" @click="onRefreshCache">
-          {{ $t('system.dict.refreshCache') }}
-        </Button>
-        <Button
-          v-access:code="'System:Dict:Create'"
-          type="primary"
-          @click="onCreate"
-        >
-          <Plus class="size-5" />
-          {{ $t('ui.actionTitle.create', [$t('system.dict.name')]) }}
-        </Button>
+        <TableToolbar>
+          <template #buttons>
+            <Button v-access:code="'System:Dict:Edit'" @click="onRefreshCache">
+              {{ $t('system.dict.refreshCache') }}
+            </Button>
+            <Button
+              v-access:code="'System:Dict:Create'"
+              type="primary"
+              @click="onCreate"
+            >
+              <Plus class="size-5" />
+              {{ $t('ui.actionTitle.create', [$t('system.dict.name')]) }}
+            </Button>
+          </template>
+          <template #icons>
+            <VxeButton
+              v-access:code="'System:Dict:Create'"
+              circle
+              icon="vxe-icon-upload"
+              :title="$t('system.dict.import')"
+              @click="importModalApi.open()"
+            />
+            <VxeButton
+              v-access:code="'System:Dict:List'"
+              circle
+              icon="vxe-icon-download"
+              :loading="exporting"
+              :title="$t('system.dict.export')"
+              @click="onExport"
+            />
+          </template>
+        </TableToolbar>
       </template>
       <template #code="{ row }">
         <Button type="link" size="small" @click="onOpenData(row)">

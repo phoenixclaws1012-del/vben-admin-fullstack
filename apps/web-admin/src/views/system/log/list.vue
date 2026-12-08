@@ -14,9 +14,11 @@ import { ref } from 'vue';
 import { Page, useVbenDrawer } from '@vben/common-ui';
 
 import { Button, Modal, Tag } from 'antdv-next';
+import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { clearLogs, exportLogs, getLogList } from '#/api';
+import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
 import { downloadBlob } from '#/utils/download';
@@ -148,28 +150,35 @@ async function onExport() {
     <ArchiveLogDrawer />
     <Grid :table-title="$t('system.log.list')">
       <template #toolbar-tools>
-        <Button
-          v-access:code="'System:Log:List'"
-          :loading="exporting"
-          @click="onExport"
-        >
-          {{ $t('system.log.export') }}
-        </Button>
-        <Button
-          v-access:code="'System:Log:List'"
-          @click="loginLogDrawerApi.open()"
-        >
-          {{ $t('system.log.loginTitle') }}
-        </Button>
-        <Button
-          v-access:code="'System:Log:List'"
-          @click="archiveLogDrawerApi.open()"
-        >
-          {{ $t('system.log.archiveTitle') }}
-        </Button>
-        <Button v-access:code="'System:Log:Delete'" danger @click="onClear">
-          {{ $t('system.log.clear') }}
-        </Button>
+        <TableToolbar>
+          <template #buttons>
+            <Button
+              v-access:code="'System:Log:List'"
+              @click="loginLogDrawerApi.open()"
+            >
+              {{ $t('system.log.loginTitle') }}
+            </Button>
+            <Button
+              v-access:code="'System:Log:List'"
+              @click="archiveLogDrawerApi.open()"
+            >
+              {{ $t('system.log.archiveTitle') }}
+            </Button>
+            <Button v-access:code="'System:Log:Delete'" danger @click="onClear">
+              {{ $t('system.log.clear') }}
+            </Button>
+          </template>
+          <template #icons>
+            <VxeButton
+              v-access:code="'System:Log:List'"
+              circle
+              icon="vxe-icon-download"
+              :loading="exporting"
+              :title="$t('system.log.export')"
+              @click="onExport"
+            />
+          </template>
+        </TableToolbar>
       </template>
       <template #module="{ row }">
         <Tag color="blue">{{ getModuleLabel(row.module) }}</Tag>

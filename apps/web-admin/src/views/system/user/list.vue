@@ -24,6 +24,7 @@ import {
   getUserList,
   updateUser,
 } from '#/api';
+import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
 import { downloadBlob } from '#/utils/download';
@@ -369,41 +370,48 @@ watch(inputSearchValue, (value) => {
       <div class="w-5/6 ml-4">
         <Grid :table-title="$t('system.user.list')">
           <template #toolbar-tools>
-            <template v-if="selectedIds.length > 0">
-              <span class="mr-1 text-sm text-gray-500">
-                {{ $t('system.user.selectedCount', [selectedIds.length]) }}
-              </span>
-              <Dropdown v-access:code="'System:User:Edit'" :menu="batchMenu">
-                <Button class="mr-2">
-                  {{ $t('system.user.batchOperation') }}
+            <TableToolbar>
+              <template #buttons>
+                <template v-if="selectedIds.length > 0">
+                  <span class="text-sm text-gray-500">
+                    {{ $t('system.user.selectedCount', [selectedIds.length]) }}
+                  </span>
+                  <Dropdown
+                    v-access:code="'System:User:Edit'"
+                    :menu="batchMenu"
+                  >
+                    <Button>
+                      {{ $t('system.user.batchOperation') }}
+                    </Button>
+                  </Dropdown>
+                </template>
+                <Button
+                  v-access:code="'System:User:Create'"
+                  type="primary"
+                  @click="onCreate"
+                >
+                  <Plus class="size-5" />
+                  {{ $t('ui.actionTitle.create', [$t('system.user.name')]) }}
                 </Button>
-              </Dropdown>
-            </template>
-            <VxeButton
-              v-access:code="'System:User:Create'"
-              circle
-              class="mr-2"
-              icon="vxe-icon-upload"
-              :title="$t('system.user.import')"
-              @click="importModalApi.open()"
-            />
-            <VxeButton
-              v-access:code="'System:User:List'"
-              circle
-              class="mr-2"
-              icon="vxe-icon-download"
-              :loading="exporting"
-              :title="$t('system.user.export')"
-              @click="onExport"
-            />
-            <Button
-              v-access:code="'System:User:Create'"
-              type="primary"
-              @click="onCreate"
-            >
-              <Plus class="size-5" />
-              {{ $t('ui.actionTitle.create', [$t('system.user.name')]) }}
-            </Button>
+              </template>
+              <template #icons>
+                <VxeButton
+                  v-access:code="'System:User:Create'"
+                  circle
+                  icon="vxe-icon-upload"
+                  :title="$t('system.user.import')"
+                  @click="importModalApi.open()"
+                />
+                <VxeButton
+                  v-access:code="'System:User:List'"
+                  circle
+                  icon="vxe-icon-download"
+                  :loading="exporting"
+                  :title="$t('system.user.export')"
+                  @click="onExport"
+                />
+              </template>
+            </TableToolbar>
           </template>
           <template #action="{ row }">
             <VbenTableAction
