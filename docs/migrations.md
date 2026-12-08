@@ -27,6 +27,7 @@
 | `1796555800000-SysNotice.ts` | 通知公告 | 新增 `sys_notice`、`sys_notice_read`，唯一键 `(notice_id,user_id)` 保证已读幂等 |
 | `1796555900000-SysJob.ts` | 定时任务 | 新增 `sys_job`、`sys_job_log`，含处理器/状态/任务 ID 与时间索引 |
 | `1796556000000-SysTransferTask.ts` | 导入导出任务 | 新增 `sys_transfer_task`，记录类型/模块/成功失败条数/错误文件与操作人 |
+| `1796556100000-ConfigEncryption.ts` | 参数加密与审计 | `sys_config` 增加 `is_encrypted`；新增 `sys_config_log` 记录变更前后值与操作人 |
 
 ## 2. 新库初始化
 

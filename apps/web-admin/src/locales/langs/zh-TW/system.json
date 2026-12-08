@@ -365,7 +365,18 @@
     "viewSecret": "查看",
     "deleteConfirm": "確定刪除參數「{0}」嗎？此操作不可復原。",
     "isPublicYes": "是",
-    "isPublicNo": "否"
+    "isPublicNo": "否",
+    "changeLog": "變更記錄",
+    "logsTitle": "變更記錄 - {0}",
+    "logAction": "動作",
+    "actionCreate": "新增",
+    "actionUpdate": "修改",
+    "actionDelete": "刪除",
+    "oldValue": "變更前",
+    "newValue": "變更後",
+    "operator": "操作人",
+    "logIp": "IP",
+    "logTime": "時間"
   },
   "notice": {
     "title": "通知公告",

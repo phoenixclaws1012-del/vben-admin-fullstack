@@ -1,4 +1,11 @@
-import type { ConfigOptions, InitPasswordMode } from '@vben/contracts';
+import type {
+  ConfigLogAction,
+  ConfigLogItem,
+  ConfigOptions,
+  InitPasswordMode,
+} from '@vben/contracts';
+
+import type { AuthUser } from '../../common/current-user.decorator';
 
 import { randomInt } from 'node:crypto';
 
@@ -15,6 +22,12 @@ import { Repository } from 'typeorm';
 import { formatDateTime } from '../../common/date.util';
 import { firstInt, firstString } from '../../common/query.util';
 import { RedisService } from '../../redis/redis.service';
+import {
+  decryptSecret,
+  encryptSecret,
+  usingDevFallbackKey,
+} from './config-crypto.util';
+import { ConfigLogEntity } from './config-log.entity';
 import { ConfigEntity } from './config.entity';
 import { ConfigListQueryDto } from './dto/config-list-query.dto';
 import { CreateConfigDto } from './dto/create-config.dto';
@@ -27,7 +40,7 @@ const DEMO_INIT_PASSWORD =
     : (process.env.INIT_PASSWORD ?? 'Aa123456');
 
 /** 全量参数缓存键 */
-const CACHE_ALL = 'cache:config:all';
+const CACHE_ALL = 'cache:config:all:enc';
 
 /** 公开参数缓存键 */
 const CACHE_PUBLIC = 'cache:config:public';
@@ -261,6 +274,8 @@ export class SystemConfigService implements OnModuleInit {
   constructor(
     @InjectRepository(ConfigEntity)
     private readonly repo: Repository<ConfigEntity>,
+    @InjectRepository(ConfigLogEntity)
+    private readonly logsRepo: Repository<ConfigLogEntity>,
     private readonly redis: RedisService,
   ) {}
 
@@ -290,9 +305,10 @@ export class SystemConfigService implements OnModuleInit {
    * 创建参数。
    *
    * @param body 参数信息
-   * @param operator 操作人姓名，用于记录最后修改人
+   * @param operator 操作人
+   * @param ip 操作 IP
    */
-  async create(body: CreateConfigDto, operator?: string) {
+  async create(body: CreateConfigDto, operator?: AuthUser, ip?: string) {
     const configKey = String(body.configKey).trim();
     if (await this.repo.findOne({ where: { configKey } })) {
       throw new BadRequestException('配置键已存在');
@@ -300,7 +316,7 @@ export class SystemConfigService implements OnModuleInit {
     const valueType = body.valueType;
     const isSecret = valueType === 'secret';
     const rawValue = body.configValue ?? '';
-    const configValue = await this.normalizeValue(
+    const plainValue = await this.normalizeValue(
       configKey,
       valueType,
       rawValue,
@@ -311,17 +327,19 @@ export class SystemConfigService implements OnModuleInit {
     const entity = this.repo.create({
       category: body.category ?? 'basic',
       configKey,
-      configValue,
+      configValue: isSecret ? encryptSecret(plainValue) : plainValue,
       isBuiltin: false,
+      isEncrypted: isSecret,
       isPublic: body.isPublic ?? false,
       isSecret,
       options: body.options ?? null,
       remark: body.remark ?? null,
       sort: body.sort ?? 0,
-      updatedBy: operator ?? null,
+      updatedBy: operator?.name ?? operator?.username ?? null,
       valueType,
     });
     const saved = await this.repo.save(entity);
+    await this.writeLog(saved, 'create', null, plainValue, operator, ip);
     await this.invalidate();
     return this.toItem(saved);
   }
@@ -405,9 +423,37 @@ export class SystemConfigService implements OnModuleInit {
     return { items: rows.map((row) => this.toItem(row)), total };
   }
 
-  /** 启动时补齐缺失的内置参数，不覆盖已有值 */
+  /**
+   * 分页查询参数变更记录。
+   *
+   * @param configId 参数 ID
+   * @param page 页码
+   * @param pageSize 每页条数
+   */
+  async logList(configId: string, page = 1, pageSize = 20) {
+    const exists = await this.repo.findOne({ where: { id: configId } });
+    if (!exists) throw new NotFoundException('参数不存在');
+    const current = Math.max(1, firstInt(page, 1));
+    const size = Math.min(100, Math.max(1, firstInt(pageSize, 20)));
+    const [rows, total] = await this.logsRepo.findAndCount({
+      order: { createTime: 'DESC' },
+      skip: (current - 1) * size,
+      take: size,
+      where: { configId },
+    });
+    return { items: rows.map((row) => this.toLogItem(row)), total };
+  }
+
+  /** 启动时补齐内置参数，并把历史明文敏感值加密 */
   async onModuleInit() {
+    if (usingDevFallbackKey()) {
+      this.logger.warn(
+        'CONFIG_ENCRYPTION_KEY 未配置，开发环境使用内置兜底密钥；生产必须显式配置',
+      );
+    }
     await this.ensureBuiltins();
+    await this.validateEncryptionKey();
+    await this.encryptExistingSecrets();
   }
 
   /** 密码策略，新增/重置/改密共用 */
@@ -442,11 +488,21 @@ export class SystemConfigService implements OnModuleInit {
    * 删除参数；内置项禁止删除。
    *
    * @param id 参数 ID
+   * @param operator 操作人
+   * @param ip 操作 IP
    */
-  async remove(id: string) {
+  async remove(id: string, operator?: AuthUser, ip?: string) {
     const entity = await this.repo.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('参数不存在');
     if (entity.isBuiltin) throw new BadRequestException('内置参数不允许删除');
+    await this.writeLog(
+      entity,
+      'delete',
+      this.decryptValue(entity),
+      null,
+      operator,
+      ip,
+    );
     await this.repo.remove(entity);
     await this.invalidate();
     return { id };
@@ -498,7 +554,7 @@ export class SystemConfigService implements OnModuleInit {
     const entity = await this.repo.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('参数不存在');
     if (!entity.isSecret) throw new BadRequestException('该参数不是敏感值');
-    return { configValue: entity.configValue ?? '' };
+    return { configValue: this.decryptValue(entity) };
   }
 
   /**
@@ -506,11 +562,18 @@ export class SystemConfigService implements OnModuleInit {
    *
    * @param id 参数 ID
    * @param body 更新内容
-   * @param operator 操作人姓名
+   * @param operator 操作人
+   * @param ip 操作 IP
    */
-  async update(id: string, body: UpdateConfigDto, operator?: string) {
+  async update(
+    id: string,
+    body: UpdateConfigDto,
+    operator?: AuthUser,
+    ip?: string,
+  ) {
     const entity = await this.repo.findOne({ where: { id } });
     if (!entity) throw new NotFoundException('参数不存在');
+    const oldValue = this.decryptValue(entity);
 
     if (body.category !== undefined) entity.category = body.category;
     if (body.isPublic !== undefined) entity.isPublic = body.isPublic;
@@ -522,18 +585,28 @@ export class SystemConfigService implements OnModuleInit {
       // 敏感值留空表示不修改，避免前端拿不到明文时把值清空
       const keepSecret = entity.isSecret && body.configValue === '';
       if (!keepSecret) {
-        entity.configValue = await this.normalizeValue(
+        const plain = await this.normalizeValue(
           entity.configKey,
           entity.valueType,
           body.configValue,
           entity.options,
           { allowEmpty: !entity.isSecret },
         );
+        entity.configValue = entity.isSecret ? encryptSecret(plain) : plain;
+        entity.isEncrypted = entity.isSecret;
       }
     }
 
-    entity.updatedBy = operator ?? null;
+    entity.updatedBy = operator?.name ?? operator?.username ?? null;
     const saved = await this.repo.save(entity);
+    await this.writeLog(
+      saved,
+      'update',
+      oldValue,
+      this.decryptValue(saved),
+      operator,
+      ip,
+    );
     await this.invalidate();
     return this.toItem(saved);
   }
@@ -546,7 +619,7 @@ export class SystemConfigService implements OnModuleInit {
 
   /** 把存储的字符串转成前端需要的类型 */
   private castValue(row: ConfigEntity) {
-    const value = row.configValue ?? '';
+    const value = this.decryptValue(row);
     switch (row.valueType) {
       case 'boolean': {
         return value === 'true' || value === '1';
@@ -566,6 +639,36 @@ export class SystemConfigService implements OnModuleInit {
         return value;
       }
     }
+  }
+
+  /**
+   * 解密参数值，兼容历史明文。
+   *
+   * @param row 参数实体
+   */
+  private decryptValue(row: ConfigEntity): string {
+    if (!row.configValue) return '';
+    return row.isEncrypted || row.configValue.startsWith('enc:v1:')
+      ? decryptSecret(row.configValue)
+      : row.configValue;
+  }
+
+  /** 把历史明文敏感值迁移为密文，失败时拒绝启动，避免带病运行 */
+  private async encryptExistingSecrets() {
+    const rows = await this.repo.find({
+      where: { isEncrypted: false, isSecret: true },
+    });
+    const pending = rows.filter(
+      (row) => row.configValue && !row.configValue.startsWith('enc:v1:'),
+    );
+    if (pending.length === 0) return;
+    for (const row of pending) {
+      row.configValue = encryptSecret(row.configValue ?? '');
+      row.isEncrypted = true;
+    }
+    await this.repo.save(pending);
+    await this.invalidate();
+    this.logger.log(`Encrypted ${pending.length} secret configs`);
   }
 
   /** 补齐缺失的内置参数 */
@@ -606,19 +709,33 @@ export class SystemConfigService implements OnModuleInit {
     return chars.join('');
   }
 
-  /** 读取全量参数并缓存 60 秒 */
+  /**
+   * 读取全量参数并缓存 60 秒。
+   *
+   * 缓存里只放密文，读取时再解密，避免敏感值以明文进入 Redis。
+   */
   private async getMap(): Promise<Record<string, null | string>> {
-    const cached =
-      await this.redis.getJson<Record<string, null | string>>(CACHE_ALL);
-    if (cached) return cached;
-    const rows = await this.repo.find({
-      select: ['configKey', 'configValue'],
-    });
-    const map: Record<string, null | string> = {};
-    for (const row of rows) {
-      map[row.configKey] = row.configValue;
+    type CachedValue = { encrypted: boolean; value: null | string };
+    let stored =
+      await this.redis.getJson<Record<string, CachedValue>>(CACHE_ALL);
+    if (!stored) {
+      const rows = await this.repo.find({
+        select: ['configKey', 'configValue', 'isEncrypted'],
+      });
+      stored = {};
+      for (const row of rows) {
+        stored[row.configKey] = {
+          encrypted:
+            row.isEncrypted || Boolean(row.configValue?.startsWith('enc:v1:')),
+          value: row.configValue,
+        };
+      }
+      await this.redis.setJson(CACHE_ALL, stored, 60);
     }
-    await this.redis.setJson(CACHE_ALL, map, 60);
+    const map: Record<string, null | string> = {};
+    for (const [key, item] of Object.entries(stored)) {
+      map[key] = item.encrypted ? decryptSecret(item.value) : item.value;
+    }
     return map;
   }
 
@@ -702,5 +819,76 @@ export class SystemConfigService implements OnModuleInit {
       updatedBy: row.updatedBy,
       valueType: row.valueType,
     };
+  }
+
+  /**
+   * 变更记录列表项。
+   *
+   * @param row 记录实体
+   */
+  private toLogItem(row: ConfigLogEntity): ConfigLogItem {
+    return {
+      action: row.action as ConfigLogAction,
+      configId: row.configId,
+      configKey: row.configKey,
+      createTime: formatDateTime(row.createTime),
+      id: row.id,
+      ip: row.ip,
+      newValue: row.newValue,
+      oldValue: row.oldValue,
+      operatorName: row.operatorName,
+    };
+  }
+
+  /** 启动时校验密钥与已有密文匹配，避免运行中才暴露解密失败 */
+  private async validateEncryptionKey() {
+    const row = await this.repo.findOne({
+      where: { isEncrypted: true },
+    });
+    if (!row?.configValue) return;
+    try {
+      decryptSecret(row.configValue);
+    } catch {
+      throw new Error(
+        'CONFIG_ENCRYPTION_KEY 与已有参数密文不匹配，请恢复原密钥后再启动',
+      );
+    }
+  }
+
+  /**
+   * 写变更记录；敏感值打码，不落明文。
+   *
+   * @param config 参数实体
+   * @param action 动作
+   * @param oldValue 变更前明文
+   * @param newValue 变更后明文
+   * @param operator 操作人
+   * @param ip 操作 IP
+   */
+  private async writeLog(
+    config: ConfigEntity,
+    action: ConfigLogAction,
+    oldValue: null | string,
+    newValue: null | string,
+    operator?: AuthUser,
+    ip?: string,
+  ) {
+    const mask = (value: null | string) => {
+      if (value === null || value === undefined) return null;
+      if (config.isSecret) return value ? '******' : '';
+      return value.slice(0, 2000);
+    };
+    await this.logsRepo.save(
+      this.logsRepo.create({
+        action,
+        configId: config.id,
+        configKey: config.configKey,
+        ip: ip ?? null,
+        newValue: mask(newValue),
+        oldValue: mask(oldValue),
+        operatorId: operator?.id ?? null,
+        operatorName: operator?.name ?? operator?.username ?? null,
+      }),
+    );
   }
 }

@@ -363,7 +363,18 @@
     "viewSecret": "View",
     "deleteConfirm": "Delete parameter \"{0}\"? This cannot be undone.",
     "isPublicYes": "Yes",
-    "isPublicNo": "No"
+    "isPublicNo": "No",
+    "changeLog": "Change Log",
+    "logsTitle": "Change Log - {0}",
+    "logAction": "Action",
+    "actionCreate": "Create",
+    "actionUpdate": "Update",
+    "actionDelete": "Delete",
+    "oldValue": "Before",
+    "newValue": "After",
+    "operator": "Operator",
+    "logIp": "IP",
+    "logTime": "Time"
   },
   "notice": {
     "title": "Notices",

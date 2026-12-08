@@ -94,3 +94,34 @@ export interface PasswordPolicy {
   requireMixed: boolean;
   expireDays: number;
 }
+
+/** 参数变更动作 */
+export type ConfigLogAction = 'create' | 'delete' | 'update';
+
+/** 参数变更记录 */
+export interface ConfigLogItem {
+  /** 主键 */
+  id: string;
+  /** 参数 ID */
+  configId: string;
+  /** 参数键 */
+  configKey: string;
+  /** 动作 */
+  action: ConfigLogAction;
+  /** 变更前值，敏感值打码 */
+  oldValue: null | string;
+  /** 变更后值，敏感值打码 */
+  newValue: null | string;
+  /** 操作人姓名 */
+  operatorName: null | string;
+  /** 操作 IP */
+  ip: null | string;
+  /** 时间 */
+  createTime: string;
+}
+
+/** 参数变更记录分页结果 */
+export interface ConfigLogListResult {
+  items: ConfigLogItem[];
+  total: number;
+}

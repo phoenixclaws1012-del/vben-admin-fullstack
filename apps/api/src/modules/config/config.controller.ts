@@ -9,6 +9,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -37,8 +38,12 @@ export class SystemConfigController {
   @Post()
   @RequireGlobalScope()
   @UseGuards(DataScopeGuard)
-  async create(@Body() body: CreateConfigDto, @CurrentUser() user: AuthUser) {
-    return this.configs.create(body, user?.name ?? user?.username);
+  async create(
+    @Body() body: CreateConfigDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: { ip?: string },
+  ) {
+    return this.configs.create(body, user, request.ip);
   }
 
   /** 分页查询参数 */
@@ -49,6 +54,20 @@ export class SystemConfigController {
   @UseGuards(DataScopeGuard)
   async list(@Query() query: ConfigListQueryDto) {
     return this.configs.list(query);
+  }
+
+  /** 参数变更记录 */
+  @ApiOperation({ summary: '参数变更记录' })
+  @Get(':id/logs')
+  @Permissions('System:Config:List')
+  @RequireGlobalScope()
+  @UseGuards(DataScopeGuard)
+  async logs(
+    @Param('id') id: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.configs.logList(id, Number(page), Number(pageSize));
   }
 
   /** 密码策略与初始密码模式，供用户表单使用；不返回任何密码明文 */
@@ -77,8 +96,12 @@ export class SystemConfigController {
   @Permissions('System:Config:Delete')
   @RequireGlobalScope()
   @UseGuards(DataScopeGuard)
-  async remove(@Param('id') id: string) {
-    return this.configs.remove(id);
+  async remove(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() request: { ip?: string },
+  ) {
+    return this.configs.remove(id, user, request.ip);
   }
 
   /** 查看敏感参数明文，仅超管可用 */
@@ -101,7 +124,8 @@ export class SystemConfigController {
     @Param('id') id: string,
     @Body() body: UpdateConfigDto,
     @CurrentUser() user: AuthUser,
+    @Req() request: { ip?: string },
   ) {
-    return this.configs.update(id, body, user?.name ?? user?.username);
+    return this.configs.update(id, body, user, request.ip);
   }
 }

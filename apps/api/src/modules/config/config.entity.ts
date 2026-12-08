@@ -41,6 +41,10 @@ export class ConfigEntity {
   @Column({ name: 'is_builtin', type: 'boolean', default: false })
   isBuiltin!: boolean;
 
+  /** 值是否已加密存储（仅敏感项） */
+  @Column({ name: 'is_encrypted', type: 'boolean', default: false })
+  isEncrypted!: boolean;
+
   /** 是否可公开读取：公开项可下发给前端启动时使用 */
   @Column({ name: 'is_public', type: 'boolean', default: false })
   isPublic!: boolean;

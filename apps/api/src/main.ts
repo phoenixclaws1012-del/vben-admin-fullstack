@@ -44,6 +44,7 @@ async function bootstrap() {
       'REDIS_PASSWORD',
       'JWT_ACCESS_SECRET',
       'JWT_REFRESH_SECRET',
+      'CONFIG_ENCRYPTION_KEY',
     ];
     const placeholders = secretKeys.filter((key) =>
       String(config.get(key, '')).includes('CHANGE_ME'),
@@ -56,6 +57,9 @@ async function bootstrap() {
       String(config.get('JWT_REFRESH_SECRET'))
     ) {
       throw new Error('JWT_ACCESS_SECRET 与 JWT_REFRESH_SECRET 不能相同');
+    }
+    if (String(config.get('CONFIG_ENCRYPTION_KEY')).length < 32) {
+      throw new Error('CONFIG_ENCRYPTION_KEY 至少需要 32 位');
     }
   }
 

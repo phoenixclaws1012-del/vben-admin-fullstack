@@ -732,3 +732,78 @@ test('导入用户失败时记录任务并生成脱敏错误文件', async ({ re
   expect(text).toContain('不存在的部门');
   expect(text).not.toContain('E2e12345');
 });
+
+test('敏感参数加密存储、明文查看与变更记录脱敏', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const key = `e2e.secret.${Date.now()}`;
+  const created = await request.post('/api/system/config', {
+    data: {
+      category: 'basic',
+      configKey: key,
+      configValue: 'E2eSecret123',
+      valueType: 'secret',
+    },
+    headers,
+  });
+  expect(created.ok()).toBeTruthy();
+  const createdBody = await created.json();
+  const id = createdBody.data.id;
+  expect(createdBody.data.configValue).toBe('');
+  expect(createdBody.data.hasValue).toBe(true);
+
+  const secret = await request.get(`/api/system/config/${id}/secret`, {
+    headers,
+  });
+  expect(secret.ok()).toBeTruthy();
+  const secretBody = await secret.json();
+  expect(secretBody.data.configValue).toBe('E2eSecret123');
+
+  const updated = await request.put(`/api/system/config/${id}`, {
+    data: { configValue: 'E2eSecret456' },
+    headers,
+  });
+  expect(updated.ok()).toBeTruthy();
+
+  const logs = await request.get(`/api/system/config/${id}/logs`, {
+    headers,
+  });
+  expect(logs.ok()).toBeTruthy();
+  const logsBody = await logs.json();
+  expect(logsBody.data.total).toBeGreaterThanOrEqual(2);
+  const serialized = JSON.stringify(logsBody.data.items);
+  expect(serialized).not.toContain('E2eSecret123');
+  expect(serialized).not.toContain('E2eSecret456');
+  expect(serialized).toContain('******');
+
+  await request.delete(`/api/system/config/${id}`, { headers });
+});
+
+test('普通参数变更记录保留前后值', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const key = `e2e.plain.${Date.now()}`;
+  const created = await request.post('/api/system/config', {
+    data: {
+      category: 'basic',
+      configKey: key,
+      configValue: 'before-value',
+      valueType: 'string',
+    },
+    headers,
+  });
+  const createdBody = await created.json();
+  const id = createdBody.data.id;
+  await request.put(`/api/system/config/${id}`, {
+    data: { configValue: 'after-value' },
+    headers,
+  });
+  const logs = await request.get(`/api/system/config/${id}/logs`, {
+    headers,
+  });
+  const logsBody = await logs.json();
+  const items = logsBody.data.items;
+  const update = items.find((item: any) => item.action === 'update');
+  expect(update.oldValue).toBe('before-value');
+  expect(update.newValue).toBe('after-value');
+  expect(update.operatorName).toBeTruthy();
+  await request.delete(`/api/system/config/${id}`, { headers });
+});

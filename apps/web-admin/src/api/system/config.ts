@@ -1,5 +1,7 @@
 import type {
   ConfigListQuery as ConfigListQueryContract,
+  ConfigLogItem as ConfigLogItemContract,
+  ConfigLogListResult as ConfigLogListResultContract,
   CreateConfigInput as CreateConfigContract,
   InitPasswordPolicy,
   PasswordPolicy,
@@ -15,6 +17,8 @@ export namespace SystemConfigApi {
   export type CreateConfigInput = CreateConfigContract;
   export type UpdateConfigInput = UpdateConfigContract;
   export type ConfigListQuery = ConfigListQueryContract;
+  export type ConfigLogItem = ConfigLogItemContract;
+  export type ConfigLogListResult = ConfigLogListResultContract;
 
   /** 密码策略与初始密码模式 */
   export interface PasswordPolicyResult extends PasswordPolicy {
@@ -81,6 +85,22 @@ async function getConfigSecret(id: string) {
 }
 
 /**
+ * 获取参数变更记录
+ *
+ * @param id 参数 ID
+ * @param params 分页参数
+ */
+async function getConfigLogs(
+  id: string,
+  params?: { page?: number; pageSize?: number },
+) {
+  return requestClient.get<SystemConfigApi.ConfigLogListResult>(
+    `/system/config/${id}/logs`,
+    { params },
+  );
+}
+
+/**
  * 获取密码策略与初始密码模式，供用户表单使用
  */
 async function getPasswordPolicy() {
@@ -100,6 +120,7 @@ export {
   createConfig,
   deleteConfig,
   getConfigList,
+  getConfigLogs,
   getConfigSecret,
   getPasswordPolicy,
   getPublicConfigs,

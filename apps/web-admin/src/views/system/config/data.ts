@@ -90,7 +90,7 @@ export function useConfigColumns(): VxeTableGridColumns<SystemConfigApi.Config> 
       fixed: 'right',
       slots: { default: 'action' },
       title: $t('system.config.operation'),
-      width: 200,
+      width: 270,
     },
   ];
 }

@@ -37,16 +37,22 @@ const [Modal, modalApi] = useVbenModal<null | SystemConfigApi.Config>({
       (await formApi.getValues()) as SystemConfigApi.CreateConfigInput & {
         sort?: number;
       };
-    const payload = { ...values };
+    // 配置键与值类型创建后不可改，编辑时不能回传，否则会被 DTO 白名单拒绝
+    const editable: Partial<SystemConfigApi.CreateConfigInput> = { ...values };
+    delete editable.configKey;
+    delete editable.valueType;
     // 敏感值留空表示不修改，不能把已有值清空
-    if (formData.value?.id && formData.value.isSecret && !payload.configValue) {
-      delete payload.configValue;
+    if (
+      formData.value?.id &&
+      formData.value.isSecret &&
+      !editable.configValue
+    ) {
+      delete editable.configValue;
     }
     modalApi.lock();
     try {
-      await (formData.value?.id
-        ? updateConfig(formData.value.id, payload)
-        : createConfig(payload));
+      const id = formData.value?.id;
+      await (id ? updateConfig(id, editable) : createConfig(values));
       modalApi.close();
       emit('success');
     } finally {

@@ -19,9 +19,15 @@ import {
   useConfigGridFormSchema,
 } from './data';
 import Form from './modules/form.vue';
+import Logs from './modules/logs.vue';
 
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
+  destroyOnClose: true,
+});
+
+const [LogsModal, logsModalApi] = useVbenModal({
+  connectedComponent: Logs,
   destroyOnClose: true,
 });
 
@@ -62,6 +68,10 @@ function onCreate() {
   formModalApi.setData(null).open();
 }
 
+function onLogs(row: SystemConfigApi.Config) {
+  logsModalApi.setData(row).open();
+}
+
 function onEdit(row: SystemConfigApi.Config) {
   formModalApi.setData(row).open();
 }
@@ -100,6 +110,7 @@ function refreshGrid() {
 <template>
   <Page auto-content-height>
     <FormModal @success="refreshGrid" />
+    <LogsModal />
     <Grid :table-title="$t('system.config.list')">
       <template #toolbar-tools>
         <TableToolbar>
@@ -163,6 +174,9 @@ function refreshGrid() {
             @click="onViewSecret(row)"
           >
             {{ $t('system.config.viewSecret') }}
+          </Button>
+          <Button size="small" type="link" @click="onLogs(row)">
+            {{ $t('system.config.changeLog') }}
           </Button>
           <Button
             v-access:code="'System:Config:Edit'"

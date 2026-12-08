@@ -213,3 +213,16 @@ test('导入导出中心：任务列表与错误文件入口可用', async ({ pa
     page.locator('tr', { hasText: 'users-1208.csv' }).first(),
   ).toBeVisible({ timeout: 15_000 });
 });
+
+test('参数变更记录：入口与脱敏字段可见', async ({ page }) => {
+  await login(page);
+  await page.goto('/system/config');
+  await expect(page.getByText('参数列表')).toBeVisible({ timeout: 30_000 });
+
+  await page.getByText('变更记录').first().click();
+  await expect(page.getByText(/变更记录 - /).first()).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByText('变更前').first()).toBeVisible();
+  await expect(page.getByText('变更后').first()).toBeVisible();
+});
