@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   BadRequestException,
   ForbiddenException,
@@ -16,6 +18,7 @@ import { LoginLogService } from '../log/login-log.service';
 import { MenuService } from '../menu/menu.service';
 import { UserEntity } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
+import { SessionService } from './session.service';
 
 /** 登录后签发的一对令牌 */
 export interface TokenPair {
@@ -35,17 +38,13 @@ export class AuthService {
     return this.config.get('JWT_REFRESH_SECRET', 'refresh_token_secret');
   }
 
-  /** refresh token 在 Redis 中的保存时长，30 天 */
-  private get refreshTtl() {
-    return 60 * 60 * 24 * 30;
-  }
-
   constructor(
     private readonly users: UsersService,
     private readonly menus: MenuService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly redis: RedisService,
+    private readonly session: SessionService,
     @Optional() private readonly loginLogs?: LoginLogService,
   ) {}
 
@@ -84,7 +83,8 @@ export class AuthService {
       await bcrypt.hash(newPassword, 10),
       false,
     );
-    await this.redis.del(`auth:refresh:${userId}`);
+    // 改密后让该用户全部会话失效，其它设备需要重新登录
+    await this.session.revokeUser(userId);
   }
 
   /**
@@ -153,11 +153,23 @@ export class AuthService {
 
     // 登录成功清除该账号的失败计数
     await this.redis.del(accountKey);
-    const tokens = await this.signTokens(user);
-    await this.redis.set(
-      `auth:refresh:${user.id}`,
-      tokens.refreshToken,
-      this.refreshTtl,
+    const sid = randomUUID();
+    const tokens = await this.signTokens(user, sid);
+    if (!(await this.session.allowMultiDevice())) {
+      // 单设备模式：新登录踢掉旧会话
+      await this.session.revokeUser(user.id);
+    }
+    await this.session.create(
+      {
+        deptId: user.deptId,
+        ip,
+        name: user.name,
+        refreshToken: tokens.refreshToken,
+        userAgent,
+        userId: user.id,
+        username: user.username,
+      },
+      sid,
     );
     await this.recordLoginLog({
       username: user.username,
@@ -180,12 +192,14 @@ export class AuthService {
    */
   async logout(
     userId?: string,
-    user?: { name?: string; username?: string },
+    user?: { name?: string; username?: string; sid?: string },
     ip = 'unknown',
     userAgent = '',
   ) {
-    if (userId) {
-      await this.redis.del(`auth:refresh:${userId}`);
+    if (user?.sid) {
+      await this.session.revoke(user.sid);
+    } else if (userId) {
+      await this.session.revokeUser(userId);
     }
     if (userId) {
       await this.recordLoginLog({
@@ -235,13 +249,36 @@ export class AuthService {
       });
       throw new ForbiddenException('Forbidden Exception');
     }
-    const cached = await this.redis.get(`auth:refresh:${payload.sub}`);
-    if (!cached || cached !== refreshToken) {
+    const session = await this.session.get(payload.sid);
+    if (!session || session.userId !== payload.sub) {
+      await this.recordLoginLog({
+        username: payload.username,
+        userId: payload.sub,
+        status: 0,
+        message: '会话已失效',
+        ip,
+        userAgent,
+      });
+      throw new ForbiddenException('Forbidden Exception');
+    }
+    if (!this.session.isSameRefreshToken(session, refreshToken)) {
       await this.recordLoginLog({
         username: payload.username,
         userId: payload.sub,
         status: 0,
         message: '刷新令牌已失效',
+        ip,
+        userAgent,
+      });
+      throw new ForbiddenException('Forbidden Exception');
+    }
+    if (await this.session.isIdleExpired(session)) {
+      await this.session.revoke(session.sid);
+      await this.recordLoginLog({
+        username: payload.username,
+        userId: payload.sub,
+        status: 0,
+        message: '会话空闲超时',
         ip,
         userAgent,
       });
@@ -268,8 +305,9 @@ export class AuthService {
       ip,
       userAgent,
     });
+    await this.session.touch(session);
     // 与既有 mock 行为保持一致：复用同一个 refresh token，仅签发新的 access token
-    return this.signAccessToken(user);
+    return this.signAccessToken(user, session.sid);
   }
 
   /**
@@ -403,9 +441,10 @@ export class AuthService {
    * 签发 access token。
    *
    * @param user 用户实体
+   * @param sid 会话 ID
    */
-  private async signAccessToken(user: UserEntity) {
-    const payload = { sub: user.id, username: user.username };
+  private async signAccessToken(user: UserEntity, sid: string) {
+    const payload = { sub: user.id, username: user.username, sid };
     return this.jwt.signAsync(payload, {
       secret: this.config.get('JWT_ACCESS_SECRET', 'access_token_secret'),
       expiresIn: this.config.get('JWT_ACCESS_EXPIRES', '7d'),
@@ -416,17 +455,18 @@ export class AuthService {
    * 同时签发 access token 与 refresh token。
    *
    * @param user 用户实体
+   * @param sid 会话 ID
    */
-  private async signTokens(user: UserEntity): Promise<TokenPair> {
+  private async signTokens(user: UserEntity, sid: string): Promise<TokenPair> {
     const refreshToken = await this.jwt.signAsync(
-      { sub: user.id, username: user.username },
+      { sub: user.id, username: user.username, sid },
       {
         secret: this.refreshSecret,
         expiresIn: this.config.get('JWT_REFRESH_EXPIRES', '30d'),
       },
     );
     return {
-      accessToken: await this.signAccessToken(user),
+      accessToken: await this.signAccessToken(user, sid),
       refreshToken,
     };
   }

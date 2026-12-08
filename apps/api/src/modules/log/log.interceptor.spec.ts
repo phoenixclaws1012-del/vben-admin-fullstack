@@ -116,4 +116,38 @@ describe('logInterceptor', () => {
       path: '/system/log/clear',
     });
   });
+
+  it('记录缓存清理', async () => {
+    const next: CallHandler = { handle: () => of({ cleared: 1 }) };
+    interceptor
+      .intercept(
+        createContext('POST', '/api/system/cache/clear', { group: 'menu' }),
+        next,
+      )
+      .subscribe();
+    await flush();
+
+    expect(record.mock.calls[0]?.[0]).toMatchObject({
+      action: 'clear',
+      module: 'cache',
+      params: { group: 'menu' },
+    });
+  });
+
+  it('记录强制下线', async () => {
+    const next: CallHandler = { handle: () => of({ revoked: 1 }) };
+    interceptor
+      .intercept(
+        createContext('DELETE', '/api/system/online/session-1', {}),
+        next,
+      )
+      .subscribe();
+    await flush();
+
+    expect(record.mock.calls[0]?.[0]).toMatchObject({
+      action: 'forceLogout',
+      module: 'online',
+      path: '/system/online/session-1',
+    });
+  });
 });

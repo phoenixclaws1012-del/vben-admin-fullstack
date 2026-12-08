@@ -12,11 +12,13 @@ import { LogService } from './log.service';
 
 /** 需要写入操作日志的模块路径 → 模块编码 */
 const MODULE_BY_PATH: Record<string, string> = {
+  cache: 'cache',
   dept: 'dept',
   config: 'config',
   dict: 'dict',
   log: 'log',
   menu: 'menu',
+  online: 'online',
   role: 'role',
   user: 'user',
 };
@@ -200,9 +202,11 @@ export class LogInterceptor implements NestInterceptor {
    * @param path 去掉 /api 前缀的路径
    */
   private resolveAction(method: string, path: string): string {
-    if (method === 'DELETE') {
-      return path.endsWith('/clear') ? 'clear' : 'delete';
+    if (path.startsWith('/system/online') && method === 'DELETE') {
+      return 'forceLogout';
     }
+    if (path.endsWith('/clear')) return 'clear';
+    if (method === 'DELETE') return 'delete';
     if (method === 'POST') return 'create';
     return 'update';
   }

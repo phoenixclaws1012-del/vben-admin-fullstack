@@ -6,6 +6,7 @@ import { Repository } from 'typeorm';
 
 import { formatDateTime } from '../../common/date.util';
 import { firstInt, firstString } from '../../common/query.util';
+import { parseUserAgent } from '../../common/user-agent.util';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { LoginLogListQueryDto } from './dto/login-log-list-query.dto';
 import { IpLocationService } from './ip-location.service';
@@ -242,23 +243,6 @@ export class LoginLogService {
    * @param userAgent 原始 UA
    */
   private parseUserAgent(userAgent = '') {
-    const ua = userAgent;
-    let browser = '未知';
-    if (/Edg\//.test(ua)) browser = 'Edge';
-    else if (/OPR\//.test(ua)) browser = 'Opera';
-    else if (/Firefox\//.test(ua)) browser = 'Firefox';
-    else if (/Chrome\//.test(ua)) browser = 'Chrome';
-    else if (/Safari\//.test(ua)) browser = 'Safari';
-    else if (/curl\//i.test(ua)) browser = 'curl';
-
-    let os = '未知';
-    if (/Windows NT 10/.test(ua)) os = 'Windows 10/11';
-    else if (/Windows NT/.test(ua)) os = 'Windows';
-    else if (/Android/.test(ua)) os = 'Android';
-    else if (/iPhone|iPad|iPod/.test(ua)) os = 'iOS';
-    else if (/Mac OS X/.test(ua)) os = 'macOS';
-    else if (/Linux/.test(ua)) os = 'Linux';
-
-    return { browser, os };
+    return parseUserAgent(userAgent);
   }
 }

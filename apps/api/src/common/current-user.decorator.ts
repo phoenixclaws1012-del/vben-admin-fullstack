@@ -14,6 +14,8 @@ export interface AuthUser {
   roles: string[];
   /** 是否必须先修改初始密码 */
   mustChangePassword?: boolean;
+  /** 当前登录会话 ID，用于登出与强制下线 */
+  sid?: string;
   /** 登录后的默认首页 */
   homePath?: string;
 }

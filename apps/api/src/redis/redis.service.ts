@@ -42,6 +42,15 @@ export class RedisService implements OnModuleDestroy {
   }
 
   /**
+   * 判断键是否存在。
+   *
+   * @param key 缓存键
+   */
+  async exists(key: string): Promise<boolean> {
+    return (await this.client.exists(key)) === 1;
+  }
+
+  /**
    * 设置键的过期时间（秒）。
    *
    * @param key 缓存键
@@ -76,6 +85,37 @@ export class RedisService implements OnModuleDestroy {
   }
 
   /**
+   * 删除 Hash 中的字段。
+   *
+   * @param key 缓存键
+   * @param fields 字段名
+   */
+  async hdel(key: string, ...fields: string[]) {
+    if (fields.length > 0) {
+      await this.client.hdel(key, ...fields);
+    }
+  }
+
+  /**
+   * 读取整个 Hash。
+   *
+   * @param key 缓存键
+   */
+  async hgetall(key: string): Promise<Record<string, string>> {
+    return this.client.hgetall(key);
+  }
+
+  /**
+   * 写入 Hash 字段。
+   *
+   * @param key 缓存键
+   * @param values 字段与值
+   */
+  async hset(key: string, values: Record<string, number | string>) {
+    await this.client.hset(key, values);
+  }
+
+  /**
    * 原子自增。
    *
    * @param key 缓存键
@@ -84,9 +124,74 @@ export class RedisService implements OnModuleDestroy {
     return this.client.incr(key);
   }
 
+  /**
+   * 读取 Redis INFO，解析为键值对。
+   *
+   * @param section 可选分区，如 `memory`
+   */
+  async info(section?: string): Promise<Record<string, string>> {
+    const text = section
+      ? await this.client.info(section)
+      : await this.client.info();
+    const result: Record<string, string> = {};
+    for (const line of text.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const index = trimmed.indexOf(':');
+      if (index <= 0) continue;
+      result[trimmed.slice(0, index)] = trimmed.slice(index + 1);
+    }
+    return result;
+  }
+
   /** 应用关闭时释放 Redis 连接 */
   async onModuleDestroy() {
     await this.client.quit().catch(() => undefined);
+  }
+
+  /** Ping 一次 Redis，返回耗时毫秒；失败抛出异常 */
+  async ping(): Promise<number> {
+    const startedAt = Date.now();
+    await this.client.ping();
+    return Date.now() - startedAt;
+  }
+
+  /**
+   * 把成员加入集合。
+   *
+   * @param key 缓存键
+   * @param members 成员
+   */
+  async sadd(key: string, ...members: string[]) {
+    if (members.length > 0) {
+      await this.client.sadd(key, ...members);
+    }
+  }
+
+  /**
+   * 按模式扫描键。
+   *
+   * SCAN 可能返回重复键，这里统一去重；达到上限后停止，避免大库拖垮接口。
+   *
+   * @param pattern 匹配模式，如 `cache:menu:*`
+   * @param limit 最多返回多少个键
+   */
+  async scanKeys(pattern: string, limit = 5000): Promise<string[]> {
+    const keys = new Set<string>();
+    let cursor = '0';
+    do {
+      const [next, batch] = await this.client.scan(
+        cursor,
+        'MATCH',
+        pattern,
+        'COUNT',
+        200,
+      );
+      cursor = next;
+      for (const key of batch) keys.add(key);
+      if (keys.size >= limit) break;
+    } while (cursor !== '0');
+    return [...keys].slice(0, limit);
   }
 
   /**
@@ -111,5 +216,71 @@ export class RedisService implements OnModuleDestroy {
    */
   async setJson(key: string, value: unknown, ttlSeconds?: number) {
     await this.set(key, JSON.stringify(value), ttlSeconds);
+  }
+
+  /**
+   * 读取集合全部成员。
+   *
+   * @param key 缓存键
+   */
+  async smembers(key: string): Promise<string[]> {
+    return this.client.smembers(key);
+  }
+
+  /**
+   * 从集合中移除成员。
+   *
+   * @param key 缓存键
+   * @param members 成员
+   */
+  async srem(key: string, ...members: string[]) {
+    if (members.length > 0) {
+      await this.client.srem(key, ...members);
+    }
+  }
+
+  /**
+   * 批量删除键（异步回收内存）。
+   *
+   * @param keys 缓存键列表
+   */
+  async unlink(...keys: string[]) {
+    if (keys.length > 0) {
+      await this.client.unlink(...keys);
+    }
+  }
+
+  /**
+   * 写入有序集合。
+   *
+   * @param key 缓存键
+   * @param score 分值
+   * @param member 成员
+   */
+  async zadd(key: string, score: number, member: string) {
+    await this.client.zadd(key, score, member);
+  }
+
+  /**
+   * 读取有序集合区间，按分值升序。
+   *
+   * @param key 缓存键
+   * @param start 起始下标
+   * @param stop 结束下标，-1 表示末尾
+   */
+  async zrange(key: string, start: number, stop: number): Promise<string[]> {
+    return this.client.zrange(key, start, stop);
+  }
+
+  /**
+   * 从有序集合移除成员。
+   *
+   * @param key 缓存键
+   * @param members 成员
+   */
+  async zrem(key: string, ...members: string[]) {
+    if (members.length > 0) {
+      await this.client.zrem(key, ...members);
+    }
   }
 }

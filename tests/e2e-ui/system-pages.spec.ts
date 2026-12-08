@@ -97,3 +97,41 @@ test('菜单管理：树表可搜索且可打开新增表单', async ({ page }) 
   await dialog.locator('button').first().click();
   await expect(dialog).toBeHidden();
 });
+
+test('运维页面：在线用户、服务监控与缓存管理可用', async ({ page }) => {
+  await login(page);
+
+  await page.goto('/system/online');
+  await expect(page.getByText('在线用户列表')).toBeVisible({
+    timeout: 30_000,
+  });
+  const onlineRow = page.locator('tr', { hasText: 'vben' }).first();
+  await expect(onlineRow).toBeVisible({ timeout: 15_000 });
+  // 操作列是固定列，vxe 会渲染在独立的固定列表格里，不能按行内文本定位
+  await expect(page.getByText('强制下线').first()).toBeVisible();
+
+  await page.goto('/system/monitor');
+  await expect(page.getByText('服务监控').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText('PostgreSQL')).toBeVisible();
+  await expect(page.getByText('Redis')).toBeVisible();
+  await expect(page.getByText('正常').first()).toBeVisible({
+    timeout: 15_000,
+  });
+
+  await page.goto('/system/cache');
+  await expect(page.getByText('缓存管理').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  const menuRow = page.locator('tr', { hasText: '菜单缓存' }).first();
+  await expect(menuRow).toBeVisible({ timeout: 15_000 });
+  const dictRow = page.locator('tr', { hasText: '字典缓存' }).first();
+  await expect(dictRow.locator('button', { hasText: '清理' })).toBeDisabled();
+
+  await menuRow.locator('button', { hasText: '清理' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/确定清理/)).toBeVisible();
+  await dialog.locator('button', { hasText: '确 定' }).click();
+  await expect(page.getByText(/已清理/)).toBeVisible({ timeout: 10_000 });
+});

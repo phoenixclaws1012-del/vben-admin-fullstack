@@ -279,6 +279,73 @@ export const MENU_SEED: MenuSeedNode[] = [
         ],
       },
       {
+        id: '209',
+        pid: '2',
+        name: 'SystemOnline',
+        path: '/system/online',
+        component: '/system/online/list',
+        type: 'menu',
+        authCode: 'System:Online:List',
+        status: 1,
+        meta: {
+          icon: 'mdi:account-multiple-outline',
+          order: 9,
+          title: 'system.online.title',
+        },
+        children: [
+          {
+            id: '20901',
+            pid: '209',
+            name: 'SystemOnlineForceLogout',
+            type: 'button',
+            authCode: 'System:Online:ForceLogout',
+            status: 1,
+            meta: { title: 'system.online.forceLogout' },
+          },
+        ],
+      },
+      {
+        id: '210',
+        pid: '2',
+        name: 'SystemMonitor',
+        path: '/system/monitor',
+        component: '/system/monitor/index',
+        type: 'menu',
+        authCode: 'System:Monitor:Server',
+        status: 1,
+        meta: {
+          icon: 'mdi:server-outline',
+          order: 10,
+          title: 'system.monitor.title',
+        },
+      },
+      {
+        id: '211',
+        pid: '2',
+        name: 'SystemCache',
+        path: '/system/cache',
+        component: '/system/cache/list',
+        type: 'menu',
+        authCode: 'System:Cache:List',
+        status: 1,
+        meta: {
+          icon: 'mdi:database-outline',
+          order: 11,
+          title: 'system.cache.title',
+        },
+        children: [
+          {
+            id: '21101',
+            pid: '211',
+            name: 'SystemCacheClear',
+            type: 'button',
+            authCode: 'System:Cache:Clear',
+            status: 1,
+            meta: { title: 'system.cache.clear' },
+          },
+        ],
+      },
+      {
         id: '207',
         pid: '2',
         name: 'SystemLog',
@@ -379,6 +446,7 @@ const LIST_IDS = [
   '206',
   '207',
   '208',
+  '209',
 ];
 
 export const ROLE_SEED = [

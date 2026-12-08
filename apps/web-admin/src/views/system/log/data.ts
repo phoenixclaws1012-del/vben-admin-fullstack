@@ -12,11 +12,21 @@ const MODULES = [
   'menu',
   'dept',
   'dict',
+  'config',
+  'cache',
+  'online',
   'log',
   'auth',
   'profile',
 ];
-const ACTIONS = ['create', 'update', 'delete', 'export', 'clear'];
+const ACTIONS = [
+  'create',
+  'update',
+  'delete',
+  'export',
+  'clear',
+  'forceLogout',
+];
 
 /** 模块下拉选项 */
 function getModuleOptions() {

@@ -15,6 +15,16 @@ describe('auth service', () => {
     incr: jest.Mock;
     set: jest.Mock;
   };
+  let session: {
+    allowMultiDevice: jest.Mock;
+    create: jest.Mock;
+    get: jest.Mock;
+    isIdleExpired: jest.Mock;
+    isSameRefreshToken: jest.Mock;
+    revoke: jest.Mock;
+    revokeUser: jest.Mock;
+    touch: jest.Mock;
+  };
   let service: AuthService;
   let users: {
     findById: jest.Mock;
@@ -48,12 +58,23 @@ describe('auth service', () => {
       incr: jest.fn().mockResolvedValue(1),
       set: jest.fn().mockResolvedValue('OK'),
     };
+    session = {
+      allowMultiDevice: jest.fn().mockResolvedValue(true),
+      create: jest.fn().mockResolvedValue('sid-1'),
+      get: jest.fn().mockResolvedValue(null),
+      isIdleExpired: jest.fn().mockResolvedValue(false),
+      isSameRefreshToken: jest.fn().mockReturnValue(true),
+      revoke: jest.fn().mockResolvedValue(undefined),
+      revokeUser: jest.fn().mockResolvedValue(undefined),
+      touch: jest.fn().mockResolvedValue(undefined),
+    };
     service = new AuthService(
       users as any,
       menus as any,
       jwt as any,
       config as any,
       redis as any,
+      session as any,
       loginLogs as any,
     );
   });
@@ -91,10 +112,13 @@ describe('auth service', () => {
 
     expect(result.accessToken).toBe('signed-token');
     expect(redis.del).toHaveBeenCalledWith('auth:login:fail:account:admin');
-    expect(redis.set).toHaveBeenCalledWith(
-      'auth:refresh:u1',
-      'signed-token',
-      2_592_000,
+    expect(session.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        refreshToken: 'signed-token',
+        userId: 'u1',
+        username: 'admin',
+      }),
+      expect.any(String),
     );
   });
 
@@ -111,7 +135,7 @@ describe('auth service', () => {
       expect.any(String),
       false,
     );
-    expect(redis.del).toHaveBeenCalledWith('auth:refresh:u1');
+    expect(session.revokeUser).toHaveBeenCalledWith('u1');
   });
 
   it('原密码不正确时拒绝修改', async () => {
@@ -144,15 +168,15 @@ describe('auth service', () => {
     );
   });
 
-  it('退出登录记录登录日志并吊销 refresh token', async () => {
+  it('退出登录记录登录日志并吊销当前会话', async () => {
     await service.logout(
       'u1',
-      { name: '管理员', username: 'admin' },
+      { name: '管理员', sid: 'sid-1', username: 'admin' },
       '1.1.1.1',
       'jest',
     );
 
-    expect(redis.del).toHaveBeenCalledWith('auth:refresh:u1');
+    expect(session.revoke).toHaveBeenCalledWith('sid-1');
     expect(loginLogs.record).toHaveBeenCalledWith(
       expect.objectContaining({ message: '退出登录', status: 1, userId: 'u1' }),
     );
@@ -166,8 +190,17 @@ describe('auth service', () => {
   });
 
   it('刷新令牌成功时记录成功日志', async () => {
-    jwt.verifyAsync.mockResolvedValue({ sub: 'u1', username: 'admin' });
-    redis.get.mockResolvedValue('refresh-token');
+    jwt.verifyAsync.mockResolvedValue({
+      sub: 'u1',
+      username: 'admin',
+      sid: 'sid-1',
+    });
+    session.get.mockResolvedValue({
+      lastActiveAt: Date.now(),
+      refreshHash: 'hash',
+      sid: 'sid-1',
+      userId: 'u1',
+    });
     users.findById.mockResolvedValue({
       id: 'u1',
       name: '管理员',
@@ -184,6 +217,22 @@ describe('auth service', () => {
         status: 1,
         userId: 'u1',
       }),
+    );
+  });
+
+  it('会话已被强制下线时拒绝刷新', async () => {
+    jwt.verifyAsync.mockResolvedValue({
+      sub: 'u1',
+      username: 'admin',
+      sid: 'sid-1',
+    });
+    session.get.mockResolvedValue(null);
+
+    await expect(
+      service.refresh('refresh-token', '1.1.1.1', 'jest'),
+    ).rejects.toBeDefined();
+    expect(loginLogs.record).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '会话已失效', status: 0 }),
     );
   });
 });

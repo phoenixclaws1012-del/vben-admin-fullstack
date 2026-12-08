@@ -196,8 +196,14 @@ test('退出登录写入登录日志', async ({ request }) => {
   });
   expect(logout.ok()).toBeTruthy();
 
-  const logs = await request.get('/api/system/log/login?page=1&pageSize=10', {
+  // 会话已注销，旧 token 立即失效
+  const afterLogout = await request.get('/api/user/info', {
     headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  expect(afterLogout.status()).toBe(401);
+
+  const logs = await request.get('/api/system/log/login?page=1&pageSize=10', {
+    headers: { Authorization: `Bearer ${token}` },
   });
   const body = await logs.json();
   expect(
@@ -405,4 +411,89 @@ test('参数可新增并删除，内置项不可删除', async ({ request }) => 
     headers: { Authorization: `Bearer ${token}` },
   });
   expect(denied.status()).toBe(400);
+});
+
+test('在线用户可见，强制下线后旧 token 立即失效', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const userList = await request.get(
+    '/api/system/user/list?username=jack&page=1&pageSize=20',
+    { headers },
+  );
+  const userBody = await userList.json();
+  const users = userBody.data.items;
+  expect(users.length).toBeGreaterThan(0);
+  // 先清掉 jack 的历史会话，保证下面的登录是唯一会话
+  const reset = await request.delete(`/api/system/online/user/${users[0].id}`, {
+    headers,
+  });
+  expect(reset.ok()).toBeTruthy();
+
+  const login = await request.post('/api/auth/login', {
+    data: { password: '123456', username: 'jack' },
+  });
+  expect(login.ok()).toBeTruthy();
+  const loginBody = await login.json();
+  const jackToken = loginBody.data.accessToken;
+
+  const online = await request.get(
+    '/api/system/online/list?username=jack&page=1&pageSize=20',
+    { headers },
+  );
+  const onlineBody = await online.json();
+  const sessions = onlineBody.data.items;
+  expect(sessions.length).toBe(1);
+  expect(sessions[0].username).toBe('jack');
+  expect(sessions[0].deptName).toBeTruthy();
+
+  const kick = await request.delete(`/api/system/online/${sessions[0].sid}`, {
+    headers,
+  });
+  expect(kick.ok()).toBeTruthy();
+
+  const profile = await request.get('/api/user/info', {
+    headers: { Authorization: `Bearer ${jackToken}` },
+  });
+  expect(profile.status()).toBe(401);
+});
+
+test('缓存分组可查询，受保护分组拒绝清理', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const groupsRes = await request.get('/api/system/cache/groups', { headers });
+  expect(groupsRes.ok()).toBeTruthy();
+  const groupsBody = await groupsRes.json();
+  const groups = groupsBody.data.groups;
+  const keys = groups.map((item: any) => item.key);
+  expect(keys).toContain('menu');
+  expect(keys).toContain('dict');
+  expect(keys).toContain('session');
+
+  const denied = await request.post('/api/system/cache/clear', {
+    data: { group: 'dict' },
+    headers,
+  });
+  expect(denied.status()).toBe(400);
+
+  const cleared = await request.post('/api/system/cache/clear', {
+    data: { group: 'menu' },
+    headers,
+  });
+  expect(cleared.ok()).toBeTruthy();
+  const clearBody = await cleared.json();
+  const result = clearBody.data;
+  expect(result.group).toBe('menu');
+  expect(result.cleared).toBeGreaterThanOrEqual(0);
+});
+
+test('服务监控返回 CPU、内存与依赖连通性', async ({ request }) => {
+  const response = await request.get('/api/system/monitor/server', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(response.ok()).toBeTruthy();
+  const monitorBody = await response.json();
+  const body = monitorBody.data;
+  expect(body.cpu.cores).toBeGreaterThan(0);
+  expect(body.memory.total).toBeGreaterThan(0);
+  expect(body.disk.total).toBeGreaterThan(0);
+  expect(body.database.connected).toBe(true);
+  expect(body.redis.connected).toBe(true);
 });
