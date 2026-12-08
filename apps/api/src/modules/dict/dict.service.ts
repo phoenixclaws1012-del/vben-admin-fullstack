@@ -1,3 +1,5 @@
+import type { CsvCell } from '../csv/csv-core';
+
 import {
   BadRequestException,
   Injectable,
@@ -9,6 +11,7 @@ import * as XLSX from 'xlsx';
 
 import { firstInt, firstString } from '../../common/query.util';
 import { RedisService } from '../../redis/redis.service';
+import { parseCsvAsync, serializeCsvAsync } from '../csv/csv-engine';
 import { DictDataEntity } from './dict-data.entity';
 import { DictTypeEntity } from './dict-type.entity';
 import { CreateDictDataDto } from './dto/create-dict-data.dto';
@@ -223,46 +226,38 @@ export class DictService {
       '类型备注',
       '数据备注',
     ];
-    const lines = [header.join(',')];
+    const lines: CsvCell[][] = [header];
     for (const type of types) {
       const rows = byCode.get(type.code) ?? [];
       if (rows.length === 0) {
-        lines.push(
-          [
-            type.code,
-            type.name,
-            '',
-            '',
-            '',
-            '',
-            type.status,
-            type.remark ?? '',
-            '',
-          ]
-            .map((value) => this.csvCell(value))
-            .join(','),
-        );
+        lines.push([
+          type.code,
+          type.name,
+          '',
+          '',
+          '',
+          '',
+          type.status,
+          type.remark ?? '',
+          '',
+        ]);
         continue;
       }
       for (const item of rows) {
-        lines.push(
-          [
-            type.code,
-            type.name,
-            item.label,
-            item.value,
-            item.color ?? '',
-            item.sort,
-            item.status,
-            type.remark ?? '',
-            item.remark ?? '',
-          ]
-            .map((value) => this.csvCell(value))
-            .join(','),
-        );
+        lines.push([
+          type.code,
+          type.name,
+          item.label,
+          item.value,
+          item.color ?? '',
+          item.sort,
+          item.status,
+          type.remark ?? '',
+          item.remark ?? '',
+        ]);
       }
     }
-    return `\uFEFF${lines.join('\r\n')}\r\n`;
+    return serializeCsvAsync(lines);
   }
 
   /* ------------------------------ 前台字典 ------------------------------ */
@@ -292,7 +287,8 @@ export class DictService {
     }
     if (lower.endsWith('.csv')) {
       const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
-      return this.importRows(this.parseCsv(text));
+      const rows = await parseCsvAsync(text);
+      return this.importRows(rows);
     }
     throw new BadRequestException('仅支持 CSV 或 XLSX 文件，请先下载模板');
   }
@@ -576,50 +572,5 @@ export class DictService {
       failed: errors.length,
       errors: errors.slice(0, 100),
     };
-  }
-
-  /**
-   * 解析 CSV 文本，支持双引号包裹、转义双引号和单元格内换行。
-   *
-   * @param text CSV 文本
-   */
-  private parseCsv(text: string): string[][] {
-    const rows: string[][] = [];
-    let row: string[] = [];
-    let cell = '';
-    let quoted = false;
-    for (let i = 0; i < text.length; i += 1) {
-      const char = text[i];
-      if (quoted) {
-        if (char === '"') {
-          if (text[i + 1] === '"') {
-            cell += '"';
-            i += 1;
-          } else {
-            quoted = false;
-          }
-        } else {
-          cell += char;
-        }
-        continue;
-      }
-      if (char === '"') {
-        quoted = true;
-      } else if (char === ',') {
-        row.push(cell);
-        cell = '';
-      } else if (char === '\n' || char === '\r') {
-        if (char === '\r' && text[i + 1] === '\n') i += 1;
-        row.push(cell);
-        if (row.some((value) => value.trim() !== '')) rows.push(row);
-        row = [];
-        cell = '';
-      } else {
-        cell += char;
-      }
-    }
-    row.push(cell);
-    if (row.some((value) => value.trim() !== '')) rows.push(row);
-    return rows;
   }
 }

@@ -1,4 +1,5 @@
 import type { AuthUser } from '../../common/current-user.decorator';
+import type { CsvCell } from '../csv/csv-core';
 
 import {
   Injectable,
@@ -12,6 +13,7 @@ import { Repository } from 'typeorm';
 
 import { formatDateTime } from '../../common/date.util';
 import { firstInt, firstString } from '../../common/query.util';
+import { serializeCsvAsync } from '../csv/csv-engine';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { LogListQueryDto } from './dto/log-list-query.dto';
 import { IpLocationService } from './ip-location.service';
@@ -122,7 +124,7 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
       '错误信息',
       '请求参数',
     ];
-    const lines = [header.join(',')];
+    const lines: CsvCell[][] = [header];
     const qb = await this.buildQuery(query, operator);
     let exported = 0;
     if (qb) {
@@ -136,27 +138,23 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
         rows.map((row) => row.ip),
       );
       for (const row of rows) {
-        lines.push(
-          [
-            formatDateTime(row.createTime),
-            row.username,
-            row.name,
-            row.module,
-            row.action,
-            row.method,
-            row.path,
-            row.ip,
-            location.get(row.ip ?? '') ?? '',
-            row.status === 1 ? '成功' : '失败',
-            row.httpStatus,
-            row.durationMs,
-            (row.targetIds ?? []).join(' '),
-            row.errorMessage,
-            row.params ? JSON.stringify(row.params) : '',
-          ]
-            .map((value) => this.csvCell(value))
-            .join(','),
-        );
+        lines.push([
+          formatDateTime(row.createTime),
+          row.username,
+          row.name,
+          row.module,
+          row.action,
+          row.method,
+          row.path,
+          row.ip,
+          location.get(row.ip ?? '') ?? '',
+          row.status === 1 ? '成功' : '失败',
+          row.httpStatus,
+          row.durationMs,
+          (row.targetIds ?? []).join(' '),
+          row.errorMessage,
+          row.params ? JSON.stringify(row.params) : '',
+        ]);
       }
     }
     await this.record({
@@ -172,7 +170,7 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
       username: operator?.username ?? null,
       userId: operator?.id ?? null,
     });
-    return `\uFEFF${lines.join('\r\n')}\r\n`;
+    return serializeCsvAsync(lines);
   }
 
   /**
@@ -374,15 +372,5 @@ export class LogService implements OnApplicationBootstrap, OnModuleDestroy {
     if (endTime) qb.andWhere('log.create_time <= :endTime', { endTime });
 
     return qb;
-  }
-
-  /**
-   * CSV 单元格转义，避免逗号、引号和换行破坏列结构。
-   *
-   * @param value 原始值
-   */
-  private csvCell(value: boolean | null | number | string | undefined): string {
-    const text = value === null || value === undefined ? '' : String(value);
-    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   }
 }

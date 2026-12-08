@@ -18,6 +18,8 @@ import { Repository } from 'typeorm';
 
 import { formatDateTime } from '../../common/date.util';
 import { firstInt } from '../../common/query.util';
+import { serializeCsv } from '../csv/csv-core';
+import { countCsvRowsAsync } from '../csv/csv-engine';
 import { TransferTaskListQueryDto } from './dto/transfer-task-list-query.dto';
 import {
   ensureTransferStorage,
@@ -38,40 +40,6 @@ const MAX_EXPORT_RETRIES = 2;
 
 /** 运行中任务超过该时长视为僵死，重新排队 */
 const STALE_RUNNING_MINUTES = 10;
-
-/**
- * 统计 CSV 内容的数据行数（不含表头）。
- *
- * 按 RFC 4180 处理引号内的逗号与换行，导出的 CSV 首行固定为表头。
- *
- * @param content CSV 文本
- */
-export function countCsvRows(content: string): number {
-  let inQuotes = false;
-  let inRow = false;
-  let rows = 0;
-  for (let index = 0; index < content.length; index += 1) {
-    const char = content[index];
-    if (char === '"') {
-      if (inQuotes && content[index + 1] === '"') {
-        index += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-      inRow = true;
-      continue;
-    }
-    if (!inQuotes && (char === '\n' || char === '\r')) {
-      if (inRow) rows += 1;
-      inRow = false;
-      if (char === '\r' && content[index + 1] === '\n') index += 1;
-      continue;
-    }
-    if (char !== '\uFEFF') inRow = true;
-  }
-  if (inRow) rows += 1;
-  return Math.max(0, rows - 1);
-}
 
 /**
  * 导入导出任务服务。
@@ -304,7 +272,7 @@ export class TransferService {
     await ensureTransferStorage();
     const filePath = transferFilePath(id, '.csv');
     await writeFile(filePath, content, 'utf8');
-    const total = countCsvRows(content);
+    const total = await countCsvRowsAsync(content);
     await this.tasks.update(id, {
       expiresAt: this.expiresAt(),
       failed: 0,
@@ -404,21 +372,9 @@ export class TransferService {
         item.username ?? safe['登录账号'] ?? '',
         item.message,
         JSON.stringify(safe),
-      ]
-        .map((value) => this.csvCell(value))
-        .join(',');
+      ];
     });
-    return `\uFEFF${[header.join(','), ...rows].join('\r\n')}\r\n`;
-  }
-
-  /**
-   * CSV 单元格转义。
-   *
-   * @param value 单元格文本
-   */
-  private csvCell(value: string): string {
-    const text = String(value ?? '');
-    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+    return serializeCsv([header, ...rows]);
   }
 
   /** 任务文件过期时间 */
