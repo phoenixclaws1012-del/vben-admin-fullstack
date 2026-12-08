@@ -1,5 +1,9 @@
 {
   "title": "系统管理",
+  "access": { "title": "权限与组织" },
+  "settings": { "title": "系统配置" },
+  "notify": { "title": "通知与任务" },
+  "ops": { "title": "运维监控" },
   "user": {
     "title": "用户管理",
     "list": "用户列表",

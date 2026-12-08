@@ -315,6 +315,39 @@ test('菜单变更影响分析返回受影响角色与用户数', async ({ reque
   expect(body.data.descendants.length).toBe(target.children.length);
 });
 
+test('系统管理菜单按四个目录分组且子菜单路径不变', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const response = await request.get('/api/menu/all', { headers });
+  expect(response.ok()).toBeTruthy();
+  const body = await response.json();
+  const system = body.data.find((node: any) => node.name === 'System');
+  expect(system).toBeTruthy();
+
+  const groups = system.children.map((node: any) => node.id);
+  expect(groups).toEqual(['220', '221', '222', '223']);
+  expect(system.children.map((node: any) => node.name)).toEqual([
+    'SystemAccess',
+    'SystemSettings',
+    'SystemNotify',
+    'SystemOps',
+  ]);
+
+  const byId = new Map<string, any>(
+    system.children.map((node: any) => [node.id, node]),
+  );
+  const access = byId.get('220');
+  const notify = byId.get('222');
+  const ops = byId.get('223');
+  expect(access?.children.map((node: any) => node.path)).toEqual([
+    '/system/user',
+    '/system/role',
+    '/system/menu',
+    '/system/dept',
+  ]);
+  expect(notify?.children.map((node: any) => node.id)).toContain('214');
+  expect(ops?.children.map((node: any) => node.id)).toContain('207');
+});
+
 test('角色数据范围变更写入审计', async ({ request }) => {
   const headers = { Authorization: `Bearer ${token}` };
   const suffix = Date.now();

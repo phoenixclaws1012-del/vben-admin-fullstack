@@ -293,3 +293,22 @@ test('参数变更记录：入口与脱敏字段可见', async ({ page }) => {
   await expect(page.getByText('变更前').first()).toBeVisible();
   await expect(page.getByText('变更后').first()).toBeVisible();
 });
+
+test('系统管理菜单分组：四个二级目录可见且分组页面直达', async ({ page }) => {
+  await login(page);
+  await page.goto('/system/user');
+  await expect(page.getByText('用户列表')).toBeVisible({ timeout: 30_000 });
+
+  // 系统管理默认展开，四个分组目录都应出现在侧边栏
+  for (const group of ['权限与组织', '系统配置', '通知与任务', '运维监控']) {
+    await expect(page.getByRole('menu').getByText(group).first()).toBeVisible();
+  }
+
+  // 分组只做收纳，页面仍走原绝对路径
+  await page.goto('/system/transfer');
+  await expect(page.getByText('导入导出任务')).toBeVisible({ timeout: 30_000 });
+  await page.goto('/system/monitor');
+  await expect(page.getByText('服务监控').first()).toBeVisible({
+    timeout: 30_000,
+  });
+});

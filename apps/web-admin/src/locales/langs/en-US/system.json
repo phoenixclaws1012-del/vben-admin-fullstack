@@ -1,5 +1,9 @@
 {
   "title": "System Management",
+  "access": { "title": "Access & Org" },
+  "settings": { "title": "Settings" },
+  "notify": { "title": "Notices & Jobs" },
+  "ops": { "title": "Ops & Logs" },
   "user": {
     "title": "User Management",
     "list": "User List",
