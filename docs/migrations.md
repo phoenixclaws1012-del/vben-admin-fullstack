@@ -33,6 +33,7 @@
 | `1796556400000-TransferErrorPayload.ts` | 失败明细留存 | `sys_transfer_task` 增加 `error_payload`（加密的失败行，供重导与明细分页） |
 | `1796556500000-MenuGrouping.ts` | 系统管理菜单分组 | 新增 4 个二级目录（220–223），14 个子菜单改挂分组并同步排序；按已有子菜单给非超管角色补目录 ID |
 | `1796556600000-AdminPermissionAlign.ts` | 管理员权限对齐 | 按当前种子快照给 `admin` 补齐缺失的菜单与按钮 ID（不含超管专属 210/211），幂等合并、不删已有授权 |
+| `1796556700000-ViewGroupingPaths.ts` | 页面目录与分组对齐 | 14 个系统管理页面的 `component` 改为 `views/system/<分组>/<模块>`，访问路径 `/system/xxx` 不变 |
 
 ## 2. 新库初始化
 

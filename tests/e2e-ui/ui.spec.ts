@@ -66,7 +66,11 @@ test('登录 → 用户新增/修改/删除 → 操作历史与登录日志', as
     await page.locator('button', { hasText: '修改' }).first().click();
     dialog = page.getByRole('dialog');
     await expect(dialog.getByText('修改')).toBeVisible();
-    await dialog.locator('input').nth(0).fill(updatedName);
+    // 等表单回填完成再改，避免详情异步返回把刚填的值覆盖回旧名称
+    const nameInput = dialog.locator('input').nth(0);
+    await expect(nameInput).toHaveValue(name);
+    await nameInput.fill(updatedName);
+    await expect(nameInput).toHaveValue(updatedName);
     await dialog.locator('button', { hasText: '确 认' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText(updatedName).first()).toBeVisible();

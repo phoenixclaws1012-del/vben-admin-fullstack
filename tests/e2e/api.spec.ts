@@ -346,6 +346,18 @@ test('系统管理菜单按四个目录分组且子菜单路径不变', async ({
   ]);
   expect(notify?.children.map((node: any) => node.id)).toContain('214');
   expect(ops?.children.map((node: any) => node.id)).toContain('207');
+
+  // 页面目录与分组一致，组件路径不再平铺在 /system/<模块>
+  const components = [
+    ...(access?.children ?? []),
+    ...(byId.get('221')?.children ?? []),
+    ...(notify?.children ?? []),
+    ...(ops?.children ?? []),
+  ].map((node: any) => node.component);
+  expect(components).toContain('/system/access/user/list');
+  expect(components).toContain('/system/settings/dict/list');
+  expect(components).toContain('/system/notify/transfer/list');
+  expect(components).toContain('/system/ops/monitor/index');
 });
 
 test('管理员角色可见四个分组，超管专属菜单不下发', async ({ request }) => {

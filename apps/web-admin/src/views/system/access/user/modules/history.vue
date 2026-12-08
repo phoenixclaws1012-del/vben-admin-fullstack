@@ -12,7 +12,7 @@ import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { getUserHistory } from '#/api';
 import { $t } from '#/locales';
 
-import { getActionLabel, getModuleLabel } from '../../log/data';
+import { getActionLabel, getModuleLabel } from '../../../ops/log/data';
 
 const user = ref<SystemUserApi.SystemUser>();
 

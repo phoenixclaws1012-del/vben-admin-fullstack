@@ -19,7 +19,7 @@ const routes: RouteRecordRaw[] = [
           icon: 'mdi:user',
           title: $t('system.user.title'),
         },
-        component: () => import('#/views/system/user/list.vue'),
+        component: () => import('#/views/system/access/user/list.vue'),
       },
       {
         path: 'role',
@@ -28,7 +28,7 @@ const routes: RouteRecordRaw[] = [
           icon: 'mdi:account-group',
           title: $t('system.role.title'),
         },
-        component: () => import('#/views/system/role/list.vue'),
+        component: () => import('#/views/system/access/role/list.vue'),
       },
       {
         path: 'menu',
@@ -37,7 +37,7 @@ const routes: RouteRecordRaw[] = [
           icon: 'mdi:menu',
           title: $t('system.menu.title'),
         },
-        component: () => import('#/views/system/menu/list.vue'),
+        component: () => import('#/views/system/access/menu/list.vue'),
       },
       {
         path: 'dept',
@@ -46,7 +46,7 @@ const routes: RouteRecordRaw[] = [
           icon: 'charm:organisation',
           title: $t('system.dept.title'),
         },
-        component: () => import('#/views/system/dept/list.vue'),
+        component: () => import('#/views/system/access/dept/list.vue'),
       },
       {
         path: 'dict',
@@ -55,7 +55,7 @@ const routes: RouteRecordRaw[] = [
           icon: 'mdi:book-cog-outline',
           title: $t('system.dict.title'),
         },
-        component: () => import('#/views/system/dict/list.vue'),
+        component: () => import('#/views/system/settings/dict/list.vue'),
       },
       {
         path: 'dict/data/:code',
@@ -65,7 +65,7 @@ const routes: RouteRecordRaw[] = [
           hideInMenu: true,
           title: $t('system.dict.dataTitle'),
         },
-        component: () => import('#/views/system/dict/data.vue'),
+        component: () => import('#/views/system/settings/dict/data.vue'),
       },
     ],
   },
