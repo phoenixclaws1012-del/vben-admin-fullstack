@@ -21,7 +21,6 @@ import { clearLogs, exportLogs, getLogList } from '#/api';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
-import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
 
 import {
@@ -134,9 +133,8 @@ async function onExport() {
   try {
     const values = await gridApi.formApi.getValues();
     const params = searchCodec.encode(values as LogSearchFormValues);
-    const blob = await exportLogs(params);
-    downloadBlob(blob, `operation-logs-${Date.now()}.csv`);
-    message.success($t('system.log.exportSuccess'));
+    await exportLogs(params);
+    message.success($t('system.transfer.exportQueued'));
   } finally {
     exporting.value = false;
   }

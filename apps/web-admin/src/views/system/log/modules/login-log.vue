@@ -17,7 +17,6 @@ import { clearLoginLogs, exportLoginLogs, getLoginLogs } from '#/api';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
-import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
 
 interface LoginSearchFormValues extends Record<string, unknown> {
@@ -176,9 +175,8 @@ async function onExport() {
   try {
     const values = await gridApi.formApi.getValues();
     const params = searchCodec.encode(values as LoginSearchFormValues);
-    const blob = await exportLoginLogs(params);
-    downloadBlob(blob, `login-logs-${Date.now()}.csv`);
-    message.success($t('system.log.exportSuccess'));
+    await exportLoginLogs(params);
+    message.success($t('system.transfer.exportQueued'));
   } finally {
     exporting.value = false;
   }

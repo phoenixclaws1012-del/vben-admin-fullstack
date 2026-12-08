@@ -18,7 +18,7 @@ import { JobService } from './job.service';
     DataScopeModule,
   ],
   controllers: [JobController],
-  exports: [JobService],
+  exports: [JobLockService, JobService],
   providers: [
     JobService,
     JobHandlersService,

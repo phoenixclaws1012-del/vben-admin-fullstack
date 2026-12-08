@@ -1,3 +1,5 @@
+import type { APIRequestContext } from 'playwright/test';
+
 import { Buffer } from 'node:buffer';
 
 import { expect, test } from 'playwright/test';
@@ -44,6 +46,26 @@ test('登录日志已记录成功登录', async ({ request }) => {
   ).toBeTruthy();
 });
 
+/** 轮询任务直到进入终态 */
+async function waitTransferTask(
+  request: APIRequestContext,
+  headers: Record<string, string>,
+  taskId: string,
+) {
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    const response = await request.get(`/api/system/transfer/${taskId}`, {
+      headers,
+    });
+    expect(response.ok()).toBeTruthy();
+    const body = await response.json();
+    if (['failed', 'partial', 'success'].includes(body.data.status)) {
+      return body.data;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`任务 ${taskId} 未在预期时间内完成`);
+}
+
 test('用户列表分页可用', async ({ request }) => {
   const response = await request.get(
     '/api/system/user/list?page=1&pageSize=20',
@@ -57,44 +79,70 @@ test('用户列表分页可用', async ({ request }) => {
   expect(body.data.total).toBeGreaterThanOrEqual(body.data.items.length);
 });
 
-test('用户导出 CSV 表头正确', async ({ request }) => {
+test('用户导出任务完成后可下载 CSV', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
   const response = await request.get(
     '/api/system/user/export?page=1&pageSize=5',
-    {
-      headers: { Authorization: `Bearer ${token}` },
-    },
+    { headers },
   );
   expect(response.ok()).toBeTruthy();
-  const text = await response.text();
+  const queued = await response.json();
+  expect(queued.data.status).toBe('pending');
+  expect(queued.data.taskId).toBeTruthy();
+
+  const task = await waitTransferTask(request, headers, queued.data.taskId);
+  expect(task.status).toBe('success');
+  expect(task.total).toBeGreaterThan(0);
+  expect(task.hasFile).toBe(true);
+
+  const file = await request.get(`/api/system/transfer/${task.id}/download`, {
+    headers,
+  });
+  expect(file.ok()).toBeTruthy();
+  const text = await file.text();
   expect(text.replace(/^\uFEFF/, '').split('\r\n')[0]).toBe(
     '用户ID,登录账号,姓名,性别,状态,部门,角色,备注,创建时间',
   );
 });
 
-test('操作日志导出 CSV 表头正确', async ({ request }) => {
+test('操作日志导出任务完成后可下载 CSV', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
   const response = await request.get(
     '/api/system/log/export?page=1&pageSize=5',
-    {
-      headers: { Authorization: `Bearer ${token}` },
-    },
+    { headers },
   );
   expect(response.ok()).toBeTruthy();
-  const text = await response.text();
+  const queued = await response.json();
+  const task = await waitTransferTask(request, headers, queued.data.taskId);
+  expect(task.status).toBe('success');
+
+  const file = await request.get(`/api/system/transfer/${task.id}/download`, {
+    headers,
+  });
+  expect(file.ok()).toBeTruthy();
+  const text = await file.text();
   expect(text.startsWith('\uFEFF')).toBeTruthy();
   expect(text.replace(/^\uFEFF/, '').split('\r\n')[0]).toBe(
     '操作时间,操作账号,姓名,模块,动作,请求方法,请求路径,IP,IP 归属地,状态,HTTP 状态,耗时(ms),目标ID,错误信息,请求参数',
   );
 });
 
-test('登录日志导出 CSV 表头正确', async ({ request }) => {
+test('登录日志导出任务完成后可下载 CSV', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
   const response = await request.get(
     '/api/system/log/login/export?page=1&pageSize=5',
-    {
-      headers: { Authorization: `Bearer ${token}` },
-    },
+    { headers },
   );
   expect(response.ok()).toBeTruthy();
-  const text = await response.text();
+  const queued = await response.json();
+  const task = await waitTransferTask(request, headers, queued.data.taskId);
+  expect(task.status).toBe('success');
+
+  const file = await request.get(`/api/system/transfer/${task.id}/download`, {
+    headers,
+  });
+  expect(file.ok()).toBeTruthy();
+  const text = await file.text();
   expect(text.startsWith('\uFEFF')).toBeTruthy();
   expect(text.replace(/^\uFEFF/, '').split('\r\n')[0]).toBe(
     '登录时间,登录账号,姓名,状态,结果说明,IP,IP 归属地,浏览器,操作系统,User-Agent',
@@ -719,16 +767,20 @@ test('导出用户后自动生成导出任务记录', async ({ request }) => {
     { headers },
   );
   expect(exported.ok()).toBeTruthy();
+  const queued = await exported.json();
+  const task = await waitTransferTask(request, headers, queued.data.taskId);
 
   const list = await request.get(
-    '/api/system/transfer/list?kind=export&module=user&page=1&pageSize=5',
+    '/api/system/transfer/list?kind=export&module=user&page=1&pageSize=20',
     { headers },
   );
   expect(list.ok()).toBeTruthy();
   const body = await list.json();
-  expect(body.data.items[0].fileName).toBe('users.csv');
-  expect(body.data.items[0].status).toBe('success');
-  expect(body.data.items[0].total).toBeGreaterThan(0);
+  const item = body.data.items.find((entry: any) => entry.id === task.id);
+  expect(item).toBeTruthy();
+  expect(item.fileName).toBe('users.csv');
+  expect(item.status).toBe('success');
+  expect(item.total).toBeGreaterThan(0);
 });
 
 test('导入用户失败时记录任务并生成脱敏错误文件', async ({ request }) => {
@@ -749,20 +801,17 @@ test('导入用户失败时记录任务并生成脱敏错误文件', async ({ re
   });
   expect(imported.ok()).toBeTruthy();
   const importedBody = await imported.json();
-  expect(importedBody.data.total).toBe(1);
-  expect(importedBody.data.success).toBe(0);
-  expect(importedBody.data.failed).toBe(1);
+  expect(importedBody.data.status).toBe('pending');
   expect(importedBody.data.taskId).toBeTruthy();
 
-  const list = await request.get(
-    '/api/system/transfer/list?kind=import&module=user&page=1&pageSize=5',
-    { headers },
+  const task = await waitTransferTask(
+    request,
+    headers,
+    importedBody.data.taskId,
   );
-  const listBody = await list.json();
-  const task = listBody.data.items.find(
-    (item: any) => item.id === importedBody.data.taskId,
-  );
-  expect(task).toBeTruthy();
+  expect(task.total).toBe(1);
+  expect(task.success).toBe(0);
+  expect(task.failed).toBe(1);
   expect(task.status).toBe('failed');
   expect(task.hasErrorFile).toBe(true);
 

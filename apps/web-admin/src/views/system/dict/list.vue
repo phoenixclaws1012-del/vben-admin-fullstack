@@ -24,7 +24,6 @@ import {
 } from '#/api';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
-import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
 
 import { useTypeColumns, useTypeGridFormSchema } from './data';
@@ -118,9 +117,8 @@ async function onExport() {
   if (exporting.value) return;
   exporting.value = true;
   try {
-    const blob = await exportDicts();
-    downloadBlob(blob, `dict-export-${Date.now()}.csv`);
-    message.success($t('system.dict.exportSuccess'));
+    await exportDicts();
+    message.success($t('system.transfer.exportQueued'));
   } finally {
     exporting.value = false;
   }

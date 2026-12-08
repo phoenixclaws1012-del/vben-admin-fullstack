@@ -100,23 +100,17 @@ export class SystemDictController {
     return this.dict.deleteType(id);
   }
 
-  /** 导出全部字典 CSV */
+  /** 创建字典导出任务 */
   @ApiOperation({ summary: '导出全部字典 CSV' })
   @Get('export')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
-  @Header('Content-Disposition', 'attachment; filename="dict-export.csv"')
   @Permissions('System:Dict:List')
   @RequireGlobalScope()
-  @SkipWrap()
   async export(@CurrentUser() user: AuthUser) {
-    const content = await this.dict.exportCsv();
-    await this.transfers.recordExport({
-      content,
+    return this.transfers.enqueueExport({
       fileName: 'dict-export.csv',
       module: 'dict',
       operator: user,
     });
-    return content;
   }
 
   /** 批量导入字典数据 */
@@ -135,24 +129,12 @@ export class SystemDictController {
     if (!/\.(csv|xlsx)$/i.test(file.originalname)) {
       throw new BadRequestException('仅支持 CSV 或 XLSX 文件，请先下载模板');
     }
-    try {
-      const result = await this.dict.importFile(file.buffer, file.originalname);
-      const taskId = await this.transfers.recordImport({
-        fileName: file.originalname,
-        module: 'dict',
-        operator: user,
-        result,
-      });
-      return { ...result, taskId };
-    } catch (error) {
-      await this.transfers.recordImportFailure({
-        fileName: file.originalname,
-        message: error instanceof Error ? error.message : String(error),
-        module: 'dict',
-        operator: user,
-      });
-      throw error;
-    }
+    return this.transfers.enqueueImport({
+      buffer: file.buffer,
+      fileName: file.originalname,
+      module: 'dict',
+      operator: user,
+    });
   }
 
   /** 下载字典导入模板 */

@@ -54,12 +54,16 @@ export class JobLockService {
   constructor(private readonly redis: RedisService) {}
 
   /**
-   * 尝试获取任务执行锁。
+   * 尝试获取分布式锁。
    *
-   * @param jobId 任务 ID
+   * @param resourceId 资源 ID
+   * @param namespace 键前缀，默认 job
    */
-  async acquire(jobId: string): Promise<JobLock | null> {
-    const key = `job:lock:${jobId}`;
+  async acquire(
+    resourceId: string,
+    namespace = 'job',
+  ): Promise<JobLock | null> {
+    const key = `${namespace}:lock:${resourceId}`;
     const token = `${this.workerId}:${randomUUID()}`;
     const result = await this.redis.raw.set(
       key,

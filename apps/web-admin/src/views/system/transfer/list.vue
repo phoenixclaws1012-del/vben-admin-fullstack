@@ -2,12 +2,18 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SystemTransferApi } from '#/api';
 
+import { onMounted, onUnmounted } from 'vue';
+
 import { Page } from '@vben/common-ui';
 
 import { Button, Tag } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { downloadTransferError, getTransferList } from '#/api';
+import {
+  downloadTransferError,
+  downloadTransferFile,
+  getTransferList,
+} from '#/api';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { downloadBlob } from '#/utils/download';
@@ -61,6 +67,7 @@ function refreshGrid() {
 function statusColor(status: string) {
   if (status === 'success') return 'green';
   if (status === 'partial') return 'orange';
+  if (status === 'pending' || status === 'running') return 'blue';
   return 'red';
 }
 
@@ -73,6 +80,24 @@ async function onDownloadError(row: SystemTransferApi.TransferTaskItem) {
   downloadBlob(blob, `${row.fileName.replace(/\.[^.]+$/, '')}-errors.csv`);
   message.success($t('system.transfer.downloadErrorFile'));
 }
+
+async function onDownloadFile(row: SystemTransferApi.TransferTaskItem) {
+  const blob = await downloadTransferFile(row.id);
+  downloadBlob(blob, row.fileName);
+  message.success($t('system.transfer.downloadFile'));
+}
+
+let pollTimer: ReturnType<typeof setInterval> | undefined;
+
+onMounted(() => {
+  pollTimer = setInterval(() => {
+    gridApi.query();
+  }, 4000);
+});
+
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer);
+});
 </script>
 
 <template>
@@ -104,15 +129,33 @@ async function onDownloadError(row: SystemTransferApi.TransferTaskItem) {
 
       <template #action="{ row }">
         <Button
-          v-if="row.hasErrorFile"
+          v-if="row.hasFile"
+          size="small"
+          type="link"
+          @click="onDownloadFile(row)"
+        >
+          {{ $t('system.transfer.downloadFile') }}
+        </Button>
+        <Button
+          v-else-if="row.hasErrorFile"
           size="small"
           type="link"
           @click="onDownloadError(row)"
         >
           {{ $t('system.transfer.downloadErrorFile') }}
         </Button>
+        <span
+          v-else-if="row.status === 'pending' || row.status === 'running'"
+          class="text-xs text-muted-foreground"
+        >
+          {{
+            row.status === 'pending'
+              ? $t('system.transfer.statusPending')
+              : $t('system.transfer.statusRunning')
+          }}
+        </span>
         <span v-else class="text-xs text-muted-foreground">
-          {{ $t('system.transfer.noErrorFile') }}
+          {{ $t('system.transfer.noFile') }}
         </span>
       </template>
     </Grid>

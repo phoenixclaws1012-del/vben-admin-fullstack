@@ -42,8 +42,10 @@ export class TransferTaskListQueryDto {
   pageSize?: number;
 
   /** 任务状态 */
-  @ApiPropertyOptional({ enum: ['success', 'partial', 'failed'] })
-  @IsIn(['failed', 'partial', 'success'])
+  @ApiPropertyOptional({
+    enum: ['pending', 'running', 'success', 'partial', 'failed'],
+  })
+  @IsIn(['failed', 'partial', 'pending', 'running', 'success'])
   @IsOptional()
   status?: TransferStatus;
 }

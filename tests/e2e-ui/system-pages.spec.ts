@@ -208,6 +208,11 @@ test('导入导出中心：任务列表与错误文件入口可用', async ({ pa
     timeout: 30_000,
   });
 
+  // E2E 会不断新增任务，先按“部分成功”缩小到种子任务，避免被挤出第一页
+  await page.getByLabel('状态').first().click();
+  await page.getByText('部分成功', { exact: true }).last().click();
+  await page.locator('button', { hasText: '搜 索' }).first().click();
+
   const row = page.locator('tr', { hasText: 'users-1208.csv' }).first();
   await expect(row).toBeVisible({ timeout: 15_000 });
   await expect(row.getByText('部分成功')).toBeVisible();

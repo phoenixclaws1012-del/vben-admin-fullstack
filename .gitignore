@@ -43,3 +43,6 @@ apps/api/uploads/
 *.local
 .eslintcache
 .oxlintcache
+
+# transfer worker files
+apps/api/storage/

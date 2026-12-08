@@ -2,17 +2,24 @@
 import type { SystemDictApi } from '#/api';
 
 import { ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
 
 import { Alert, Button } from 'antdv-next';
 
-import { downloadDictImportTemplate, importDicts } from '#/api';
+import {
+  downloadDictImportTemplate,
+  importDicts,
+  waitTransferTask,
+} from '#/api';
 import { $t } from '#/locales';
 import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
 
 const emit = defineEmits<{ success: [] }>();
+
+const router = useRouter();
 
 const fileInput = ref<HTMLInputElement>();
 const file = ref<File>();
@@ -59,21 +66,33 @@ async function startImport() {
   if (!file.value) return;
   importing.value = true;
   try {
-    result.value = await importDicts(file.value);
-    if (result.value.success > 0) emit('success');
-    if (result.value.failed === 0) {
-      message.success($t('system.dict.importSuccess', [result.value.success]));
+    const enqueue = await importDicts(file.value);
+    message.info($t('system.transfer.importQueued'));
+    const task = await waitTransferTask(enqueue.taskId);
+    result.value = {
+      errors: [],
+      failed: task.failed,
+      success: task.success,
+      total: task.total,
+    };
+    if (task.success > 0) emit('success');
+    if (task.failed === 0) {
+      message.success($t('system.dict.importSuccess', [task.success]));
     } else {
       message.warning(
-        $t('system.dict.importPartial', [
-          result.value.success,
-          result.value.failed,
-        ]),
+        $t('system.dict.importPartial', [task.success, task.failed]),
       );
     }
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : String(error));
   } finally {
     importing.value = false;
   }
+}
+
+function goTransferCenter() {
+  modalApi.close();
+  void router.push('/system/transfer');
 }
 
 defineExpose({ modalApi });
@@ -129,17 +148,15 @@ defineExpose({ modalApi });
           show-icon
         />
         <div
-          v-if="result.errors.length > 0"
-          class="max-h-56 overflow-auto rounded-md border p-3 text-sm"
+          v-if="result.failed > 0"
+          class="flex flex-wrap items-center justify-between gap-2"
         >
-          <div
-            v-for="item in result.errors"
-            :key="item.row"
-            class="mb-1 last:mb-0"
-          >
-            <span class="text-muted-foreground">第 {{ item.row }} 行：</span>
-            {{ item.message }}
-          </div>
+          <span class="text-sm text-muted-foreground">
+            {{ $t('system.transfer.importErrorHint') }}
+          </span>
+          <Button @click="goTransferCenter">
+            {{ $t('system.transfer.goCenter') }}
+          </Button>
         </div>
       </template>
 

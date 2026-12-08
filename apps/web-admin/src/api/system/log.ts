@@ -2,6 +2,7 @@ import type {
   LogListQuery as LogListQueryContract,
   OperationLog as OperationLogContract,
   PageResult,
+  TransferEnqueueResult,
 } from '@vben/contracts';
 
 import { requestClient } from '#/api/request';
@@ -83,14 +84,18 @@ async function clearLoginLogs() {
  * 按当前筛选条件导出操作日志 CSV
  */
 async function exportLogs(params: SystemLogApi.LogListQuery) {
-  return requestClient.download('/system/log/export', { params });
+  return requestClient.get<TransferEnqueueResult>('/system/log/export', {
+    params,
+  });
 }
 
 /**
  * 按当前筛选条件导出登录日志 CSV
  */
 async function exportLoginLogs(params: SystemLogApi.LoginLogListQuery) {
-  return requestClient.download('/system/log/login/export', { params });
+  return requestClient.get<TransferEnqueueResult>('/system/log/login/export', {
+    params,
+  });
 }
 
 export {

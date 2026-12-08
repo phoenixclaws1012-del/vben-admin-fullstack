@@ -7,6 +7,7 @@ import type {
   SystemUserLeaderDept as SystemUserLeaderDeptContract,
   SystemUserLeaderDeptImpact as SystemUserLeaderDeptImpactContract,
   SystemUserOption as SystemUserOptionContract,
+  TransferEnqueueResult as TransferEnqueueResultContract,
   UpdateUserInput as UpdateUserContract,
   UserListQuery as UserListQueryContract,
 } from '@vben/contracts';
@@ -24,6 +25,7 @@ export namespace SystemUserApi {
   export type UserOption = SystemUserOptionContract;
   export type UserLeaderDept = SystemUserLeaderDeptContract;
   export type UserLeaderDeptImpact = SystemUserLeaderDeptImpactContract;
+  export type TransferEnqueueResult = TransferEnqueueResultContract;
   export type UserHistoryItem = OperationLogContract;
   export interface UserImportError {
     data?: Record<string, string>;
@@ -158,7 +160,10 @@ async function getUserLeaderDeptImpacts(ids: string[]) {
  * @param params 查询参数
  */
 async function exportUsers(params: Recordable<any>) {
-  return requestClient.download('/system/user/export', { params });
+  return requestClient.get<SystemUserApi.TransferEnqueueResult>(
+    '/system/user/export',
+    { params },
+  );
 }
 
 /**
@@ -193,11 +198,9 @@ async function downloadUserImportTemplate() {
  * @param file CSV 文件
  */
 async function importUsers(file: File) {
-  return requestClient.upload<SystemUserApi.UserImportResult>(
+  return requestClient.upload<SystemUserApi.TransferEnqueueResult>(
     '/system/user/import',
     { file },
-    // 逐行创建用户包含 bcrypt 与数据库写入，放大超时避免大批量导入被前端掐断
-    { timeout: 60_000 },
   );
 }
 

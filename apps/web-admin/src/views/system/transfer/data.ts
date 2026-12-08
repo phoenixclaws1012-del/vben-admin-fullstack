@@ -20,6 +20,8 @@ export const TRANSFER_MODULE_OPTIONS = [
 
 /** 任务状态选项 */
 export const TRANSFER_STATUS_OPTIONS = [
+  { label: $t('system.transfer.statusPending'), value: 'pending' },
+  { label: $t('system.transfer.statusRunning'), value: 'running' },
   { label: $t('system.transfer.statusSuccess'), value: 'success' },
   { label: $t('system.transfer.statusPartial'), value: 'partial' },
   { label: $t('system.transfer.statusFailed'), value: 'failed' },
@@ -154,8 +156,8 @@ export function useTransferColumns(): VxeTableGridColumns<SystemTransferApi.Tran
       field: 'operation',
       fixed: 'right',
       slots: { default: 'action' },
-      title: $t('system.transfer.errorFile'),
-      width: 130,
+      title: $t('system.transfer.operation'),
+      width: 160,
     },
   ];
 }

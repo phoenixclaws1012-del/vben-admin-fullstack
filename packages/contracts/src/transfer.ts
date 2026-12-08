@@ -4,8 +4,13 @@ export type TransferKind = 'export' | 'import';
 /** 任务所属模块 */
 export type TransferModule = 'dict' | 'loginLog' | 'operationLog' | 'user';
 
-/** 任务状态：成功、部分成功、失败 */
-export type TransferStatus = 'failed' | 'partial' | 'success';
+/** 任务状态：排队、执行中、成功、部分成功、失败 */
+export type TransferStatus =
+  | 'failed'
+  | 'partial'
+  | 'pending'
+  | 'running'
+  | 'success';
 
 /** 导入导出任务记录 */
 export interface TransferTaskItem {
@@ -29,10 +34,22 @@ export interface TransferTaskItem {
   message: null | string;
   /** 是否有错误文件 */
   hasErrorFile: boolean;
+  /** 是否有可下载的结果文件 */
+  hasFile: boolean;
+  /** 已重试次数 */
+  retryCount: number;
   /** 操作人姓名 */
   operatorName: null | string;
   /** 创建时间 */
   createTime: string;
+}
+
+/** 导入导出任务入队结果 */
+export interface TransferEnqueueResult {
+  /** 任务 ID */
+  taskId: string;
+  /** 初始状态 */
+  status: 'pending';
 }
 
 /** 导入导出任务列表查询 */

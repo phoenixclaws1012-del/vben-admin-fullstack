@@ -1,10 +1,10 @@
 import type { AuthUser } from '../../common/current-user.decorator';
 
-import { Controller, Delete, Get, Header, Query, Req } from '@nestjs/common';
+import { Controller, Delete, Get, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions, SkipWrap } from '../../common/decorators';
+import { Permissions } from '../../common/decorators';
 import { TransferService } from '../transfer/transfer.service';
 import { LogListQueryDto } from './dto/log-list-query.dto';
 import { LoginLogListQueryDto } from './dto/login-log-list-query.dto';
@@ -48,48 +48,40 @@ export class LogController {
     return this.loginLogs.clear();
   }
 
-  /** 按当前筛选条件导出操作日志 CSV */
+  /** 按当前筛选条件创建操作日志导出任务 */
   @ApiOperation({ summary: '导出操作日志 CSV' })
   @Get('export')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
-  @Header('Content-Disposition', 'attachment; filename="operation-logs.csv"')
   @Permissions('System:Log:List')
-  @SkipWrap()
   async export(
     @Query() query: LogListQueryDto,
     @CurrentUser() user: AuthUser,
     @Req() request: { ip?: string },
   ) {
-    const content = await this.logs.exportCsv(query, user, request.ip);
-    await this.transfers.recordExport({
-      content,
+    return this.transfers.enqueueExport({
       fileName: 'operation-logs.csv',
+      ip: request.ip,
       module: 'operationLog',
       operator: user,
+      query: { ...query },
     });
-    return content;
   }
 
-  /** 按当前筛选条件导出登录日志 CSV */
+  /** 按当前筛选条件创建登录日志导出任务 */
   @ApiOperation({ summary: '导出登录日志 CSV' })
   @Get('login/export')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
-  @Header('Content-Disposition', 'attachment; filename="login-logs.csv"')
   @Permissions('System:Log:List')
-  @SkipWrap()
   async exportLoginLogs(
     @Query() query: LoginLogListQueryDto,
     @CurrentUser() user: AuthUser,
     @Req() request: { ip?: string },
   ) {
-    const content = await this.loginLogs.exportCsv(query, user, request.ip);
-    await this.transfers.recordExport({
-      content,
+    return this.transfers.enqueueExport({
       fileName: 'login-logs.csv',
+      ip: request.ip,
       module: 'loginLog',
       operator: user,
+      query: { ...query },
     });
-    return content;
   }
 
   /** 分页查询操作日志 */

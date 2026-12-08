@@ -4,6 +4,8 @@ import type {
   TransferStatus,
 } from '@vben/contracts';
 
+import type { TransferTaskPayload } from './transfer.types';
+
 import {
   Column,
   CreateDateColumn,
@@ -15,8 +17,9 @@ import {
 /**
  * 导入导出任务记录。
  *
- * 现有用户、日志、字典的导入导出接口执行完后写一条记录，
- * 只做审计与结果展示，不改变原有文件处理逻辑。
+ * 上传/导出请求先落一条 pending 任务，由后台 worker 调用原有
+ * 解析与导出逻辑，完成后回写条数、状态和文件；任务记录保留，
+ * 文件到期后清理。
  */
 @Entity('sys_transfer_task')
 export class TransferTaskEntity {
@@ -29,6 +32,11 @@ export class TransferTaskEntity {
   @Column({ name: 'error_file', type: 'text', nullable: true })
   errorFile!: null | string;
 
+  /** 过期时间，到期后清理结果文件与错误文件 */
+  @Column({ name: 'expires_at', nullable: true, type: 'timestamptz' })
+  @Index()
+  expiresAt!: Date | null;
+
   /** 失败条数 */
   @Column({ default: 0, type: 'int' })
   failed!: number;
@@ -36,6 +44,14 @@ export class TransferTaskEntity {
   /** 文件名 */
   @Column({ name: 'file_name', type: 'varchar', length: 255 })
   fileName!: string;
+
+  /** 结果文件路径；导入任务处理完后清空，导出任务成功后可下载 */
+  @Column({ name: 'file_path', nullable: true, type: 'varchar', length: 500 })
+  filePath!: null | string;
+
+  /** 完成时间 */
+  @Column({ name: 'finished_at', nullable: true, type: 'timestamptz' })
+  finishedAt!: Date | null;
 
   /** 主键 */
   @PrimaryGeneratedColumn('uuid')
@@ -73,6 +89,18 @@ export class TransferTaskEntity {
   })
   operatorName!: null | string;
 
+  /** 任务载荷：操作人快照、导出筛选条件 */
+  @Column({ nullable: true, type: 'jsonb' })
+  payload!: null | TransferTaskPayload;
+
+  /** 已重试次数 */
+  @Column({ default: 0, name: 'retry_count', type: 'int' })
+  retryCount!: number;
+
+  /** 开始执行时间 */
+  @Column({ name: 'started_at', nullable: true, type: 'timestamptz' })
+  startedAt!: Date | null;
+
   /** 任务状态 */
   @Column({ length: 16, type: 'varchar' })
   @Index()
@@ -85,4 +113,8 @@ export class TransferTaskEntity {
   /** 总条数 */
   @Column({ default: 0, type: 'int' })
   total!: number;
+
+  /** 执行实例 */
+  @Column({ name: 'worker_id', nullable: true, type: 'varchar', length: 128 })
+  workerId!: null | string;
 }

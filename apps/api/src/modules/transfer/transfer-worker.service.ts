@@ -1,0 +1,157 @@
+import type { TransferTaskEntity } from './transfer-task.entity';
+
+import { readFile } from 'node:fs/promises';
+
+import {
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+  OnModuleDestroy,
+} from '@nestjs/common';
+
+import { DictService } from '../dict/dict.service';
+import { JobLockService } from '../job/job-lock.service';
+import { LogService } from '../log/log.service';
+import { LoginLogService } from '../log/login-log.service';
+import { UsersService } from '../users/users.service';
+import { TransferService } from './transfer.service';
+
+/** 轮询间隔：3 秒 */
+const POLL_INTERVAL_MS = 3000;
+
+/** 过期文件清理间隔：1 小时 */
+const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+
+/**
+ * 导入导出任务 worker。
+ *
+ * 单进程内串行处理，多个 API 实例通过 Redis 锁选主；抢到锁的实例
+ * 一次只认领一个任务，避免导出大文件时把内存和 CPU 打满。
+ */
+@Injectable()
+export class TransferWorkerService
+  implements OnApplicationBootstrap, OnModuleDestroy
+{
+  private busy = false;
+
+  private lastCleanup = 0;
+
+  private readonly logger = new Logger(TransferWorkerService.name);
+
+  private timer?: NodeJS.Timeout;
+
+  constructor(
+    private readonly transfers: TransferService,
+    private readonly locks: JobLockService,
+    private readonly users: UsersService,
+    private readonly logs: LogService,
+    private readonly loginLogs: LoginLogService,
+    private readonly dict: DictService,
+  ) {}
+
+  /** 应用启动后开始轮询 */
+  onApplicationBootstrap() {
+    this.timer = setInterval(() => {
+      void this.tick();
+    }, POLL_INTERVAL_MS);
+    this.timer.unref();
+    void this.tick();
+  }
+
+  /** 应用关闭时停止轮询 */
+  onModuleDestroy() {
+    if (this.timer) clearInterval(this.timer);
+  }
+
+  /** 一轮调度：抢主锁、恢复僵死任务、认领并处理一个任务 */
+  async tick() {
+    if (this.busy) return;
+    const lock = await this.locks.acquire('transfer', 'worker');
+    if (!lock) return;
+    this.busy = true;
+    const stopRenewal = this.locks.startRenewal(lock);
+    try {
+      await this.transfers.recoverStale();
+      const task = await this.transfers.claimNext(this.locks.workerId);
+      if (task) await this.process(task);
+      if (Date.now() - this.lastCleanup > CLEANUP_INTERVAL_MS) {
+        this.lastCleanup = Date.now();
+        await this.transfers.cleanupExpired();
+      }
+    } catch (error) {
+      this.logger.error(
+        `导入导出调度失败：${error instanceof Error ? error.message : String(error)}`,
+      );
+    } finally {
+      stopRenewal();
+      await this.locks.release(lock);
+      this.busy = false;
+    }
+  }
+
+  /**
+   * 调用原有导出逻辑生成 CSV。
+   *
+   * @param task 导出任务
+   */
+  private async exportContent(task: TransferTaskEntity): Promise<string> {
+    const operator = task.payload?.operator;
+    if (!operator) throw new Error('任务缺少操作人快照');
+    const query = task.payload?.query ?? {};
+    switch (task.module) {
+      case 'dict': {
+        return this.dict.exportCsv();
+      }
+      case 'loginLog': {
+        return this.loginLogs.exportCsv(query, operator, task.payload?.ip);
+      }
+      case 'operationLog': {
+        return this.logs.exportCsv(query, operator, task.payload?.ip);
+      }
+      case 'user': {
+        return this.users.exportCsv(query, operator);
+      }
+    }
+    throw new Error('不支持的导出模块');
+  }
+
+  /**
+   * 执行单个任务。
+   *
+   * 失败不向外抛，统一落到任务记录里，避免影响下一轮调度。
+   *
+   * @param task 已认领任务
+   */
+  private async process(task: TransferTaskEntity) {
+    try {
+      const operator = task.payload?.operator;
+      if (!operator) throw new Error('任务缺少操作人快照');
+      if (task.kind === 'export') {
+        const content = await this.exportContent(task);
+        await this.transfers.finishExport(task.id, content);
+        return;
+      }
+      if (!task.filePath) throw new Error('导入临时文件不存在');
+      const buffer = await readFile(task.filePath);
+      if (task.module === 'user') {
+        const result = await this.users.importFile(
+          buffer,
+          task.fileName,
+          operator,
+        );
+        await this.transfers.finishImport(task.id, result);
+        return;
+      }
+      if (task.module === 'dict') {
+        const result = await this.dict.importFile(buffer, task.fileName);
+        await this.transfers.finishImport(task.id, result);
+        return;
+      }
+      throw new Error(`模块 ${task.module} 不支持导入`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`任务 ${task.id} 执行失败：${message}`);
+      await this.transfers.failTask(task.id, message);
+    }
+  }
+}

@@ -28,7 +28,6 @@ import {
 import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
-import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
 
 import { useColumns, useGridFormSchema } from './data';
@@ -225,12 +224,11 @@ async function onExport() {
   try {
     const values = await gridApi.formApi.getValues();
     const params = userSearchCodec.encode(values as UserSearchFormValues);
-    const blob = await exportUsers({
+    await exportUsers({
       ...params,
       deptId: selectedDeptId.value || undefined,
     });
-    downloadBlob(blob, `users-${Date.now()}.csv`);
-    message.success($t('system.user.exportSuccess'));
+    message.success($t('system.transfer.exportQueued'));
   } finally {
     exporting.value = false;
   }

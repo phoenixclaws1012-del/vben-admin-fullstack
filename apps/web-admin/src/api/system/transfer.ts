@@ -1,4 +1,5 @@
 import type {
+  TransferEnqueueResult as TransferEnqueueResultContract,
   TransferTaskItem as TransferTaskItemContract,
   TransferTaskListQuery as TransferTaskListQueryContract,
   TransferTaskListResult as TransferTaskListResultContract,
@@ -8,6 +9,7 @@ import type { Recordable } from '@vben/types';
 import { requestClient } from '#/api/request';
 
 export namespace SystemTransferApi {
+  export type TransferEnqueueResult = TransferEnqueueResultContract;
   export type TransferTaskItem = TransferTaskItemContract;
   export type TransferTaskListQuery = TransferTaskListQueryContract;
   export type TransferTaskListResult = TransferTaskListResultContract;
@@ -28,6 +30,26 @@ async function getTransferList(
 }
 
 /**
+ * 查询任务详情，供导入弹窗轮询
+ *
+ * @param id 任务 ID
+ */
+async function getTransferTask(id: string) {
+  return requestClient.get<SystemTransferApi.TransferTaskItem>(
+    `/system/transfer/${id}`,
+  );
+}
+
+/**
+ * 下载导出结果文件
+ *
+ * @param id 任务 ID
+ */
+async function downloadTransferFile(id: string) {
+  return requestClient.download(`/system/transfer/${id}/download`);
+}
+
+/**
  * 下载导入错误文件
  *
  * @param id 任务 ID
@@ -36,4 +58,23 @@ async function downloadTransferError(id: string) {
   return requestClient.download(`/system/transfer/${id}/error-file`);
 }
 
-export { downloadTransferError, getTransferList };
+/** 轮询任务直到成功、部分成功或失败 */
+async function waitTransferTask(
+  id: string,
+): Promise<SystemTransferApi.TransferTaskItem> {
+  const deadline = Date.now() + 180_000;
+  while (Date.now() < deadline) {
+    const task = await getTransferTask(id);
+    if (['failed', 'partial', 'success'].includes(task.status)) return task;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+  throw new Error('导入任务处理超时，请到导入导出中心查看结果');
+}
+
+export {
+  downloadTransferError,
+  downloadTransferFile,
+  getTransferList,
+  getTransferTask,
+  waitTransferTask,
+};

@@ -82,25 +82,20 @@ export class UsersController {
     return this.users.create(body, user);
   }
 
-  /** 按当前筛选条件导出用户 CSV */
+  /** 按当前筛选条件创建用户导出任务 */
   @ApiOperation({ summary: '导出用户 CSV' })
   @Get('export')
-  @Header('Content-Type', 'text/csv; charset=utf-8')
-  @Header('Content-Disposition', 'attachment; filename="users.csv"')
   @Permissions('System:User:List')
-  @SkipWrap()
   async export(
     @Query() query: UserListQueryDto,
     @CurrentUser() user: AuthUser,
   ) {
-    const content = await this.users.exportCsv(query, user);
-    await this.transfers.recordExport({
-      content,
+    return this.transfers.enqueueExport({
       fileName: 'users.csv',
       module: 'user',
       operator: user,
+      query: { ...query },
     });
-    return content;
   }
 
   /** 查询指定用户的操作历史 */
@@ -137,28 +132,12 @@ export class UsersController {
     if (!codes.includes('System:Role:Edit')) {
       throw new ForbiddenException('没有分配角色的权限');
     }
-    try {
-      const result = await this.users.importFile(
-        file.buffer,
-        file.originalname,
-        user,
-      );
-      const taskId = await this.transfers.recordImport({
-        fileName: file.originalname,
-        module: 'user',
-        operator: user,
-        result,
-      });
-      return { ...result, taskId };
-    } catch (error) {
-      await this.transfers.recordImportFailure({
-        fileName: file.originalname,
-        message: error instanceof Error ? error.message : String(error),
-        module: 'user',
-        operator: user,
-      });
-      throw error;
-    }
+    return this.transfers.enqueueImport({
+      buffer: file.buffer,
+      fileName: file.originalname,
+      module: 'user',
+      operator: user,
+    });
   }
 
   /** 下载用户导入模板 */

@@ -3,6 +3,7 @@ import type {
   CreateDictTypeInput as CreateDictTypeContract,
   DictData as DictDataContract,
   DictType as DictTypeContract,
+  TransferEnqueueResult,
   UpdateDictDataInput as UpdateDictDataContract,
   UpdateDictTypeInput as UpdateDictTypeContract,
 } from '@vben/contracts';
@@ -133,7 +134,7 @@ async function refreshDictCache() {
  * 导出全部字典 CSV
  */
 async function exportDicts() {
-  return requestClient.download('/system/dict/export');
+  return requestClient.get<TransferEnqueueResult>('/system/dict/export');
 }
 
 /**
@@ -148,11 +149,9 @@ async function downloadDictImportTemplate() {
  * @param file CSV 或 XLSX 文件
  */
 async function importDicts(file: File) {
-  return requestClient.upload<SystemDictApi.DictImportResult>(
-    '/system/dict/import',
-    { file },
-    { timeout: 60_000 },
-  );
+  return requestClient.upload<TransferEnqueueResult>('/system/dict/import', {
+    file,
+  });
 }
 
 export {
