@@ -16,6 +16,10 @@
 | `1796554700000-AddUserMustChangePassword.ts` | 首次改密标记 | `sys_user.must_change_password` |
 | `1796554800000-CreateLoginLog.ts` | 登录日志 | `sys_login_log` 表及时间/账号索引 |
 | `1796554900000-AddLogTargetIds.ts` | 操作日志对象 | `sys_log.target_ids` jsonb 数组及 GIN 索引 |
+| `1796555000000-AddDeptContact.ts` | 部门联系方式 | `sys_dept.phone`、`sys_dept.email` |
+| `1796555100000-AddUserAvatar.ts` | 用户头像 | `sys_user.avatar` |
+| `1796555200000-BindDeptLeader.ts` | 部门负责人外键 | `sys_dept.leader_id` 及索引，按姓名回填 |
+| `1796555300000-TrimDemoData.ts` | 精简演示数据 | 只留 5 个部门、5 个用户，重绑负责人，清空测试日志 |
 
 ## 2. 新库初始化
 
@@ -29,6 +33,15 @@ pnpm --filter @vben/api migration:run
 # 3. 启动 API，SeedService 在空表时写入种子数据
 pnpm --filter @vben/api start:prod
 ```
+
+### 2.1.1 演示数据
+
+种子只写「够演示、看得清」的最小集合（`apps/api/src/seed/seed-data.ts`）：
+
+- 部门：总部 → 研发中心（前端组、后端组）、产品设计部
+- 用户：`vben`（超管）、`admin`（管理员）、`jack`（普通用户）、何欣、刘洋（停用示例），密码均为 `123456`
+- 负责人：总部→vben、研发中心→admin、产品设计部→何欣、前端组→jack、后端组→刘洋（停用，用于演示「负责人已停用」）
+- 角色：`super/admin/user/guest`；字典：性别、通用状态、是否
 
 ### 2.2 2C2G 发布包（服务器只有产物）
 

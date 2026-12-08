@@ -14,6 +14,7 @@ import { UserEntity } from '../modules/users/user.entity';
 import { RedisService } from '../redis/redis.service';
 import {
   DEMO_USER_SEED,
+  DEPT_LEADER_SEED,
   DEPT_SEED,
   DICT_SEED,
   MENU_SEED,
@@ -79,6 +80,7 @@ export class SeedService implements OnApplicationBootstrap {
     await this.seedDepts();
     await this.seedRoles();
     await this.seedUsers();
+    await this.bindDeptLeaders();
     await this.seedDicts();
     await this.redis.del('cache:menu:all');
     const version = await this.redis.get('dict:version');
@@ -86,6 +88,37 @@ export class SeedService implements OnApplicationBootstrap {
       await this.redis.set('dict:version', '1');
     }
     this.logger.log('Seed check finished');
+  }
+
+  /**
+   * 回填部门负责人：用户 ID 是随机 UUID，只能等用户写入后按登录账号绑定。
+   *
+   * 只补空负责人，避免覆盖人工调整过的负责人。
+   */
+  private async bindDeptLeaders() {
+    const depts = await this.deptRepo.find({
+      select: ['id', 'leaderId'],
+    });
+    const pending = depts.filter((dept) => !dept.leaderId);
+    if (pending.length === 0) return;
+
+    const users = await this.userRepo.find({ select: ['id', 'username'] });
+    const userIdByUsername = new Map(
+      users.map((user) => [user.username, user.id]),
+    );
+    const updates = DEPT_LEADER_SEED.filter(([id]) =>
+      pending.some((dept) => dept.id === id),
+    )
+      .map(([id, username]) => ({
+        id,
+        leaderId: userIdByUsername.get(username) ?? null,
+        leader: null,
+      }))
+      .filter((item) => item.leaderId);
+    if (updates.length === 0) return;
+
+    await this.deptRepo.save(updates as DeptEntity[]);
+    this.logger.log(`Bound ${updates.length} department leaders`);
   }
 
   /** 部门为空时写入部门种子 */

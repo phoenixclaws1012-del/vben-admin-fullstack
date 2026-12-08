@@ -240,6 +240,11 @@ export const MENU_SEED: MenuSeedNode[] = [
   },
 ];
 
+/**
+ * 演示部门：总部 → 研发中心（前端组、后端组）、产品设计部。
+ *
+ * 只保留两级公司结构，够演示「部门树、负责人、本部门及以下」即可。
+ */
 export const DEPT_SEED = [
   {
     id: '11111111-1111-4111-8111-111111111101',
@@ -266,22 +271,6 @@ export const DEPT_SEED = [
     remark: '产品与设计',
   },
   {
-    id: '11111111-1111-4111-8111-111111111104',
-    pid: '11111111-1111-4111-8111-111111111101',
-    name: '市场运营部',
-    sort: 3,
-    status: 1,
-    remark: '市场推广与运营',
-  },
-  {
-    id: '11111111-1111-4111-8111-111111111105',
-    pid: '11111111-1111-4111-8111-111111111101',
-    name: '财务部',
-    sort: 4,
-    status: 1,
-    remark: '财务管理',
-  },
-  {
     id: '11111111-1111-4111-8111-111111111106',
     pid: '11111111-1111-4111-8111-111111111102',
     name: '前端组',
@@ -297,14 +286,20 @@ export const DEPT_SEED = [
     status: 1,
     remark: '服务端',
   },
-  {
-    id: '11111111-1111-4111-8111-111111111108',
-    pid: '11111111-1111-4111-8111-111111111102',
-    name: '测试组',
-    sort: 3,
-    status: 1,
-    remark: '质量保障',
-  },
+];
+
+/**
+ * 部门负责人种子：部门 ID → 负责人登录账号。
+ *
+ * 用户 ID 是随机 UUID，所以只能等用户写入后按账号回填。
+ * 后端组故意指向已停用的刘洋，用来演示「负责人已停用」。
+ */
+export const DEPT_LEADER_SEED: Array<[string, string]> = [
+  ['11111111-1111-4111-8111-111111111101', 'vben'],
+  ['11111111-1111-4111-8111-111111111102', 'admin'],
+  ['11111111-1111-4111-8111-111111111103', 'hexin'],
+  ['11111111-1111-4111-8111-111111111106', 'jack'],
+  ['11111111-1111-4111-8111-111111111107', 'liuyang'],
 ];
 
 const LIST_IDS = [
@@ -401,40 +396,31 @@ export const USER_SEED = [
   },
 ];
 
-const demoProfiles: Array<[string, string, number]> = [
-  ['zhangwei', '张伟', 1],
-  ['lina', '李娜', 0],
-  ['wangqiang', '王强', 1],
-  ['liuyang', '刘洋', 1],
-  ['chenjing', '陈静', 0],
-  ['yangfan', '杨帆', 1],
-  ['zhaolei', '赵磊', 1],
-  ['zhoumin', '周敏', 0],
-  ['wuhao', '吴昊', 1],
-  ['xulei', '徐蕾', 0],
-  ['sunhao', '孙浩', 1],
-  ['mali', '马丽', 0],
-  ['zhupeng', '朱鹏', 1],
-  ['huxue', '胡雪', 0],
-  ['guoliang', '郭亮', 1],
-  ['hexin', '何欣', 0],
-  ['gaoyuan', '高远', 1],
-];
-
-const deptIds = DEPT_SEED.map((item) => item.id);
-
-export const DEMO_USER_SEED = demoProfiles.map(
-  ([username, name, gender], index) => ({
-    username,
-    name,
-    gender,
+/**
+ * 演示用户：只留两个，一个正常、一个停用，用来演示状态与「负责人已停用」。
+ */
+export const DEMO_USER_SEED = [
+  {
+    username: 'hexin',
+    name: '何欣',
+    gender: 0,
     roles: ['user'],
     homePath: '/dashboard/workspace',
-    deptId: deptIds[(index % (deptIds.length - 1)) + 1],
-    status: index % 7 === 6 ? 0 : 1,
-    remark: index % 3 === 0 ? '演示账号' : '',
-  }),
-);
+    deptId: '11111111-1111-4111-8111-111111111103',
+    status: 1,
+    remark: '产品设计部负责人',
+  },
+  {
+    username: 'liuyang',
+    name: '刘洋',
+    gender: 1,
+    roles: ['user'],
+    homePath: '/dashboard/workspace',
+    deptId: '11111111-1111-4111-8111-111111111107',
+    status: 0,
+    remark: '已停用示例（后端组负责人）',
+  },
+];
 
 export const DICT_SEED = [
   {
