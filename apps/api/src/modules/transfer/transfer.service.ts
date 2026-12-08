@@ -12,13 +12,22 @@ import type { TransferTaskPayload } from './transfer.types';
 import { randomUUID } from 'node:crypto';
 import { access, unlink, writeFile } from 'node:fs/promises';
 
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { formatDateTime } from '../../common/date.util';
 import { firstInt } from '../../common/query.util';
-import { serializeCsv } from '../csv/csv-core';
+import {
+  CSV_MAX_LINE_BYTES,
+  findOversizedLine,
+  serializeCsv,
+} from '../csv/csv-core';
 import { TransferTaskListQueryDto } from './dto/transfer-task-list-query.dto';
 import {
   ensureTransferStorage,
@@ -36,6 +45,9 @@ const MAX_ERROR_ROWS = 100;
 
 /** 导出任务最多自动重试次数 */
 const MAX_EXPORT_RETRIES = 2;
+
+/** 导入文件最大字节数，与上传拦截器保持一致 */
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 
 /** 运行中任务超过该时长视为僵死，重新排队 */
 const STALE_RUNNING_MINUTES = 10;
@@ -181,6 +193,8 @@ export class TransferService {
     module: TransferModule;
     operator: AuthUser;
   }): Promise<{ status: 'pending'; taskId: string }> {
+    this.assertImportSize(input.buffer);
+    this.assertCsvLineLength(input.buffer, input.fileName);
     const id = randomUUID();
     await ensureTransferStorage();
     const filePath = transferFilePath(id, TRANSFER_UPLOAD_SUFFIX);
@@ -358,6 +372,23 @@ export class TransferService {
         `started_at < now() - interval '${STALE_RUNNING_MINUTES} minutes'`,
       )
       .execute();
+  }
+
+  /** 入队前校验 CSV 单行长度，超长文件不进队列 */
+  private assertCsvLineLength(buffer: Buffer, fileName: string) {
+    if (!fileName.toLowerCase().endsWith('.csv')) return;
+    const oversized = findOversizedLine(buffer);
+    if (!oversized) return;
+    const kb = Math.ceil(oversized.bytes / 1024);
+    throw new BadRequestException(
+      `第 ${oversized.line} 行约 ${kb} KB，超过单行 ${CSV_MAX_LINE_BYTES / 1024} KB 限制，请精简单元格内容后重试`,
+    );
+  }
+
+  /** 入队前校验文件体积，防止绕过上传拦截器直接调用服务 */
+  private assertImportSize(buffer: Buffer) {
+    if (buffer.byteLength <= MAX_IMPORT_BYTES) return;
+    throw new BadRequestException('导入文件不能超过 5 MB，请拆分后重试');
   }
 
   /**

@@ -4,8 +4,10 @@ import { join } from 'node:path';
 
 import {
   countCsvRows,
+  CSV_MAX_LINE_BYTES,
   CsvRowParser,
   escapeCsvCell,
+  findOversizedLine,
   parseCsvText,
   serializeCsv,
 } from './csv-core';
@@ -81,6 +83,24 @@ describe('csv-core', () => {
   it('只有表头或空内容时返回 0', () => {
     expect(countCsvRows('\uFEFFa,b\r\n')).toBe(0);
     expect(countCsvRows('')).toBe(0);
+  });
+
+  it('扫描超长物理行并跳过 BOM 与 CRLF', () => {
+    const normal = Buffer.from('\uFEFFa,b\r\n1,2\r\n');
+    expect(findOversizedLine(normal)).toBeNull();
+
+    const line = 'x'.repeat(CSV_MAX_LINE_BYTES + 1);
+    const oversized = findOversizedLine(
+      Buffer.from(`\uFEFFa,b\r\n${line}\r\n1,2\r\n`),
+    );
+    expect(oversized).toEqual({ bytes: CSV_MAX_LINE_BYTES + 1, line: 2 });
+  });
+
+  it('按字节而非字符判断，中文内容更容易触顶', () => {
+    const text = '中'.repeat(6000);
+    expect(Buffer.byteLength(text)).toBeGreaterThan(CSV_MAX_LINE_BYTES);
+    const result = findOversizedLine(Buffer.from(`a,b\r\n${text}\r\n`));
+    expect(result).toEqual({ bytes: Buffer.byteLength(text), line: 2 });
   });
 });
 

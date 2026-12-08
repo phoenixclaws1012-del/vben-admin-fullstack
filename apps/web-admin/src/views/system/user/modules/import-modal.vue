@@ -16,6 +16,7 @@ import {
 import { $t } from '#/locales';
 import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
+import { isHandledHttpError } from '#/utils/request-error';
 
 const emit = defineEmits<{ success: [] }>();
 
@@ -84,7 +85,10 @@ async function startImport() {
       );
     }
   } catch (error) {
-    message.error(error instanceof Error ? error.message : String(error));
+    // HTTP 错误已由请求拦截器提示，避免重复且无信息量的报错
+    if (!isHandledHttpError(error)) {
+      message.error(error instanceof Error ? error.message : String(error));
+    }
   } finally {
     importing.value = false;
   }
@@ -102,7 +106,8 @@ defineExpose({ modalApi });
     <div class="flex flex-col gap-4">
       <Alert show-icon type="info">
         <template #message>
-          请按模板填写，单次最多 200 条，支持 CSV / XLSX，文件不超过 5MB。
+          请按模板填写，单次最多 200 条，单行不超过 16KB，支持 CSV /
+          XLSX，文件不超过 5MB。
         </template>
         <template #description>
           部门填写完整名称，角色填写编码（多个用逗号分隔，留空默认普通用户）；

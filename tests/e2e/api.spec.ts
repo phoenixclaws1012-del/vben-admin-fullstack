@@ -829,6 +829,37 @@ test('导入用户失败时记录任务并生成脱敏错误文件', async ({ re
   expect(text).not.toContain('E2e12345');
 });
 
+test('导入用户单行超长时在入队前拒绝', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const csv = [
+    '登录账号,姓名,初始密码,部门名称,角色编码,性别,状态,备注',
+    `e2e_long_line,${'长'.repeat(8000)},E2e12345,,,,启用,`,
+  ].join('\r\n');
+  const imported = await request.post('/api/system/user/import', {
+    headers,
+    multipart: {
+      file: {
+        buffer: Buffer.from(csv),
+        mimeType: 'text/csv',
+        name: 'e2e-long-line.csv',
+      },
+    },
+  });
+  expect(imported.status()).toBe(400);
+  const body = await imported.json();
+  expect(body.message).toContain('超过单行 16 KB 限制');
+
+  const list = await request.get(
+    '/api/system/transfer/list?kind=import&module=user&page=1&pageSize=20',
+    { headers },
+  );
+  const listBody = await list.json();
+  const items = listBody.data.items;
+  expect(items.some((item: any) => item.fileName === 'e2e-long-line.csv')).toBe(
+    false,
+  );
+});
+
 test('导入用户超过 200 条时任务失败并提示拆分', async ({ request }) => {
   const headers = { Authorization: `Bearer ${token}` };
   const lines = ['登录账号,姓名,初始密码,部门名称,角色编码,性别,状态,备注'];

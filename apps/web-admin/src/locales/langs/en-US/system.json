@@ -83,7 +83,7 @@
     "exportSuccess": "Export completed",
     "import": "Import",
     "importTitle": "Import dictionaries",
-    "importHint": "Use the template. Up to 500 rows per import, CSV / XLSX, max 5MB.",
+    "importHint": "Use the template. Up to 500 rows per import, max 16KB per line, CSV / XLSX, max 5MB.",
     "importHintDetail": "The dictionary code must already exist. Matching values are updated, others created. Imports run in the background; download failure details from the Transfer Center.",
     "downloadTemplate": "Download template",
     "chooseFile": "Choose file",

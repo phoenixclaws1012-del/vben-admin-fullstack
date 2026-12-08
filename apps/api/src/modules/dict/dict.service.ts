@@ -355,7 +355,7 @@ export class DictService {
       '0',
       '1',
       '',
-      '示例行，导入前请删除',
+      '示例行，导入前请删除；单行不超过 16KB',
     ];
     return `\uFEFF${[header.join(','), sample.map((value) => this.csvCell(value)).join(',')].join('\r\n')}\r\n`;
   }

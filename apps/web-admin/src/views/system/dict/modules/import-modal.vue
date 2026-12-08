@@ -16,6 +16,7 @@ import {
 import { $t } from '#/locales';
 import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
+import { isHandledHttpError } from '#/utils/request-error';
 
 const emit = defineEmits<{ success: [] }>();
 
@@ -84,7 +85,10 @@ async function startImport() {
       );
     }
   } catch (error) {
-    message.error(error instanceof Error ? error.message : String(error));
+    // HTTP 错误已由请求拦截器提示，避免重复且无信息量的报错
+    if (!isHandledHttpError(error)) {
+      message.error(error instanceof Error ? error.message : String(error));
+    }
   } finally {
     importing.value = false;
   }

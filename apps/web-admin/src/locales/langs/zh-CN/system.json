@@ -83,7 +83,7 @@
     "exportSuccess": "导出成功",
     "import": "导入",
     "importTitle": "批量导入字典",
-    "importHint": "请按模板填写，单次最多 500 条，支持 CSV / XLSX，文件不超过 5MB。",
+    "importHint": "请按模板填写，单次最多 500 条，单行不超过 16KB，支持 CSV / XLSX，文件不超过 5MB。",
     "importHintDetail": "字典编码必须已存在；同一编码下键值相同会更新，否则新增；导入在后台执行，失败明细请到导入导出中心下载。",
     "downloadTemplate": "下载模板",
     "chooseFile": "选择文件",

@@ -83,7 +83,7 @@
     "exportSuccess": "匯出成功",
     "import": "匯入",
     "importTitle": "批次匯入字典",
-    "importHint": "請依範本填寫，單次最多 500 筆，支援 CSV / XLSX，檔案不超過 5MB。",
+    "importHint": "請依範本填寫，單次最多 500 筆，單行不超過 16KB，支援 CSV / XLSX，檔案不超過 5MB。",
     "importHintDetail": "字典編碼必須已存在；同一編碼下鍵值相同會更新，否則新增；匯入在後台執行，失敗明細請到匯入匯出中心下載。",
     "downloadTemplate": "下載範本",
     "chooseFile": "選擇檔案",

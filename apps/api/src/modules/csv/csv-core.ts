@@ -1,3 +1,59 @@
+/** UTF-8 BOM，需要从首行额度里剔除 */
+const BOM_BYTES = Buffer.from('\uFEFF', 'utf8');
+
+/** 回车字节（'\r'） */
+const CR = 13;
+
+/** 换行字节（'\n'） */
+const LF = 10;
+
+/** 单行最大字节数，超过视为异常数据在入队前拒绝 */
+export const CSV_MAX_LINE_BYTES = 16 * 1024;
+
+/** 超长行的位置与字节数 */
+export interface CsvOversizedLine {
+  /** 该行实际字节数 */
+  bytes: number;
+  /** 行号，从 1 开始 */
+  line: number;
+}
+
+/**
+ * 在原始字节里查找第一段超长物理行。
+ *
+ * 按 `\r` / `\n` 切行，只统计字节数、不解析引号，因此引号内的换行
+ * 也会被当作行边界——这正是“单行过长”要拦的情况。文件仍在内存中，
+ * 扫描不额外分配整份文本。
+ *
+ * @param buffer 上传文件内容
+ * @param maxBytes 单行字节上限
+ */
+export function findOversizedLine(
+  buffer: Buffer,
+  maxBytes = CSV_MAX_LINE_BYTES,
+): CsvOversizedLine | null {
+  let bytes = 0;
+  let line = 1;
+  let index = 0;
+  // 跳过 UTF-8 BOM，避免占用首行额度
+  if (buffer.subarray(0, BOM_BYTES.length).equals(BOM_BYTES)) {
+    index = BOM_BYTES.length;
+  }
+  for (; index < buffer.length; index += 1) {
+    const byte = buffer[index];
+    if (byte === CR || byte === LF) {
+      if (bytes > maxBytes) return { bytes, line };
+      bytes = 0;
+      line += 1;
+      if (byte === CR && buffer[index + 1] === LF) index += 1;
+      continue;
+    }
+    bytes += 1;
+  }
+  if (bytes > maxBytes) return { bytes, line };
+  return null;
+}
+
 /** CSV 单元格允许的类型 */
 export type CsvCell = boolean | null | number | string | undefined;
 

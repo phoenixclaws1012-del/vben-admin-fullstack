@@ -59,6 +59,7 @@ test('字典管理：导入入口、缓存刷新与字典数据页可用', async
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('批量导入字典')).toBeVisible();
   await expect(dialog.getByText(/单次最多 500 条/)).toBeVisible();
+  await expect(dialog.getByText(/单行不超过 16KB/)).toBeVisible();
   await dialog.locator('button', { hasText: '关 闭' }).click();
   await expect(dialog).toBeHidden();
 
