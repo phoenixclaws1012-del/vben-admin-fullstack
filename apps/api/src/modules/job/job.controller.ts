@@ -25,7 +25,7 @@ import { JobService } from './job.service';
 /**
  * 定时任务接口。
  *
- * 单机版：只支持白名单处理器，任务配置与执行记录分开查询。
+ * 只支持白名单处理器；调度使用 Redis 锁与失败重试，任务配置与执行记录分开查询。
  */
 @ApiBearerAuth()
 @ApiTags('系统-定时任务')

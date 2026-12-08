@@ -17,6 +17,10 @@ export interface JobItem {
   status: JobStatus;
   /** 备注 */
   remark: null | string;
+  /** 失败重试次数 */
+  retryTimes: number;
+  /** 失败重试间隔（秒） */
+  retryInterval: number;
   /** 最近执行时间 */
   lastRunAt: null | string;
   /** 最近执行结果：1 成功、0 失败 */
@@ -61,6 +65,10 @@ export interface CreateJobInput {
   status?: JobStatus;
   /** 备注 */
   remark?: null | string;
+  /** 失败重试次数，0-5 */
+  retryTimes?: number;
+  /** 失败重试间隔（秒），1-300 */
+  retryInterval?: number;
 }
 
 /** 更新定时任务 */
@@ -73,6 +81,10 @@ export interface UpdateJobInput {
   cron?: string;
   /** 备注 */
   remark?: null | string;
+  /** 失败重试次数，0-5 */
+  retryTimes?: number;
+  /** 失败重试间隔（秒），1-300 */
+  retryInterval?: number;
 }
 
 /** 任务执行记录 */
@@ -93,6 +105,10 @@ export interface JobLogItem {
   durationMs: number;
   /** 触发方式：cron / manual */
   trigger: string;
+  /** 第几次尝试，从 1 开始 */
+  attempt: number;
+  /** 执行实例 */
+  workerId: null | string;
   /** 执行时间 */
   createTime: string;
 }

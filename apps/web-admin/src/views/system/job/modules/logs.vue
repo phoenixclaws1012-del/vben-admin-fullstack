@@ -35,9 +35,20 @@ const [Grid, gridApi] = useVbenVxeGrid({
         width: 90,
       },
       {
+        field: 'attempt',
+        title: $t('system.job.logAttempt'),
+        width: 80,
+      },
+      {
         field: 'durationMs',
         title: $t('system.job.logDuration'),
         width: 110,
+      },
+      {
+        field: 'workerId',
+        minWidth: 180,
+        showOverflow: 'tooltip',
+        title: $t('system.job.logWorker'),
       },
       {
         field: 'message',

@@ -13,6 +13,10 @@ import {
  */
 @Entity('sys_job_log')
 export class JobLogEntity {
+  /** 第几次尝试，从 1 开始 */
+  @Column({ type: 'int', default: 1 })
+  attempt!: number;
+
   /** 执行时间 */
   @CreateDateColumn({ name: 'create_time', type: 'timestamptz' })
   @Index()
@@ -50,4 +54,8 @@ export class JobLogEntity {
   /** 触发方式：cron / manual */
   @Column({ type: 'varchar', length: 16, default: 'cron' })
   trigger!: string;
+
+  /** 执行实例，格式 host#pid */
+  @Column({ name: 'worker_id', type: 'varchar', length: 128, nullable: true })
+  workerId!: null | string;
 }

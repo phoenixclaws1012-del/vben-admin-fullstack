@@ -8,6 +8,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { cronMatches } from './cron.util';
+import { JobLockService } from './job-lock.service';
 import { JobEntity } from './job.entity';
 import { JobService } from './job.service';
 
@@ -15,11 +16,11 @@ import { JobService } from './job.service';
 const TICK_INTERVAL = 20_000;
 
 /**
- * 单机定时任务调度器。
+ * 定时任务调度器。
  *
- * 每 20 秒检查一次，按「年-月-日 时:分」去重，同一分钟只触发一轮；
- * 只处理启用状态的任务，处理器由 JobService 保证在白名单内。
- * 不引入分布式锁，多实例部署时请只在一个实例开启调度。
+ * 每 20 秒检查一次，按「年-月-日 时:分」在本地和 Redis 双重去重；
+ * 抢到分钟键后再交给 JobService 抢执行锁，多实例部署时同一任务
+ * 同一分钟只会执行一次，长任务执行期间其他实例会跳过。
  */
 @Injectable()
 export class JobSchedulerService
@@ -40,6 +41,7 @@ export class JobSchedulerService
     @InjectRepository(JobEntity)
     private readonly jobs: Repository<JobEntity>,
     private readonly jobService: JobService,
+    private readonly locks: JobLockService,
   ) {}
 
   /** 应用启动后开始轮询 */
@@ -47,7 +49,7 @@ export class JobSchedulerService
     this.timer = setInterval(() => {
       void this.tick();
     }, TICK_INTERVAL);
-    this.logger.log('Job scheduler started (single instance mode)');
+    this.logger.log('Job scheduler started (redis lock enabled)');
   }
 
   /** 应用关闭时清理定时器 */
@@ -78,28 +80,43 @@ export class JobSchedulerService
     this.running = true;
     try {
       const enabled = await this.jobs.find({ where: { status: 1 } });
-      for (const job of enabled) {
-        let matched = false;
+      const matchedJobs = enabled.filter((job) => {
         try {
-          matched = cronMatches(job.cron, now);
+          return cronMatches(job.cron, now);
         } catch (error) {
           this.logger.warn(
             `任务 ${job.name} 的 cron 不合法：${(error as Error).message}`,
           );
-          continue;
+          return false;
         }
-        if (!matched) continue;
-        try {
-          const result = await this.jobService.execute(job, 'cron');
-          this.logger.log(`任务 ${job.name} 执行完成：${result.message}`);
-        } catch (error) {
-          this.logger.error(
-            `任务 ${job.name} 执行失败：${(error as Error).message}`,
-          );
-        }
-      }
+      });
+      // 并发执行本分钟命中的任务，避免某个任务的重试等待阻塞其他任务
+      await Promise.all(matchedJobs.map((job) => this.runJob(job, minuteKey)));
     } finally {
       this.running = false;
+    }
+  }
+
+  /**
+   * 抢占分钟键并执行单个任务。
+   *
+   * @param job 任务实体
+   * @param minuteKey 分钟键
+   */
+  private async runJob(job: JobEntity, minuteKey: string) {
+    try {
+      const claimed = await this.locks.claimMinute(job.id, minuteKey);
+      if (!claimed) return;
+      const result = await this.jobService.execute(job, 'cron');
+      if ('skipped' in result) {
+        this.logger.warn(`任务 ${job.name} 跳过：${result.message}`);
+        return;
+      }
+      this.logger.log(`任务 ${job.name} 执行完成：${result.message}`);
+    } catch (error) {
+      this.logger.error(
+        `任务 ${job.name} 执行失败：${(error as Error).message}`,
+      );
     }
   }
 }

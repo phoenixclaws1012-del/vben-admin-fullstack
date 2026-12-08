@@ -60,6 +60,8 @@ const [Modal, modalApi] = useVbenModal<null | SystemJobApi.JobItem>({
             handler: values.handler,
             name: values.name,
             remark: values.remark,
+            retryInterval: values.retryInterval,
+            retryTimes: values.retryTimes,
           })
         : createJob(values));
       modalApi.close();
@@ -78,12 +80,14 @@ const [Modal, modalApi] = useVbenModal<null | SystemJobApi.JobItem>({
         handler: data.handler,
         name: data.name,
         remark: data.remark ?? '',
+        retryInterval: data.retryInterval,
+        retryTimes: data.retryTimes,
         status: data.status,
       });
     } else {
       formData.value = undefined;
       formApi.reset();
-      formApi.setValues({ status: 0 });
+      formApi.setValues({ retryInterval: 60, retryTimes: 0, status: 0 });
     }
   },
 });

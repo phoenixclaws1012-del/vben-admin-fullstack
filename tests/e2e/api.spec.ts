@@ -595,12 +595,25 @@ test('定时任务可创建、立即执行、记录日志并拒绝非法配置',
   });
   expect(invalidHandler.status()).toBe(400);
 
+  const invalidRetry = await request.post('/api/system/job', {
+    data: {
+      cron: '*/5 * * * *',
+      handler: 'sessionCleanup',
+      name: 'E2E 非法重试次数',
+      retryTimes: 6,
+    },
+    headers,
+  });
+  expect(invalidRetry.status()).toBe(400);
+
   const created = await request.post('/api/system/job', {
     data: {
       cron: '*/5 * * * *',
       handler: 'sessionCleanup',
       name: 'E2E 会话清理',
       remark: 'API E2E',
+      retryInterval: 1,
+      retryTimes: 2,
       status: 0,
     },
     headers,
@@ -614,6 +627,17 @@ test('定时任务可创建、立即执行、记录日志并拒绝非法配置',
   const runBody = await run.json();
   expect(runBody.data.status).toBe(1);
   expect(runBody.data.message).toContain('空闲会话');
+  expect(runBody.data.attempts).toBe(1);
+
+  const list = await request.get(
+    '/api/system/job/list?page=1&pageSize=20&name=E2E%20%E4%BC%9A%E8%AF%9D%E6%B8%85%E7%90%86',
+    { headers },
+  );
+  expect(list.ok()).toBeTruthy();
+  const listBody = await list.json();
+  const jobItem = listBody.data.items.find((item: any) => item.id === jobId);
+  expect(jobItem.retryTimes).toBe(2);
+  expect(jobItem.retryInterval).toBe(1);
 
   const logs = await request.get(
     `/api/system/job/logs?jobId=${jobId}&page=1&pageSize=10`,
@@ -623,6 +647,24 @@ test('定时任务可创建、立即执行、记录日志并拒绝非法配置',
   const logsBody = await logs.json();
   expect(logsBody.data.total).toBeGreaterThan(0);
   expect(logsBody.data.items[0].trigger).toBe('manual');
+  expect(logsBody.data.items[0].attempt).toBe(1);
+  expect(logsBody.data.items[0].workerId).toContain('#');
+
+  const updated = await request.put(`/api/system/job/${jobId}`, {
+    data: { retryInterval: 60, retryTimes: 0 },
+    headers,
+  });
+  expect(updated.ok()).toBeTruthy();
+  const updatedList = await request.get(
+    '/api/system/job/list?page=1&pageSize=20&name=E2E%20%E4%BC%9A%E8%AF%9D%E6%B8%85%E7%90%86',
+    { headers },
+  );
+  const updatedBody = await updatedList.json();
+  const updatedItem = updatedBody.data.items.find(
+    (item: any) => item.id === jobId,
+  );
+  expect(updatedItem.retryTimes).toBe(0);
+  expect(updatedItem.retryInterval).toBe(60);
 
   const enabled = await request.post(`/api/system/job/${jobId}/status`, {
     data: { status: 1 },

@@ -58,6 +58,12 @@ export function useJobColumns(): VxeTableGridColumns<SystemJobApi.JobItem> {
       width: 100,
     },
     {
+      field: 'retryTimes',
+      slots: { default: 'retryPolicy' },
+      title: $t('system.job.retryPolicy'),
+      width: 130,
+    },
+    {
       field: 'lastRunAt',
       slots: { default: 'lastRun' },
       title: $t('system.job.lastRun'),
@@ -128,6 +134,32 @@ export function useJobFormSchema(
       defaultValue: 0,
       fieldName: 'status',
       label: $t('system.job.status'),
+    },
+    {
+      component: 'InputNumber',
+      componentProps: {
+        max: 5,
+        min: 0,
+        precision: 0,
+        style: { width: '100%' },
+      },
+      defaultValue: 0,
+      fieldName: 'retryTimes',
+      help: $t('system.job.retryTimesHelp'),
+      label: $t('system.job.retryTimes'),
+    },
+    {
+      component: 'InputNumber',
+      componentProps: {
+        max: 300,
+        min: 1,
+        precision: 0,
+        style: { width: '100%' },
+      },
+      defaultValue: 60,
+      fieldName: 'retryInterval',
+      help: $t('system.job.retryIntervalHelp'),
+      label: $t('system.job.retryInterval'),
     },
     {
       component: 'Input',

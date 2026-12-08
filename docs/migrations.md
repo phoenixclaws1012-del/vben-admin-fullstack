@@ -28,6 +28,7 @@
 | `1796555900000-SysJob.ts` | 定时任务 | 新增 `sys_job`、`sys_job_log`，含处理器/状态/任务 ID 与时间索引 |
 | `1796556000000-SysTransferTask.ts` | 导入导出任务 | 新增 `sys_transfer_task`，记录类型/模块/成功失败条数/错误文件与操作人 |
 | `1796556100000-ConfigEncryption.ts` | 参数加密与审计 | `sys_config` 增加 `is_encrypted`；新增 `sys_config_log` 记录变更前后值与操作人 |
+| `1796556200000-JobLockRetry.ts` | 任务锁与重试 | `sys_job` 增加 `retry_times/retry_interval`；`sys_job_log` 增加 `attempt/worker_id` |
 
 ## 2. 新库初始化
 

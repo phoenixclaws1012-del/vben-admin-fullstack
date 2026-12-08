@@ -157,6 +157,15 @@ function onDelete(row: SystemJobApi.JobItem) {
         </Tag>
       </template>
 
+      <template #retryPolicy="{ row }">
+        <span v-if="row.retryTimes > 0">
+          {{ row.retryTimes }} × {{ row.retryInterval }}s
+        </span>
+        <span v-else class="text-muted-foreground">
+          {{ $t('system.job.retryNever') }}
+        </span>
+      </template>
+
       <template #lastRun="{ row }">
         <div v-if="row.lastRunAt" class="flex items-center gap-1">
           <span>{{ row.lastRunAt }}</span>

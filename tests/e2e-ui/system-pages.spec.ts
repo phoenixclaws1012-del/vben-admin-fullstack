@@ -181,6 +181,15 @@ test('通知公告与定时任务页面可用', async ({ page }) => {
     await expect(
       page.locator('tr', { hasText: '空闲会话巡检' }).first(),
     ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('重试策略').first()).toBeVisible();
+
+    await page.locator('button', { hasText: '新增任务' }).click();
+    const jobDialog = page.getByRole('dialog');
+    await expect(jobDialog.getByText('失败重试次数')).toBeVisible();
+    await expect(jobDialog.getByText('重试间隔（秒）')).toBeVisible();
+    await jobDialog.locator('button', { hasText: '取 消' }).click();
+    await expect(jobDialog).toBeHidden({ timeout: 15_000 });
+
     await page.getByText('执行记录').first().click();
     await expect(page.getByText(/执行记录 - /).first()).toBeVisible({
       timeout: 15_000,

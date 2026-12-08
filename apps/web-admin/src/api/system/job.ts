@@ -93,6 +93,7 @@ async function setJobStatus(id: string, status: number) {
  */
 async function runJob(id: string) {
   return requestClient.post<{
+    attempts: number;
     durationMs: number;
     message: string;
     status: number;

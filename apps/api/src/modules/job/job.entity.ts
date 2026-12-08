@@ -12,7 +12,7 @@ import {
 /**
  * 定时任务。
  *
- * 单机调度：处理器必须在代码白名单内，cron 只支持 5 段式。
+ * 处理器必须在代码白名单内，cron 只支持 5 段式；支持失败重试，
  * 记录最近一次执行结果，完整历史落在 `sys_job_log`。
  */
 @Entity('sys_job')
@@ -58,6 +58,14 @@ export class JobEntity {
   /** 备注 */
   @Column({ type: 'varchar', length: 255, nullable: true })
   remark!: null | string;
+
+  /** 失败重试间隔（秒），仅 retryTimes 大于 0 时生效 */
+  @Column({ name: 'retry_interval', type: 'int', default: 60 })
+  retryInterval!: number;
+
+  /** 失败重试次数，0 表示不重试 */
+  @Column({ name: 'retry_times', type: 'int', default: 0 })
+  retryTimes!: number;
 
   /** 状态：0 停用、1 启用 */
   @Column({ type: 'int', default: 0 })

@@ -810,8 +810,10 @@ export const JOB_SEED = [
     name: '空闲会话巡检',
     handler: 'sessionCleanup',
     cron: '*/30 * * * *',
+    retryInterval: 60,
+    retryTimes: 1,
     status: 1,
-    remark: '每 30 分钟清理超过空闲超时的会话',
+    remark: '每 30 分钟清理超过空闲超时的会话，失败重试 1 次',
   },
   {
     id: '33333333-3333-4333-8333-333333333302',
