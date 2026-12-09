@@ -1,8 +1,8 @@
-import type { AgentModelFactory } from '../runtime/model-factory';
-
 import { Injectable, Logger } from '@nestjs/common';
 import { generateObject } from 'ai';
 import { z } from 'zod';
+
+import { AgentModelFactory } from '../runtime/model-factory';
 
 /** 摘要输出结构，字段少而稳定，避免模型自由发挥 */
 const summarySchema = z.object({

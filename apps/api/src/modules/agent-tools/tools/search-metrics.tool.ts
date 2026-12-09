@@ -1,11 +1,12 @@
 import type { Tool } from 'ai';
 
-import type { MetricCatalogService } from '../metric-catalog.service';
 import type { ToolRunContext } from '../tool-context';
 
 import { Injectable } from '@nestjs/common';
 import { tool } from 'ai';
 import { z } from 'zod';
+
+import { MetricCatalogService } from '../metric-catalog.service';
 
 /** 工具实现：用上下文闭包出 AI SDK tool，便于注入数据范围与 trace */
 export interface ToolImplementation {

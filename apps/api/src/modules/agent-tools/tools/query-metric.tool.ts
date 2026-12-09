@@ -2,8 +2,6 @@ import type { Tool } from 'ai';
 
 import type { AgentArtifact } from '@vben/contracts';
 
-import type { MetricCatalogService } from '../metric-catalog.service';
-import type { ReadonlyQueryService } from '../readonly-query.service';
 import type { ToolRunContext } from '../tool-context';
 import type { ToolImplementation } from './search-metrics.tool';
 
@@ -11,7 +9,9 @@ import { Injectable } from '@nestjs/common';
 import { tool } from 'ai';
 import { z } from 'zod';
 
+import { MetricCatalogService } from '../metric-catalog.service';
 import { buildMetricSql } from '../metric-query.builder';
+import { ReadonlyQueryService } from '../readonly-query.service';
 
 /** 单次查询最多返回的维度行数 */
 const MAX_ROWS = 200;

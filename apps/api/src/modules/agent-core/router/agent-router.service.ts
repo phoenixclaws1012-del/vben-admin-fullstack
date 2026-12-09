@@ -1,8 +1,9 @@
 import type { AgentDefinitionEntity } from '../entities/agent-definition.entity';
-import type { AgentModelFactory } from '../runtime/model-factory';
 
 import { Injectable, Logger } from '@nestjs/common';
 import { generateText } from 'ai';
+
+import { AgentModelFactory } from '../runtime/model-factory';
 
 /** 路由结果 */
 export interface RouteResult {

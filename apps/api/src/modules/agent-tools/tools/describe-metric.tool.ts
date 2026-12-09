@@ -1,12 +1,13 @@
 import type { Tool } from 'ai';
 
-import type { MetricCatalogService } from '../metric-catalog.service';
 import type { ToolRunContext } from '../tool-context';
 import type { ToolImplementation } from './search-metrics.tool';
 
 import { Injectable } from '@nestjs/common';
 import { tool } from 'ai';
 import { z } from 'zod';
+
+import { MetricCatalogService } from '../metric-catalog.service';
 
 /**
  * 查看指标口径。

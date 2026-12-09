@@ -6,21 +6,22 @@ import type {
 
 import type { AuthUser } from '../../../common/current-user.decorator';
 import type { ToolRunContext } from '../../agent-tools/tool-context';
-import type { ToolRegistryService } from '../../agent-tools/tool-registry.service';
 import type { ResolvedDataScope } from '../../data-scope/data-scope.service';
-import type { AgentArtifactService } from '../artifact.service';
-import type { AgentStreamHub } from '../chat/stream-hub';
 import type { ContextTurn } from '../context/context-builder';
 import type { AgentDefinitionEntity } from '../entities/agent-definition.entity';
 import type { AgentSessionState } from '../session/session-key';
-import type { AgentTraceService, TokenUsage } from '../trace/trace.service';
-import type { AgentModelFactory } from './model-factory';
+import type { TokenUsage } from '../trace/trace.service';
 
 import { Injectable, Logger } from '@nestjs/common';
 import { stepCountIs, streamText, UIMessage, UIMessageStreamWriter } from 'ai';
 
+import { ToolRegistryService } from '../../agent-tools/tool-registry.service';
+import { AgentArtifactService } from '../artifact.service';
+import { AgentStreamHub } from '../chat/stream-hub';
 import { buildContext } from '../context/context-builder';
+import { AgentTraceService } from '../trace/trace.service';
 import { mapError } from './error-mapper';
+import { AgentModelFactory } from './model-factory';
 import { toNumbers, verifyNumericProvenance } from './numeric-provenance';
 
 /** 前端消息类型 */
