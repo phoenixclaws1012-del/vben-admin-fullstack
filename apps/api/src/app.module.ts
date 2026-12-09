@@ -9,6 +9,7 @@ import { SystemConfigModule } from './modules/config/config.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DeptsModule } from './modules/depts/depts.module';
 import { DictModule } from './modules/dict/dict.module';
+import { FilesModule } from './modules/files/files.module';
 import { HealthModule } from './modules/health/health.module';
 import { JobModule } from './modules/job/job.module';
 import { LogModule } from './modules/log/log.module';
@@ -67,6 +68,7 @@ import { SeedModule } from './seed/seed.module';
     DeptsModule,
     DictModule,
     SystemConfigModule,
+    FilesModule,
     LogModule,
     TimezoneModule,
     MiscModule,

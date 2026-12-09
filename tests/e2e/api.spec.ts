@@ -1217,3 +1217,89 @@ test('岗位：编码唯一、创建后不可改编码、占用岗位禁止删�
     await request.delete(`/api/system/post/${id}`, { headers });
   }
 });
+
+test('文件管理：上传记录元信息、引用保护、删除与非法类型拒绝', async ({
+  request,
+}) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const name = `e2e-${Date.now()}.png`;
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+
+  let id = '';
+  try {
+    const uploaded = await request.post('/api/system/file/upload', {
+      headers,
+      multipart: {
+        bizType: 'common',
+        file: { buffer: png, mimeType: 'image/png', name },
+      },
+    });
+    expect(uploaded.ok()).toBeTruthy();
+    const uploadedBody = await uploaded.json();
+    id = uploadedBody.data.id;
+    expect(id).toBeTruthy();
+    expect(uploadedBody.data.name).toBe(name);
+    expect(uploadedBody.data.mime).toBe('image/png');
+    expect(uploadedBody.data.size).toBe(png.length);
+    expect(uploadedBody.data.url).toContain('/uploads/');
+    expect(uploadedBody.data.hash).toHaveLength(64);
+
+    const list = await request.get(
+      `/api/system/file/list?page=1&pageSize=20&name=${name}`,
+      { headers },
+    );
+    const listBody = await list.json();
+    expect(listBody.data.total).toBe(1);
+    expect(listBody.data.items[0].id).toBe(id);
+
+    // 被引用时禁止删除
+    const bound = await request.post(`/api/system/file/${id}/reference`, {
+      data: { delta: 1 },
+      headers,
+    });
+    expect(bound.ok()).toBeTruthy();
+    const blocked = await request.delete(`/api/system/file/${id}`, { headers });
+    expect(blocked.status()).toBe(400);
+    const blockedBody = await blocked.json();
+    expect(blockedBody.message).toContain('引用');
+
+    const unbound = await request.post(`/api/system/file/${id}/reference`, {
+      data: { delta: -1 },
+      headers,
+    });
+    expect(unbound.ok()).toBeTruthy();
+
+    const removed = await request.delete(`/api/system/file/${id}`, {
+      headers,
+    });
+    expect(removed.ok()).toBeTruthy();
+    id = '';
+
+    const after = await request.get(
+      `/api/system/file/list?page=1&pageSize=20&name=${name}`,
+      { headers },
+    );
+    const afterBody = await after.json();
+    expect(afterBody.data.total).toBe(0);
+
+    // 白名单外的扩展名直接拒绝
+    const rejected = await request.post('/api/system/file/upload', {
+      headers,
+      multipart: {
+        file: {
+          buffer: Buffer.from('MZ'),
+          mimeType: 'application/octet-stream',
+          name: 'evil.exe',
+        },
+      },
+    });
+    expect(rejected.status()).toBe(400);
+  } finally {
+    if (id) {
+      await request.delete(`/api/system/file/${id}`, { headers });
+    }
+  }
+});

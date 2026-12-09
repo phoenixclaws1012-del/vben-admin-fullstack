@@ -37,6 +37,7 @@
 | `1796556700000-ViewGroupingPaths.ts` | 页面目录与分组对齐 | 14 个系统管理页面的 `component` 改为 `views/system/<分组>/<模块>`，访问路径 `/system/xxx` 不变 |
 | `1796556800000-SanitizeNoticeContent.ts` | 历史公告正文清洗 | 按富文本白名单重写 `sys_notice.content`，去掉脚本、事件属性与危险链接；纯文本正文保持不变 |
 | `1796556900000-SysPost.ts` | 岗位管理 | 新增 `sys_post`、`sys_user.post_ids`；写入菜单 215/21501–21503、`admin` 的 List+Edit 权限与 4 个演示岗位，并按用户名给演示账号补岗位 |
+| `1796557000000-SysFile.ts` | 文件管理 | 新增 `sys_file` 元信息表（`storage_key` 唯一，`hash`/`biz_type` 索引）；写入菜单 216/21601–21602 与 `admin` 的 List+Upload 权限；建表与菜单均幂等 |
 
 ## 2. 新库初始化
 
@@ -75,7 +76,7 @@ systemctl start vben-api
 - 先迁移，后启动 API；
 - SeedService 只写数据，不建表；
 - 如果先启动 API，表不存在会直接失败；
-- 迁移可能先写入日志菜单 `207`，其余菜单由 API 启动时的 `SeedService.seedMenus()` 按 ID 补齐；登录日志迁移 `1796554800000` 在操作日志迁移之后执行；对象 ID 迁移 `1796554900000` 最后执行。当前共 8 个迁移。
+- 迁移可能先写入日志菜单 `207`，其余菜单由 API 启动时的 `SeedService.seedMenus()` 按 ID 补齐；登录日志迁移 `1796554800000` 在操作日志迁移之后执行；对象 ID 迁移 `1796554900000` 最后执行。迁移数量以第 1 节列表为准（当前 30 个）。
 
 ## 3. 旧库升级
 
@@ -100,6 +101,12 @@ pnpm --filter @vben/api migration:run
 
 - 属于**有数据变更的迁移**：建表、加 `post_ids` 列、写菜单/权限/演示岗位。
 - 菜单与岗位使用 `ON CONFLICT DO NOTHING`，`admin` 权限用 jsonb 合并判断，重复执行幂等；用户岗位只补 `post_ids='[]'` 的演示账号，不覆盖人工调整。
+
+文件（`SysFile`）：
+
+- 建表、索引、菜单与 `admin` 权限全部使用 `IF NOT EXISTS` / `ON CONFLICT`，可重复执行。
+- 不写演示文件记录：文件本体不在仓库里，避免库里出现指向缺失文件的记录。
+- 本地开发库若由 synchronize 建表，只需补菜单与权限 SQL，无需重复建表。
 
 富文本正文（公告）：
 

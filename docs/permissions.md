@@ -75,6 +75,9 @@ System:<模块>:<动作>
 | `System:Post:Create` | 21501 | 新增岗位 |
 | `System:Post:Edit` | 21502 | 修改岗位 |
 | `System:Post:Delete` | 21503 | 删除岗位 |
+| `System:File:List` | 216 | 文件管理页面与列表、下载 |
+| `System:File:Upload` | 21601 | 上传文件、调整引用计数 |
+| `System:File:Delete` | 21602 | 删除文件、清理临时文件 |
 
 ## 种子角色默认权限
 

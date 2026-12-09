@@ -5,6 +5,7 @@ export type * from './config';
 export type * from './dashboard';
 export type * from './dept';
 export type * from './dict';
+export type * from './file';
 export type * from './job';
 export type * from './log';
 export type * from './menu';

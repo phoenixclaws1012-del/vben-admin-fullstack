@@ -3,6 +3,7 @@ export * from './config';
 export * from './dashboard';
 export * from './dept';
 export * from './dict';
+export * from './file';
 export * from './job';
 export * from './log';
 export * from './menu';
