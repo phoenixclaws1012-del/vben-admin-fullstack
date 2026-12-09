@@ -45,6 +45,8 @@
     "noFile": "未选择文件",
     "startImport": "开始导入",
     "history": "操作历史",
+    "historyExport": "导出历史",
+    "historyExportFail": "导出失败，请稍后重试",
     "selectedCount": "已选 {0} 项",
     "batchOperation": "批量操作",
     "batchEnable": "批量启用",

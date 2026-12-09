@@ -45,6 +45,8 @@
     "noFile": "尚未選擇檔案",
     "startImport": "開始匯入",
     "history": "操作歷史",
+    "historyExport": "匯出歷史",
+    "historyExportFail": "匯出失敗，請稍後重試",
     "selectedCount": "已選 {0} 項",
     "batchOperation": "批次操作",
     "batchEnable": "批次啟用",

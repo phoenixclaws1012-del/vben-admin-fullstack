@@ -6,15 +6,18 @@ import { computed, nextTick, ref } from 'vue';
 
 import { Page, useVbenDrawer } from '@vben/common-ui';
 
-import { Tag } from 'antdv-next';
+import { Button, Tag } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { getUserHistory } from '#/api';
+import { exportUserHistory, getUserHistory } from '#/api';
 import { $t } from '#/locales';
+import { downloadBlob } from '#/utils/download';
+import { message } from '#/utils/message';
 
 import { getActionLabel, getModuleLabel } from '../../../ops/log/data';
 
 const user = ref<SystemUserApi.SystemUser>();
+const exporting = ref(false);
 
 const title = computed(() =>
   user.value
@@ -101,12 +104,33 @@ const [Grid, gridApi] = useVbenVxeGrid({
   } as VxeTableGridOptions<SystemUserApi.UserHistoryItem>,
 });
 
+async function onExport() {
+  if (!user.value) return;
+  exporting.value = true;
+  try {
+    const blob = await exportUserHistory(user.value.id);
+    downloadBlob(
+      blob,
+      `用户操作历史-${user.value.name || user.value.username}.csv`,
+    );
+  } catch {
+    message.error($t('system.user.historyExportFail'));
+  } finally {
+    exporting.value = false;
+  }
+}
+
 defineExpose({ drawerApi });
 </script>
 
 <template>
   <Drawer :footer="false" :title="title" class="w-[1080px] max-w-[94vw]">
     <Page auto-content-height>
+      <div class="mb-2 flex justify-end">
+        <Button :loading="exporting" @click="onExport">
+          {{ $t('system.user.historyExport') }}
+        </Button>
+      </div>
       <Grid :table-title="$t('system.user.history')">
         <template #module="{ row }">
           {{ getModuleLabel(row.module) }}

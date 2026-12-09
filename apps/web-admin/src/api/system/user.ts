@@ -187,6 +187,13 @@ async function batchUpdateUserPosts(ids: string[], postIds: string[]) {
 }
 
 /**
+ * 导出指定用户的操作历史 CSV
+ */
+async function exportUserHistory(id: string) {
+  return requestClient.download(`/system/user/${id}/history/export`);
+}
+
+/**
  * 批量调整用户部门
  */
 async function batchUpdateUserDept(ids: string[], deptId: string) {
@@ -232,6 +239,7 @@ export {
   createUser,
   deleteUser,
   downloadUserImportTemplate,
+  exportUserHistory,
   exportUsers,
   getUserDetail,
   getUserHistory,

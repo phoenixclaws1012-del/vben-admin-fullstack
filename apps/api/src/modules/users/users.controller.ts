@@ -12,6 +12,7 @@ import {
   Post,
   Put,
   Query,
+  Req,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -149,6 +150,26 @@ export class UsersController {
     // 先校验目标用户是否在当前操作人的数据范围内，避免借历史接口越权
     await this.users.detail(id, user);
     return this.logs.list({ ...query, targetUserId: id }, user);
+  }
+
+  /** 导出指定用户的操作历史 CSV */
+  @ApiOperation({ summary: '导出用户操作历史 CSV' })
+  @Get(':id/history/export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="user-history.csv"')
+  @Permissions('System:User:List')
+  async historyExport(
+    @Param('id') id: string,
+    @Query() query: LogListQueryDto,
+    @CurrentUser() user: AuthUser,
+    @Req() request: { ip?: string },
+  ) {
+    await this.users.detail(id, user);
+    return this.logs.exportCsv(
+      { ...query, targetUserId: id },
+      user,
+      request.ip,
+    );
   }
 
   /** 批量导入用户 */

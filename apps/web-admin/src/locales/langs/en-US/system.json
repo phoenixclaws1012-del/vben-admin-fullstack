@@ -45,6 +45,8 @@
     "noFile": "No file selected",
     "startImport": "Start import",
     "history": "Operation history",
+    "historyExport": "Export history",
+    "historyExportFail": "Export failed, please try again",
     "selectedCount": "{0} selected",
     "batchOperation": "Bulk actions",
     "batchEnable": "Enable selected",
