@@ -158,7 +158,8 @@ const [Grid, gridApi] = useVbenVxeGrid({
       isCrossDrag: false,
       isPeerDrag: true,
       isSelfToChildDrag: false,
-      trigger: 'row',
+      showIcon: true,
+      trigger: 'cell',
     },
     toolbarConfig: {
       custom: true,
