@@ -132,6 +132,17 @@ export function useColumns(
 ): VxeTableGridColumns<SystemDeptApi.SystemDept> {
   return [
     {
+      // 只在这一列显示拖拽手柄，避免整行可拖影响点击与选择
+      align: 'center',
+      dragSort: true,
+      field: 'drag',
+      fixed: 'left',
+      resizable: false,
+      showOverflow: false,
+      title: '',
+      width: 44,
+    },
+    {
       align: 'left',
       field: 'name',
       fixed: 'left',
