@@ -1,5 +1,5 @@
 import type { UIMessageChunk } from 'ai';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 
 import type { AuthUser } from '../../../common/current-user.decorator';
 import type { AgentChatDto } from './dto/agent-chat.dto';
@@ -11,7 +11,6 @@ import {
   Param,
   Post,
   Query,
-  Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
@@ -126,11 +125,12 @@ export class AgentChatController {
   async stream(
     @CurrentUser() user: AuthUser,
     @Body() dto: AgentChatDto,
-    @Req() request: Request,
     @Res() response: Response,
   ): Promise<void> {
     const abort = new AbortController();
-    request.on('close', () => abort.abort());
+    response.on('close', () => {
+      if (!response.writableEnded) abort.abort();
+    });
     const result = await this.chat.stream(user, dto, abort.signal);
     response.setHeader('x-agent-run-id', result.runId);
     response.setHeader('x-agent-session-id', result.sessionId);

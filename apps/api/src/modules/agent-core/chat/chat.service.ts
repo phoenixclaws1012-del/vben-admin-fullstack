@@ -152,6 +152,12 @@ export class AgentChatService {
     runId?: string,
   ): Promise<AgentStopResult> {
     await this.sessions.findOwned(sessionId, user.id);
+    if (runId) {
+      const run = await this.trace.findRun(runId);
+      if (!run || run.sessionId !== sessionId) {
+        throw new NotFoundException('运行不存在');
+      }
+    }
     const target = runId ?? (await this.hub.stopActive(sessionId));
     if (!target) return { runId: '', stopped: false };
     const stopped = await this.hub.stop(target);
