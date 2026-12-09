@@ -1,0 +1,24 @@
+{
+  "title": "Agent",
+  "workspace": {
+    "title": "Agent Workspace"
+  },
+  "settings": {
+    "title": "Agent Settings"
+  },
+  "definition": {
+    "title": "Agent Definitions"
+  },
+  "tool": {
+    "title": "Tools"
+  },
+  "metric": {
+    "title": "Metrics"
+  },
+  "model": {
+    "title": "Models"
+  },
+  "run": {
+    "title": "Runs"
+  }
+}

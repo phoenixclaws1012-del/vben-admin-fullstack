@@ -892,6 +892,21 @@ export const DEPT_LEADER_SEED: Array<[string, string]> = [
   ['11111111-1111-4111-8111-111111111107', 'liuyang'],
 ];
 
+/** Agent 菜单：管理员默认可见，与 1796644000000-AgentMenu 迁移保持一致 */
+export const AGENT_ADMIN_MENU_IDS = [
+  '217',
+  '218',
+  '21801',
+  '21802',
+  '21803',
+  '21804',
+  '219',
+  '2180101',
+  '2180201',
+  '2180302',
+  '2180401',
+];
+
 const LIST_IDS = [
   '1',
   '101',
@@ -961,10 +976,7 @@ export const ROLE_SEED = [
       '21304',
       '214',
       '21401',
-      '2180101',
-      '2180201',
-      '2180302',
-      '2180401',
+      ...AGENT_ADMIN_MENU_IDS,
     ],
     dataScope: 1,
     deptIds: [],

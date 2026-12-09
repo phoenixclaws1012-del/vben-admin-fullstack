@@ -1,0 +1,24 @@
+{
+  "title": "Agent 智慧體",
+  "workspace": {
+    "title": "Agent 工作台"
+  },
+  "settings": {
+    "title": "Agent 設定"
+  },
+  "definition": {
+    "title": "Agent 定義"
+  },
+  "tool": {
+    "title": "工具管理"
+  },
+  "metric": {
+    "title": "指標管理"
+  },
+  "model": {
+    "title": "模型管理"
+  },
+  "run": {
+    "title": "執行記錄"
+  }
+}

@@ -18,6 +18,7 @@ import { TransferTaskEntity } from '../modules/transfer/transfer-task.entity';
 import { UserEntity } from '../modules/users/user.entity';
 import { RedisService } from '../redis/redis.service';
 import {
+  AGENT_ADMIN_MENU_IDS,
   DEMO_USER_SEED,
   DEPT_LEADER_SEED,
   DEPT_SEED,
@@ -99,6 +100,7 @@ export class SeedService implements OnApplicationBootstrap {
     await this.seedMenus();
     await this.seedDepts();
     await this.seedRoles();
+    await this.grantAdminAgentMenus();
     await this.seedPosts();
     await this.seedUsers();
     await this.bindDeptLeaders();
@@ -143,6 +145,23 @@ export class SeedService implements OnApplicationBootstrap {
 
     await this.deptRepo.save(updates as DeptEntity[]);
     this.logger.log(`Bound ${updates.length} department leaders`);
+  }
+
+  /**
+   * 给已存在的 admin 角色补 Agent 菜单。
+   *
+   * 角色只在表为空时写入，老库升级后不会自动带新菜单；
+   * 这里只做并集、不删已有授权，和 Agent 菜单迁移保持一致。
+   */
+  private async grantAdminAgentMenus() {
+    const admin = await this.roleRepo.findOne({ where: { code: 'admin' } });
+    if (!admin) return;
+    const current = new Set(admin.permissions);
+    const missing = AGENT_ADMIN_MENU_IDS.filter((id) => !current.has(id));
+    if (missing.length === 0) return;
+    admin.permissions = [...current, ...missing];
+    await this.roleRepo.save(admin);
+    this.logger.log(`Granted ${missing.length} Agent menus to admin`);
   }
 
   /** 部门为空时写入部门种子 */
