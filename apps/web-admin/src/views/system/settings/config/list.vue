@@ -7,7 +7,7 @@ import { Plus } from '@vben/icons';
 
 import { Button, Modal, Tag } from 'antdv-next';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { useVbenVxeGrid, VbenTableAction } from '#/adapter/vxe-table';
 import { deleteConfig, getConfigList, getConfigSecret } from '#/api';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
@@ -165,38 +165,39 @@ function refreshGrid() {
       </template>
 
       <template #action="{ row }">
-        <div class="flex items-center justify-center gap-1">
-          <Button
-            v-access:code="'System:Config:Secret'"
-            v-if="row.isSecret && row.hasValue"
-            size="small"
-            type="link"
-            @click="onViewSecret(row)"
-          >
-            {{ $t('system.config.viewSecret') }}
-          </Button>
-          <Button size="small" type="link" @click="onLogs(row)">
-            {{ $t('system.config.changeLog') }}
-          </Button>
-          <Button
-            v-access:code="'System:Config:Edit'"
-            size="small"
-            type="link"
-            @click="onEdit(row)"
-          >
-            {{ $t('common.edit') }}
-          </Button>
-          <Button
-            v-access:code="'System:Config:Delete'"
-            v-if="!row.isBuiltin"
-            danger
-            size="small"
-            type="link"
-            @click="onDelete(row)"
-          >
-            {{ $t('common.delete') }}
-          </Button>
-        </div>
+        <VbenTableAction
+          :actions="[
+            {
+              text: $t('common.edit'),
+              icon: 'lucide:edit',
+              auth: ['System:Config:Edit'],
+              onClick: () => onEdit(row),
+            },
+            {
+              text: $t('system.config.changeLog'),
+              icon: 'lucide:history',
+              onClick: () => onLogs(row),
+            },
+          ]"
+          :dropdown-actions="[
+            {
+              text: $t('system.config.viewSecret'),
+              icon: 'lucide:eye',
+              auth: ['System:Config:Secret'],
+              ifShow: row.isSecret && row.hasValue,
+              onClick: () => onViewSecret(row),
+            },
+            {
+              text: $t('common.delete'),
+              icon: 'lucide:trash-2',
+              danger: true,
+              auth: ['System:Config:Delete'],
+              ifShow: !row.isBuiltin,
+              onClick: () => onDelete(row),
+            },
+          ]"
+          align="center"
+        />
       </template>
     </Grid>
   </Page>

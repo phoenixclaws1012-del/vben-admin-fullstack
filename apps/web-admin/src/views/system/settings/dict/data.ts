@@ -171,12 +171,16 @@ export function useTypeColumns(
           { code: 'edit', auth: 'System:Dict:Edit' },
           { code: 'delete', auth: 'System:Dict:Delete' },
         ],
+        props: {
+          menuCodes: ['delete'],
+          mode: 'menu',
+        },
       },
       field: 'operation',
       fixed: 'right',
       showOverflow: false,
       title: $t('system.dict.operation'),
-      width: 220,
+      width: 180,
     },
   ];
 }

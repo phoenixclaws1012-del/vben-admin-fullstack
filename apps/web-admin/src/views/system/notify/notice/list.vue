@@ -7,7 +7,7 @@ import { Plus } from '@vben/icons';
 
 import { Button, Modal, Tag } from 'antdv-next';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { useVbenVxeGrid, VbenTableAction } from '#/adapter/vxe-table';
 import {
   deleteNotice,
   getNoticeList,
@@ -182,47 +182,46 @@ function statusColor(status: number) {
       </template>
 
       <template #action="{ row }">
-        <div class="flex items-center justify-center gap-1">
-          <Button size="small" type="link" @click="onDetail(row)">
-            {{ $t('system.notice.detail') }}
-          </Button>
-          <Button
-            v-access:code="'System:Notice:Edit'"
-            v-if="row.status !== 1"
-            size="small"
-            type="link"
-            @click="onEdit(row)"
-          >
-            {{ $t('common.edit') }}
-          </Button>
-          <Button
-            v-access:code="'System:Notice:Publish'"
-            v-if="row.status !== 1"
-            size="small"
-            type="link"
-            @click="onPublish(row)"
-          >
-            {{ $t('system.notice.publish') }}
-          </Button>
-          <Button
-            v-access:code="'System:Notice:Publish'"
-            v-if="row.status === 1"
-            size="small"
-            type="link"
-            @click="onWithdraw(row)"
-          >
-            {{ $t('system.notice.withdraw') }}
-          </Button>
-          <Button
-            v-access:code="'System:Notice:Delete'"
-            danger
-            size="small"
-            type="link"
-            @click="onDelete(row)"
-          >
-            {{ $t('common.delete') }}
-          </Button>
-        </div>
+        <VbenTableAction
+          :actions="[
+            {
+              text: $t('system.notice.detail'),
+              icon: 'lucide:eye',
+              onClick: () => onDetail(row),
+            },
+            {
+              text: $t('common.edit'),
+              icon: 'lucide:edit',
+              auth: ['System:Notice:Edit'],
+              ifShow: row.status !== 1,
+              onClick: () => onEdit(row),
+            },
+          ]"
+          :dropdown-actions="[
+            {
+              text: $t('system.notice.publish'),
+              icon: 'lucide:send',
+              auth: ['System:Notice:Publish'],
+              ifShow: row.status !== 1,
+              onClick: () => onPublish(row),
+            },
+            {
+              text: $t('system.notice.withdraw'),
+              icon: 'lucide:undo-2',
+              auth: ['System:Notice:Publish'],
+              ifShow: row.status === 1,
+              onClick: () => onWithdraw(row),
+            },
+            {
+              text: $t('common.delete'),
+              icon: 'lucide:trash-2',
+              danger: true,
+              auth: ['System:Notice:Delete'],
+              onClick: () => onDelete(row),
+            },
+          ]"
+          align="center"
+        />
       </template>
     </Grid>
   </Page>

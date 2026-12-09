@@ -212,11 +212,15 @@ export function useColumns<T = SystemRoleApi.SystemRole>(
           { code: 'edit', auth: 'System:Role:Edit' },
           { code: 'delete', auth: 'System:Role:Delete' },
         ],
+        props: {
+          menuCodes: ['compare', 'scopeLog', 'copy', 'delete'],
+          mode: 'menu',
+        },
       },
       field: 'operation',
       fixed: 'right',
       title: $t('system.role.operation'),
-      width: 340,
+      width: 200,
     },
   ];
 }

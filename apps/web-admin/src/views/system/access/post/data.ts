@@ -162,12 +162,16 @@ export function useColumns(
           { code: 'edit', auth: 'System:Post:Edit' },
           { code: 'delete', auth: 'System:Post:Delete' },
         ],
+        props: {
+          menuCodes: ['delete'],
+          mode: 'menu',
+        },
       },
       field: 'operation',
       fixed: 'right',
       showOverflow: false,
       title: $t('system.post.operation'),
-      width: 240,
+      width: 180,
     },
   ];
 }

@@ -7,7 +7,7 @@ import { Plus } from '@vben/icons';
 
 import { Button, Modal, Tag } from 'antdv-next';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { useVbenVxeGrid, VbenTableAction } from '#/adapter/vxe-table';
 import { deleteJob, getJobList, runJob, setJobStatus } from '#/api';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
@@ -183,48 +183,46 @@ function onDelete(row: SystemJobApi.JobItem) {
       </template>
 
       <template #action="{ row }">
-        <div class="flex items-center justify-center gap-1">
-          <Button
-            v-access:code="'System:Job:Run'"
-            size="small"
-            type="link"
-            @click="onRun(row)"
-          >
-            {{ $t('system.job.run') }}
-          </Button>
-          <Button
-            v-access:code="'System:Job:Edit'"
-            size="small"
-            type="link"
-            @click="onToggle(row)"
-          >
-            {{
-              row.status === 1
-                ? $t('system.job.disable')
-                : $t('system.job.enable')
-            }}
-          </Button>
-          <Button size="small" type="link" @click="onLogs(row)">
-            {{ $t('system.job.logs') }}
-          </Button>
-          <Button
-            v-access:code="'System:Job:Edit'"
-            size="small"
-            type="link"
-            @click="onEdit(row)"
-          >
-            {{ $t('common.edit') }}
-          </Button>
-          <Button
-            v-access:code="'System:Job:Delete'"
-            danger
-            size="small"
-            type="link"
-            @click="onDelete(row)"
-          >
-            {{ $t('common.delete') }}
-          </Button>
-        </div>
+        <VbenTableAction
+          :actions="[
+            {
+              text: $t('system.job.run'),
+              icon: 'lucide:play',
+              auth: ['System:Job:Run'],
+              onClick: () => onRun(row),
+            },
+            {
+              text: $t('common.edit'),
+              icon: 'lucide:edit',
+              auth: ['System:Job:Edit'],
+              onClick: () => onEdit(row),
+            },
+          ]"
+          :dropdown-actions="[
+            {
+              text:
+                row.status === 1
+                  ? $t('system.job.disable')
+                  : $t('system.job.enable'),
+              icon: 'lucide:power',
+              auth: ['System:Job:Edit'],
+              onClick: () => onToggle(row),
+            },
+            {
+              text: $t('system.job.logs'),
+              icon: 'lucide:scroll-text',
+              onClick: () => onLogs(row),
+            },
+            {
+              text: $t('common.delete'),
+              icon: 'lucide:trash-2',
+              danger: true,
+              auth: ['System:Job:Delete'],
+              onClick: () => onDelete(row),
+            },
+          ]"
+          align="center"
+        />
       </template>
     </Grid>
   </Page>

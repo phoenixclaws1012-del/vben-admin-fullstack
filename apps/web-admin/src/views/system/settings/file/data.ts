@@ -126,12 +126,16 @@ export function useColumns(
             text: $t('common.delete'),
           },
         ],
+        props: {
+          menuCodes: ['copy', 'delete'],
+          mode: 'menu',
+        },
       },
       field: 'operation',
       fixed: 'right',
       showOverflow: false,
       title: $t('system.file.operation'),
-      width: 240,
+      width: 200,
     },
   ];
 }

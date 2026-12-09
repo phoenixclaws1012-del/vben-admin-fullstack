@@ -219,7 +219,7 @@ export function useColumns(
           },
         ],
         props: {
-          menuCodes: ['leaderLog'],
+          menuCodes: ['merge', 'leaderLog', 'delete'],
           mode: 'menu',
         },
       },
@@ -228,7 +228,7 @@ export function useColumns(
       headerAlign: 'center',
       showOverflow: false,
       title: $t('system.dept.operation'),
-      width: 240,
+      width: 200,
     },
   ];
 }

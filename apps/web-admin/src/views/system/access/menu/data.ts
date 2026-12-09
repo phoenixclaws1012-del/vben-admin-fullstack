@@ -127,13 +127,17 @@ export function useColumns(
             auth: 'System:Menu:Delete',
           },
         ],
+        props: {
+          menuCodes: ['impact', 'delete'],
+          mode: 'menu',
+        },
       },
       field: 'operation',
       fixed: 'right',
       headerAlign: 'center',
       showOverflow: false,
       title: $t('system.menu.operation'),
-      width: 240,
+      width: 200,
     },
   ];
 }
