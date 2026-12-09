@@ -62,7 +62,7 @@ export function buildMetricSql(input: MetricSqlInput): MetricSql {
   if (input.dimension) {
     const column = resolveDimensionColumn(input.dimension, tag);
     dimensionSelect = `, ${column} AS dimension`;
-    groupBy = 'GROUP BY 1';
+    groupBy = 'GROUP BY 2';
   }
 
   const inner = `

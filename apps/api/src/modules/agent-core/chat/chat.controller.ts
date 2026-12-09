@@ -2,7 +2,6 @@ import type { UIMessageChunk } from 'ai';
 import type { Response } from 'express';
 
 import type { AuthUser } from '../../../common/current-user.decorator';
-import type { AgentChatDto } from './dto/agent-chat.dto';
 
 import {
   Body,
@@ -22,7 +21,11 @@ import { Permissions, ScopedList, SkipWrap } from '../../../common/decorators';
 import { DataScopeGuard } from '../../data-scope/data-scope.guard';
 import { AgentSessionService } from '../session/agent-session.service';
 import { AgentChatService } from './chat.service';
-import { AgentSessionListQueryDto, AgentStopDto } from './dto/agent-chat.dto';
+import {
+  AgentChatDto,
+  AgentSessionListQueryDto,
+  AgentStopDto,
+} from './dto/agent-chat.dto';
 
 /**
  * 对话接口。

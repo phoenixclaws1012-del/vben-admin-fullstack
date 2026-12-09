@@ -30,7 +30,7 @@ export const STATISTICS_AGENT = {
   /** 步数上限 */
   maxSteps: 5,
   /** 单次超时 */
-  timeoutMs: 30_000,
+  timeoutMs: 90_000,
   /** 上下文预算 */
   tokenBudget: 8000,
   /** 版本 */

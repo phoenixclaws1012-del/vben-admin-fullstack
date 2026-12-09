@@ -148,28 +148,35 @@ export class AgentModelFactory {
     fallback: ChatModel,
     onDegrade: (reason: string) => void,
   ): ChatModel {
-    const proxy: ChatModel = {
-      ...primary,
-      doGenerate: async (options) => {
-        try {
-          return await primary.doGenerate(options);
-        } catch (error) {
-          if (!isRetryable(error)) throw error;
-          onDegrade(describeError(error));
-          return fallback.doGenerate(options);
+    // 不能用对象展开：`provider`、`supportedUrls` 是原型上的 getter，
+    // 展开后会丢，AI SDK 读 provider 时直接报 undefined.split。
+    return new Proxy(primary, {
+      get(target, property) {
+        if (property === 'doGenerate') {
+          return async (options: Parameters<ChatModel['doGenerate']>[0]) => {
+            try {
+              return await target.doGenerate(options);
+            } catch (error) {
+              if (!isRetryable(error)) throw error;
+              onDegrade(describeError(error));
+              return fallback.doGenerate(options);
+            }
+          };
         }
-      },
-      doStream: async (options) => {
-        try {
-          return await primary.doStream(options);
-        } catch (error) {
-          if (!isRetryable(error)) throw error;
-          onDegrade(describeError(error));
-          return fallback.doStream(options);
+        if (property === 'doStream') {
+          return async (options: Parameters<ChatModel['doStream']>[0]) => {
+            try {
+              return await target.doStream(options);
+            } catch (error) {
+              if (!isRetryable(error)) throw error;
+              onDegrade(describeError(error));
+              return fallback.doStream(options);
+            }
+          };
         }
+        return Reflect.get(target, property);
       },
-    };
-    return proxy;
+    });
   }
 }
 

@@ -219,7 +219,7 @@ export class AgentConfigSchema1796642000000 implements MigrationInterface {
          'standard-chat', 'backup-chat',
          '["search_metrics","describe_metric","query_metric","render_chart","clarify"]'::jsonb,
          '["指标","趋势","环比","同比","增长","排名","分组","新增用户","登录","操作次数","多少"]'::jsonb,
-         '[]'::jsonb, 'role:admin,role:analyst', 5, 20000, 8000, 2, 'published'),
+         '[]'::jsonb, 'role:admin,role:analyst', 5, 90000, 8000, 2, 'published'),
         ('55555555-5555-4555-8555-555555555502', 'statistics', '统计助手',
          '回答指标、趋势、环比、同比、分组对比类问题；不回答制度、流程、政策解释。',
          '你是统计助手，只回答指标类问题。数字只能来自工具返回结果，禁止引用示例或历史片段里的数字。',

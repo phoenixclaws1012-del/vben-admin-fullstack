@@ -30,6 +30,8 @@ export interface ContextInput {
   history: ContextTurn[];
   /** 单次预算（token） */
   tokenBudget: number;
+  /** 当前日期，未传则按服务端时区生成 */
+  currentDate?: string;
 }
 
 /** 裁剪情况，写进 trace 便于复盘 */
@@ -76,8 +78,16 @@ export function buildContext(input: ContextInput): BuiltContext {
           .join('\n')
       : '无';
 
+  const currentDate =
+    input.currentDate ??
+    new Intl.DateTimeFormat('zh-CN', {
+      dateStyle: 'full',
+      timeZone: 'Asia/Shanghai',
+    }).format(new Date());
+
   const staticSections = [
     input.systemPrompt,
+    `## 当前日期\n${currentDate}\n“本月/上月/今天/最近”等相对时间以此为准。`,
     `## 可用工具\n${input.toolCatalog || '无'}`,
     `## 指标目录\n${input.metricCatalog || '无'}`,
     `## 用户已知信息\n${memoryText}`,
