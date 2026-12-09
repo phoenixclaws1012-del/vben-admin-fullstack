@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -237,9 +238,10 @@ export class CreateAgentModelDto {
   /** 模型 key，供 Agent 定义引用 */
   @ApiProperty()
   @IsString()
-  @Matches(/^[a-z0-9][a-z0-9-]{0,63}$/, {
-    message: 'key 只能用小写字母、数字和连字符',
+  @Matches(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/, {
+    message: 'key 只能由字母、数字、下划线和连字符组成，保存时统一转小写',
   })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   key!: string;
 
   /** 最大输出 */
@@ -252,6 +254,7 @@ export class CreateAgentModelDto {
   /** 供应商原始模型名 */
   @ApiProperty()
   @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   modelId!: string;
 
   /** 输入单价 */
@@ -288,19 +291,22 @@ export class CreateAgentModelProviderDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   apiKey?: string;
 
   /** 兼容 OpenAI 协议的地址 */
   @ApiProperty()
   @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   baseUrl!: string;
 
   /** 供应商编码 */
   @ApiProperty()
   @IsString()
-  @Matches(/^[a-z0-9][a-z0-9-]{0,63}$/, {
-    message: 'code 只能用小写字母、数字和连字符',
+  @Matches(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/, {
+    message: 'code 只能由字母、数字、下划线和连字符组成，保存时统一转小写',
   })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   code!: string;
 
   /** 是否启用 */
@@ -319,6 +325,7 @@ export class CreateAgentModelProviderDto {
   /** 展示名 */
   @ApiProperty()
   @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   name!: string;
 
   /** 单次调用超时（毫秒） */

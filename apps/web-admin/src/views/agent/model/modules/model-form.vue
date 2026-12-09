@@ -27,10 +27,14 @@ const schema: VbenFormSchema[] = [
       placeholder: '例如 standard-chat',
     },
     fieldName: 'key',
+    help: '保存时统一转为小写，可填字母、数字、下划线和连字符',
     label: '模型 Key',
     rules: z
       .string()
-      .regex(/^[a-z0-9][a-z0-9-]{0,63}$/, '只能用小写字母、数字和连字符'),
+      .regex(
+        /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/,
+        '只能由字母、数字、下划线和连字符组成',
+      ),
   },
   {
     component: 'Select',
@@ -111,7 +115,10 @@ const [Form, formApi] = useVbenForm({
 const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
   async onConfirm() {
     const { valid } = await formApi.validate();
-    if (!valid) return;
+    if (!valid) {
+      message.warning('请检查表单中标红的必填项');
+      return;
+    }
     const values = (await formApi.getValues()) as AgentApi.ModelInput;
     if (!values.providerId) {
       message.warning('请选择供应商');
@@ -119,9 +126,14 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
     }
     modalApi.lock();
     try {
+      const payload = {
+        ...values,
+        key: values.key.trim(),
+        modelId: values.modelId.trim(),
+      };
       await (formData.value
-        ? updateModel(formData.value.id, values)
-        : createModel(values));
+        ? updateModel(formData.value.id, payload)
+        : createModel(payload));
       modalApi.close();
       emit('success');
     } finally {

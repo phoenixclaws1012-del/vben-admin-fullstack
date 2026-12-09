@@ -8,6 +8,7 @@ import { useVbenModal, z } from '@vben/common-ui';
 
 import { useVbenForm } from '#/adapter/form';
 import { createProvider, updateProvider } from '#/api/agent';
+import { message } from '#/utils/message';
 
 const emit = defineEmits<{
   success: [];
@@ -25,10 +26,14 @@ const schema: VbenFormSchema[] = [
       placeholder: '例如 my-gateway',
     },
     fieldName: 'code',
+    help: '保存时统一转为小写，可填字母、数字、下划线和连字符',
     label: '供应商编码',
     rules: z
       .string()
-      .regex(/^[a-z0-9][a-z0-9-]{0,63}$/, '只能用小写字母、数字和连字符'),
+      .regex(
+        /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/,
+        '只能由字母、数字、下划线和连字符组成',
+      ),
   },
   {
     component: 'Input',
@@ -101,7 +106,10 @@ const [Form, formApi] = useVbenForm({
 const [Modal, modalApi] = useVbenModal<AgentApi.Provider | null>({
   async onConfirm() {
     const { valid } = await formApi.validate();
-    if (!valid) return;
+    if (!valid) {
+      message.warning('请检查表单中标红的必填项');
+      return;
+    }
     const values = (await formApi.getValues()) as AgentApi.ProviderInput;
     modalApi.lock();
     try {
@@ -109,18 +117,18 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Provider | null>({
       await (current
         ? updateProvider(current.id, {
             apiKey: values.apiKey || undefined,
-            baseUrl: values.baseUrl,
+            baseUrl: values.baseUrl.trim(),
             enabled: values.enabled,
             maxRetries: values.maxRetries,
             timeoutMs: values.timeoutMs,
           })
         : createProvider({
-            apiKey: values.apiKey || undefined,
-            baseUrl: values.baseUrl,
-            code: values.code,
+            apiKey: values.apiKey?.trim() || undefined,
+            baseUrl: values.baseUrl.trim(),
+            code: values.code.trim(),
             enabled: values.enabled,
             maxRetries: values.maxRetries,
-            name: values.name,
+            name: values.name.trim(),
             timeoutMs: values.timeoutMs,
           }));
       modalApi.close();
