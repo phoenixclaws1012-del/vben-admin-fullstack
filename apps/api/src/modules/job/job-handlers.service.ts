@@ -18,6 +18,9 @@ interface JobHandler {
 /** 单次清理的键数量上限 */
 const CLEAN_LIMIT = 10_000;
 
+/** 单次巡检最多下线的会话数，避免一次任务占用过多 Redis 带宽 */
+const SWEEP_LIMIT = 500;
+
 /**
  * 定时任务处理器白名单。
  *
@@ -61,14 +64,8 @@ export class JobHandlersService {
         description: '下线超过空闲超时的会话，释放 Redis 会话记录',
         label: '清理空闲会话',
         run: async () => {
-          const sessions = await this.sessions.list(2000);
-          let removed = 0;
-          for (const session of sessions) {
-            if (await this.sessions.isIdleExpired(session)) {
-              await this.sessions.revoke(session.sid);
-              removed += 1;
-            }
-          }
+          const sids = await this.sessions.findIdleExpired(SWEEP_LIMIT);
+          const removed = await this.sessions.revokeMany(sids);
           return `清理 ${removed} 个空闲会话`;
         },
       },

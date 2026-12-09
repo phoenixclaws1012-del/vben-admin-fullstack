@@ -10,6 +10,8 @@ import { SystemConfigService } from '../config/config.service';
 const SESSION_KEY = 'auth:session:';
 /** 全部会话的排序索引，score 为登录时间毫秒 */
 const SESSION_INDEX = 'auth:sessions';
+/** 按最后活跃时间排序的索引，score 为 lastActiveAt 毫秒，供空闲巡检范围查询 */
+const ACTIVE_INDEX = 'auth:sessions:active';
 /** 用户到会话 ID 的集合前缀 */
 const USER_KEY = 'auth:user:';
 /** 会话 / refresh token 的保存时长，30 天 */
@@ -118,10 +120,32 @@ export class SessionService {
     multi.hset(key, toHash(record));
     multi.expire(key, SESSION_TTL);
     multi.zadd(SESSION_INDEX, now, sid);
+    multi.zadd(ACTIVE_INDEX, now, sid);
     multi.sadd(`${USER_KEY}${record.userId}`, sid);
     multi.expire(`${USER_KEY}${record.userId}`, SESSION_TTL);
     await multi.exec();
     return sid;
+  }
+
+  /**
+   * 找出空闲超时的会话 ID，按最后活跃时间从早到晚。
+   *
+   * 依赖 auth:sessions:active 的 score，开销与过期数量成正比，
+   * 不再全量遍历会话；空闲超时为 0 时返回空数组。
+   *
+   * @param limit 单次最多返回的会话数
+   */
+  async findIdleExpired(limit = 500): Promise<string[]> {
+    const idleMs = await this.idleTimeoutMs();
+    if (idleMs <= 0) return [];
+    return this.redis.raw.zrangebyscore(
+      ACTIVE_INDEX,
+      '-inf',
+      Date.now() - idleMs,
+      'LIMIT',
+      0,
+      limit,
+    );
   }
 
   /**
@@ -134,6 +158,23 @@ export class SessionService {
     const hash = await this.redis.hgetall(`${SESSION_KEY}${sid}`);
     if (!hash || !hash.userId) return null;
     return fromHash(sid, hash);
+  }
+
+  /** 读取空闲超时配置（毫秒），0 表示不启用 */
+  async idleTimeoutMs(): Promise<number> {
+    const now = Date.now();
+    if (this.idleCache && now - this.idleCache.at < IDLE_CACHE_TTL) {
+      return this.idleCache.value;
+    }
+    let minutes = 0;
+    try {
+      minutes = await this.configs.getNumber('security.session.idleTimeout', 0);
+    } catch (error) {
+      this.logger.warn(`读取会话空闲超时失败：${(error as Error).message}`);
+    }
+    const value = Math.max(0, minutes) * 60_000;
+    this.idleCache = { at: now, value };
+    return value;
   }
 
   /**
@@ -161,21 +202,27 @@ export class SessionService {
    * 全量会话列表，按登录时间倒序。
    *
    * 会话规模远小于业务表，先拉取再在内存中过滤分页，避免维护复杂索引。
+   * 取最近登录的一批而不是最早的一批，避免会话超量时新会话在列表里消失。
    *
    * @param limit 最多读取的会话数
    */
   async list(limit = 2000): Promise<SessionRecord[]> {
-    const sids = await this.redis.zrange(SESSION_INDEX, 0, limit - 1);
+    const sids = await this.redis.raw.zrevrange(SESSION_INDEX, 0, limit - 1);
     if (sids.length === 0) return [];
     const sessions: SessionRecord[] = [];
+    const stale: string[] = [];
     for (const sid of sids) {
       const session = await this.get(sid);
       if (!session) {
-        // 会话已过期但索引残留，顺手清理
-        await this.redis.zrem(SESSION_INDEX, sid);
+        // 会话已过期但索引残留，批量清理
+        stale.push(sid);
         continue;
       }
       sessions.push(session);
+    }
+    if (stale.length > 0) {
+      await this.redis.zrem(SESSION_INDEX, ...stale);
+      await this.redis.zrem(ACTIVE_INDEX, ...stale);
     }
     return sessions.toSorted((a, b) => b.loginTime - a.loginTime);
   }
@@ -187,11 +234,51 @@ export class SessionService {
    */
   async revoke(sid: string): Promise<void> {
     const session = await this.get(sid);
-    await this.redis.del(`${SESSION_KEY}${sid}`);
-    await this.redis.zrem(SESSION_INDEX, sid);
+    const multi = this.redis.raw.multi();
+    multi.del(`${SESSION_KEY}${sid}`);
+    multi.zrem(SESSION_INDEX, sid);
+    multi.zrem(ACTIVE_INDEX, sid);
     if (session?.userId) {
-      await this.redis.srem(`${USER_KEY}${session.userId}`, sid);
+      multi.srem(`${USER_KEY}${session.userId}`, sid);
     }
+    await multi.exec();
+  }
+
+  /**
+   * 批量吊销会话，供空闲巡检一次性清理。
+   *
+   * 先用一条 pipeline 取回各会话的 userId，再一次性删除会话键并同步三处索引；
+   * 会话键已被 TTL 回收的 sid 只清索引，不计入返回数量。
+   *
+   * @param sids 会话 ID 列表
+   * @returns 实际删除的会话数
+   */
+  async revokeMany(sids: string[]): Promise<number> {
+    if (sids.length === 0) return 0;
+    const pipeline = this.redis.raw.pipeline();
+    for (const sid of sids) {
+      pipeline.hget(`${SESSION_KEY}${sid}`, 'userId');
+    }
+    const results = await pipeline.exec();
+    const byUser = new Map<string, string[]>();
+    let removed = 0;
+    sids.forEach((sid, index) => {
+      const userId = results?.[index]?.[1];
+      if (typeof userId !== 'string' || !userId) return;
+      removed += 1;
+      const owned = byUser.get(userId) ?? [];
+      owned.push(sid);
+      byUser.set(userId, owned);
+    });
+    const multi = this.redis.raw.multi();
+    multi.del(...sids.map((sid) => `${SESSION_KEY}${sid}`));
+    multi.zrem(SESSION_INDEX, ...sids);
+    multi.zrem(ACTIVE_INDEX, ...sids);
+    for (const [userId, owned] of byUser) {
+      multi.srem(`${USER_KEY}${userId}`, ...owned);
+    }
+    await multi.exec();
+    return removed;
   }
 
   /**
@@ -204,6 +291,7 @@ export class SessionService {
     if (sids.length > 0) {
       await this.redis.del(...sids.map((sid) => `${SESSION_KEY}${sid}`));
       await this.redis.zrem(SESSION_INDEX, ...sids);
+      await this.redis.zrem(ACTIVE_INDEX, ...sids);
     }
     await this.redis.del(`${USER_KEY}${userId}`);
   }
@@ -216,26 +304,13 @@ export class SessionService {
   async touch(session: SessionRecord): Promise<void> {
     const now = Date.now();
     if (now - session.lastActiveAt < TOUCH_INTERVAL) return;
-    await this.redis.hset(`${SESSION_KEY}${session.sid}`, {
+    const multi = this.redis.raw.multi();
+    multi.hset(`${SESSION_KEY}${session.sid}`, {
       lastActiveAt: String(now),
     });
-  }
-
-  /** 读取空闲超时配置（分钟），0 表示不启用 */
-  private async idleTimeoutMs(): Promise<number> {
-    const now = Date.now();
-    if (this.idleCache && now - this.idleCache.at < IDLE_CACHE_TTL) {
-      return this.idleCache.value;
-    }
-    let minutes = 0;
-    try {
-      minutes = await this.configs.getNumber('security.session.idleTimeout', 0);
-    } catch (error) {
-      this.logger.warn(`读取会话空闲超时失败：${(error as Error).message}`);
-    }
-    const value = Math.max(0, minutes) * 60_000;
-    this.idleCache = { at: now, value };
-    return value;
+    // 同步活跃索引，让巡检能按分值范围直接捞出过期会话
+    multi.zadd(ACTIVE_INDEX, now, session.sid);
+    await multi.exec();
   }
 }
 

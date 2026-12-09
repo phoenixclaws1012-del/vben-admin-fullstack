@@ -24,6 +24,16 @@ function createRedisStub() {
       multi: () => {
         const ops: Array<() => void> = [];
         const chain = {
+          del: (...keys: string[]) => {
+            ops.push(() => {
+              for (const key of keys) {
+                hashes.delete(key);
+                sets.delete(key);
+                zsets.delete(key);
+              }
+            });
+            return chain;
+          },
           exec: async () => {
             for (const op of ops) op();
             return [];
@@ -43,6 +53,12 @@ function createRedisStub() {
             });
             return chain;
           },
+          srem: (key: string, ...members: string[]) => {
+            ops.push(() => {
+              for (const member of members) sets.get(key)?.delete(member);
+            });
+            return chain;
+          },
           zadd: (key: string, score: number, member: string) => {
             ops.push(() => {
               const zset = zsets.get(key) ?? new Map<string, number>();
@@ -51,15 +67,62 @@ function createRedisStub() {
             });
             return chain;
           },
+          zrem: (key: string, ...members: string[]) => {
+            ops.push(() => {
+              for (const member of members) zsets.get(key)?.delete(member);
+            });
+            return chain;
+          },
         };
         return chain;
       },
+      pipeline: () => {
+        const ops: Array<() => unknown> = [];
+        const chain = {
+          exec: async () => ops.map((op) => [null, op()]),
+          hget: (key: string, field: string) => {
+            ops.push(() => hashes.get(key)?.[field] ?? null);
+            return chain;
+          },
+        };
+        return chain;
+      },
+      zrangebyscore: (
+        key: string,
+        min: number | string,
+        max: number | string,
+        ...rest: Array<number | string>
+      ) => {
+        const zset = zsets.get(key) ?? new Map<string, number>();
+        const lower = min === '-inf' ? -Infinity : Number(min);
+        const upper = max === '+inf' ? Infinity : Number(max);
+        let members = [...zset.entries()]
+          .filter(([, score]) => score >= lower && score <= upper)
+          .toSorted((a, b) => a[1] - b[1])
+          .map(([member]) => member);
+        const limitAt = rest.indexOf('LIMIT');
+        if (limitAt !== -1) {
+          const offset = Number(rest[limitAt + 1]);
+          const count = Number(rest[limitAt + 2]);
+          members = members.slice(offset, offset + count);
+        }
+        return members;
+      },
+      zrevrange: (key: string) =>
+        [...(zsets.get(key)?.entries() ?? [])]
+          .toSorted((a, b) => b[1] - a[1])
+          .map(([member]) => member),
     },
     smembers: jest.fn(async (key: string) => [...(sets.get(key) ?? [])]),
     srem: jest.fn(async (key: string, member: string) => {
       sets.get(key)?.delete(member);
     }),
     zrange: jest.fn(async (key: string) => [...(zsets.get(key)?.keys() ?? [])]),
+    zadd: jest.fn(async (key: string, score: number, member: string) => {
+      const zset = zsets.get(key) ?? new Map<string, number>();
+      zset.set(member, score);
+      zsets.set(key, zset);
+    }),
     zrem: jest.fn(async (key: string, ...members: string[]) => {
       for (const member of members) zsets.get(key)?.delete(member);
     }),
@@ -158,6 +221,69 @@ describe('session service', () => {
       } as any,
     );
     expect(await reloaded.isIdleExpired(old)).toBe(false);
+  });
+
+  it('空闲巡检按活跃索引捞出过期会话并批量清理', async () => {
+    await service.create(
+      { refreshToken: 't1', userId: 'u1', username: 'admin' },
+      'sid-1',
+    );
+    await service.create(
+      { refreshToken: 't2', userId: 'u2', username: 'guest' },
+      'sid-2',
+    );
+    const old = Date.now() - 31 * 60_000;
+    await redis.hset('auth:session:sid-1', { lastActiveAt: String(old) });
+    await redis.zadd('auth:sessions:active', old, 'sid-1');
+
+    const expired = await service.findIdleExpired();
+    expect(expired).toEqual(['sid-1']);
+    expect(await service.revokeMany(expired)).toBe(1);
+
+    expect(await service.get('sid-1')).toBeNull();
+    expect(await service.get('sid-2')).not.toBeNull();
+    expect(await service.list()).toHaveLength(1);
+  });
+
+  it('会话被 TTL 回收后批量清理只清索引，不计入数量', async () => {
+    await service.create(
+      { refreshToken: 't', userId: 'u1', username: 'admin' },
+      'sid-1',
+    );
+    await redis.del('auth:session:sid-1');
+
+    expect(await service.revokeMany(['sid-1'])).toBe(0);
+    expect(await service.findIdleExpired()).toEqual([]);
+    expect(await service.list()).toHaveLength(0);
+  });
+
+  it('touch 会同步活跃索引，活跃会话不会被判为空闲', async () => {
+    await service.create(
+      { refreshToken: 't', userId: 'u1', username: 'admin' },
+      'sid-1',
+    );
+    const session = await service.get('sid-1');
+    expect(session).not.toBeNull();
+    if (!session) return;
+
+    const old = Date.now() - 31 * 60_000;
+    await redis.hset('auth:session:sid-1', { lastActiveAt: String(old) });
+    await redis.zadd('auth:sessions:active', old, 'sid-1');
+    expect(await service.findIdleExpired()).toEqual(['sid-1']);
+
+    await service.touch({ ...session, lastActiveAt: old });
+    expect(await service.findIdleExpired()).toEqual([]);
+  });
+
+  it('空闲超时关闭时不返回任何过期会话', async () => {
+    await service.create(
+      { refreshToken: 't', userId: 'u1', username: 'admin' },
+      'sid-1',
+    );
+    await redis.zadd('auth:sessions:active', 0, 'sid-1');
+    configs.getNumber.mockResolvedValue(0);
+
+    expect(await service.findIdleExpired()).toEqual([]);
   });
 
   it('refresh token 只与创建时绑定的值匹配', async () => {

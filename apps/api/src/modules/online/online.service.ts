@@ -61,7 +61,11 @@ export class OnlineService {
     const pageSize = Math.min(200, Math.max(1, firstInt(query?.pageSize, 20)));
 
     const all = await this.sessions.list();
+    // 空闲判定不依赖巡检：巡检未运行或已被停用时，列表仍然不能把闲置会话算作在线
+    const idleMs = await this.sessions.idleTimeoutMs();
+    const now = Date.now();
     const filtered = all.filter((item) => {
+      if (idleMs > 0 && now - item.lastActiveAt > idleMs) return false;
       if (username && !item.username.toLowerCase().includes(username)) {
         return false;
       }
