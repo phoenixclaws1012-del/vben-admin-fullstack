@@ -78,3 +78,50 @@ test('岗位管理：新增岗位并回显在岗人数，删除后清理', async
     }
   }
 });
+
+test('岗位管理：成员抽屉可查在岗用户，停用需二次确认', async ({ page }) => {
+  const architectId = '22222222-2222-4222-8222-222222222201';
+  try {
+    await login(page);
+    await page.goto('/system/post');
+    await expect(page.getByText('岗位列表')).toBeVisible({ timeout: 30_000 });
+    const architectRow = page.locator('tr', { hasText: '架构师' }).first();
+    await expect(architectRow).toBeVisible();
+
+    // 成员入口打开抽屉，展示在岗用户与部门
+    await architectRow.getByText('成员', { exact: true }).click();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer.getByText('成员 · 架构师')).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(
+      drawer.locator('tr', { hasText: 'vben' }).first(),
+    ).toBeVisible();
+    await drawer.locator('button').first().click();
+    await expect(drawer).toBeHidden({ timeout: 10_000 });
+
+    // 停用仍有在岗用户的岗位，先弹二次确认
+    await architectRow.getByText('修改', { exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '修改岗位' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByText('已禁用', { exact: true }).first().click();
+    await dialog.locator('button', { hasText: /确\s*认/ }).click();
+    await expect(page.getByText(/该岗位仍有 2 个在岗用户/)).toBeVisible({
+      timeout: 10_000,
+    });
+    await page
+      .getByRole('dialog', { name: '停用岗位' })
+      .getByRole('button', { name: /确\s*定/ })
+      .click();
+    await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await expect(architectRow.getByText('已禁用').first()).toBeVisible({
+      timeout: 10_000,
+    });
+  } finally {
+    await apiFetch(`/api/system/post/${architectId}`, {
+      body: JSON.stringify({ status: 1 }),
+      headers: { 'content-type': 'application/json' },
+      method: 'PUT',
+    }).catch(() => undefined);
+  }
+});

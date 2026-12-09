@@ -60,6 +60,25 @@ export class PostsController {
     return { code: 0, data: { items, total }, error: null, message: 'ok' };
   }
 
+  /** 分页查询岗位成员 */
+  @ApiOperation({ summary: '查询岗位成员' })
+  @Get(':id/members')
+  @Permissions('System:Post:List')
+  @RequireGlobalScope()
+  async members(
+    @Param('id') id: string,
+    @Query('name') name?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    return this.posts.members(
+      id,
+      Number(page) || 1,
+      Number(pageSize) || 20,
+      name,
+    );
+  }
+
   /** 查询启用岗位，供用户表单下拉使用 */
   @ApiOperation({ summary: '查询启用岗位选项' })
   @Get('options')

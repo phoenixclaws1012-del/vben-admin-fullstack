@@ -28,6 +28,7 @@ import { TransferService } from '../transfer/transfer.service';
 import {
   BatchUserDeleteDto,
   BatchUserLeaderDeptsDto,
+  BatchUserPostsDto,
   BatchUserStatusDto,
 } from './dto/batch-user.dto';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -60,6 +61,17 @@ export class UsersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.users.batchRemove(body.ids, user);
+  }
+
+  /** 批量设置用户岗位 */
+  @ApiOperation({ summary: '批量设置用户岗位' })
+  @Permissions('System:User:Edit')
+  @Post('batch/posts')
+  async batchPosts(
+    @Body() body: BatchUserPostsDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.users.batchUpdatePosts(body.ids, body.postIds, user);
   }
 
   /** 批量修改用户状态 */
@@ -219,28 +231,7 @@ export class UsersController {
     return this.users.options(keyword, user);
   }
 
-  /** 删除用户，不能删除自己 */
-  @ApiOperation({ summary: '删除用户' })
-  @Delete(':id')
-  @Permissions('System:User:Delete')
-  async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.users.remove(id, user);
-  }
-
-  /** 更新用户 */
-  @ApiOperation({ summary: '更新用户' })
-  @Permissions('System:User:Edit')
-  @Put(':id')
-  async update(
-    @Param('id') id: string,
-    @Body() body: UpdateUserDto,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.assertCanAssignRoles(user, body.roles, id);
-    return this.users.update(id, body, user);
-  }
-
-  /* eslint-disable perfectionist/sort-classes -- `:id` 必须注册在所有静态路由之后，避免抢占 /list、/export、/options */
+  /* eslint-disable perfectionist/sort-classes -- 静态路由必须先于 `:id` 注册，否则 `/list` 会被当成用户 ID */
   /**
    * 查询用户详情。
    *
@@ -253,6 +244,16 @@ export class UsersController {
   async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.users.detail(id, user);
   }
+  /* eslint-enable perfectionist/sort-classes */
+
+  /** 删除用户，不能删除自己 */
+  @ApiOperation({ summary: '删除用户' })
+  @Delete(':id')
+  @Permissions('System:User:Delete')
+  async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.users.remove(id, user);
+  }
+
   /**
    * 重置用户密码。
    *
@@ -269,8 +270,18 @@ export class UsersController {
   ) {
     return this.users.resetPassword(id, body?.password, user);
   }
-
-  /* eslint-enable perfectionist/sort-classes */
+  /** 更新用户 */
+  @ApiOperation({ summary: '更新用户' })
+  @Permissions('System:User:Edit')
+  @Put(':id')
+  async update(
+    @Param('id') id: string,
+    @Body() body: UpdateUserDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    await this.assertCanAssignRoles(user, body.roles, id);
+    return this.users.update(id, body, user);
+  }
 
   /**
    * 角色赋值属于高危操作，单独要求 `System:Role:Edit` 权限，

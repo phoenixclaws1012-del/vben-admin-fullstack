@@ -31,6 +31,7 @@ import { createDateRangeCodec } from '#/utils/date-range-codec';
 import { message } from '#/utils/message';
 
 import { useColumns, useGridFormSchema } from './data';
+import BatchPosts from './modules/batch-posts.vue';
 import Detail from './modules/detail.vue';
 import Form from './modules/form.vue';
 import History from './modules/history.vue';
@@ -72,6 +73,11 @@ const [HistoryDrawer, historyDrawerApi] = useVbenDrawer({
 
 const [ImportModal, importModalApi] = useVbenModal({
   connectedComponent: ImportModalComponent,
+  destroyOnClose: true,
+});
+
+const [BatchPostsModal, batchPostsModalApi] = useVbenModal({
+  connectedComponent: BatchPosts,
   destroyOnClose: true,
 });
 
@@ -368,14 +374,25 @@ async function onBatchDelete() {
   onRefresh();
 }
 
+function onBatchPosts() {
+  const ids = selectedUserIds();
+  if (ids.length === 0) {
+    message.warning($t('system.user.batchNoSelection'));
+    return;
+  }
+  batchPostsModalApi.setData({ ids }).open();
+}
+
 const batchMenu = {
   items: [
+    { key: 'posts', label: $t('system.user.batchPosts') },
     { key: 'enable', label: $t('system.user.batchEnable') },
     { key: 'disable', label: $t('system.user.batchDisable') },
     { danger: true, key: 'delete', label: $t('system.user.batchDelete') },
   ],
   onClick: ({ key }: { key: string }) => {
     if (key === 'delete') void onBatchDelete();
+    else if (key === 'posts') void onBatchPosts();
     else void onBatchStatus(key === 'enable' ? 1 : 0);
   },
 };
@@ -430,6 +447,7 @@ watch(inputSearchValue, (value) => {
     <DetailDrawer @success="onRefresh" />
     <HistoryDrawer />
     <ImportModal @success="onRefresh" />
+    <BatchPostsModal @success="onRefresh" />
     <div class="flex size-full">
       <Card class="w-1/6">
         <InputSearch

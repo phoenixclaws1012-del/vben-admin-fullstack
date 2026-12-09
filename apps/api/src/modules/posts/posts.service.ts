@@ -4,9 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import { firstInt, firstString } from '../../common/query.util';
+import { DeptEntity } from '../depts/dept.entity';
 import { UserEntity } from '../users/user.entity';
 import { CreatePostDto } from './dto/create-post.dto';
 import { PostListQueryDto } from './dto/post-list-query.dto';
@@ -26,6 +27,8 @@ export class PostsService {
     private readonly repo: Repository<PostEntity>,
     @InjectRepository(UserEntity)
     private readonly userRepo: Repository<UserEntity>,
+    @InjectRepository(DeptEntity)
+    private readonly deptRepo: Repository<DeptEntity>,
   ) {}
 
   /**
@@ -66,6 +69,13 @@ export class PostsService {
     return { ...saved, memberCount: 0 };
   }
 
+  /** 查询岗位详情，供成员抽屉等场景复用 */
+  async detail(id: string) {
+    const post = await this.repo.findOne({ where: { id } });
+    if (!post) throw new NotFoundException('岗位不存在');
+    return post;
+  }
+
   /** 分页查询岗位，附带在岗人数 */
   async list(query: PostListQueryDto) {
     const page = Math.max(1, firstInt(query.page, 1));
@@ -99,6 +109,58 @@ export class PostsService {
     };
   }
 
+  /**
+   * 分页查询岗位成员。
+   *
+   * @param id 岗位 ID
+   * @param page 页码
+   * @param pageSize 每页条数
+   */
+  async members(id: string, page = 1, pageSize = 20, keyword?: string) {
+    await this.detail(id);
+    const current = Math.max(1, Number(page) || 1);
+    const size = Math.min(200, Math.max(1, Number(pageSize) || 20));
+    const qb = this.userRepo
+      .createQueryBuilder('user')
+      .where('user.post_ids @> CAST(:json AS jsonb)', {
+        json: JSON.stringify([id]),
+      });
+    const name = String(keyword ?? '').trim();
+    if (name) {
+      qb.andWhere('(user.name ILIKE :name OR user.username ILIKE :name)', {
+        name: `%${name}%`,
+      });
+    }
+    const [users, total] = await qb
+      .orderBy('user.create_time', 'ASC')
+      .addOrderBy('user.id', 'ASC')
+      .skip((current - 1) * size)
+      .take(size)
+      .getManyAndCount();
+
+    const deptIds = [
+      ...new Set(users.map((user) => user.deptId).filter(Boolean)),
+    ];
+    const depts =
+      deptIds.length > 0
+        ? await this.deptRepo.find({ where: { id: In(deptIds as string[]) } })
+        : [];
+    const deptMap = new Map(depts.map((dept) => [dept.id, dept.name]));
+
+    return {
+      items: users.map((user) => ({
+        id: user.id,
+        username: user.username,
+        name: user.name,
+        deptId: user.deptId,
+        deptName: user.deptId ? (deptMap.get(user.deptId) ?? null) : null,
+        status: user.status,
+        createTime: user.createTime,
+      })),
+      total,
+    };
+  }
+
   /** 查询启用岗位，供用户表单下拉使用 */
   async options() {
     const items = await this.repo.find({
@@ -118,8 +180,7 @@ export class PostsService {
    * @param id 岗位 ID
    */
   async remove(id: string) {
-    const post = await this.repo.findOne({ where: { id } });
-    if (!post) throw new NotFoundException('岗位不存在');
+    const post = await this.detail(id);
     const used = await this.userRepo
       .createQueryBuilder('user')
       .where('user.post_ids @> CAST(:json AS jsonb)', {
@@ -142,8 +203,7 @@ export class PostsService {
    * @param body 岗位信息
    */
   async update(id: string, body: UpdatePostDto) {
-    const post = await this.repo.findOne({ where: { id } });
-    if (!post) throw new NotFoundException('岗位不存在');
+    const post = await this.detail(id);
 
     if (body?.name !== undefined) {
       const name = String(body.name).trim();
@@ -158,7 +218,19 @@ export class PostsService {
       }
     }
     if (body?.sort !== undefined) post.sort = Number(body.sort);
-    if (body?.status !== undefined) post.status = Number(body.status);
+    if (body?.status !== undefined) {
+      const nextStatus = Number(body.status);
+      if (nextStatus === 0 && post.status === 1) {
+        const counts = await this.memberCounts([post.id]);
+        const count = counts.get(post.id) ?? 0;
+        if (count > 0 && !body.force) {
+          throw new BadRequestException(
+            `该岗位仍有 ${count} 个在岗用户，停用后将无法继续分配，请二次确认`,
+          );
+        }
+      }
+      post.status = nextStatus;
+    }
     if (body?.remark !== undefined) post.remark = body.remark || null;
 
     const saved = await this.repo.save(post);

@@ -103,6 +103,45 @@ export class UsersService {
   }
 
   /**
+   * 批量设置用户岗位（整体覆盖原岗位）。
+   *
+   * 岗位需存在且启用；逐个校验数据范围，允许部分成功。
+   *
+   * @param ids 用户 ID 列表
+   * @param postIds 目标岗位 ID 列表，空数组表示清空
+   * @param operator 当前登录用户
+   */
+  async batchUpdatePosts(
+    ids: string[],
+    postIds: string[] | undefined,
+    operator: AuthUser,
+  ) {
+    const unique = [...new Set(ids)];
+    const targetPosts = await this.resolvePostIds(postIds ?? []);
+    const scope = await this.dataScope.resolve(operator);
+    const users = await this.repo.find({ where: { id: In(unique) } });
+    const map = new Map(users.map((user) => [user.id, user]));
+    const errors: Array<{ id: string; message: string }> = [];
+    let success = 0;
+
+    for (const id of unique) {
+      const user = map.get(id);
+      if (!user) {
+        errors.push({ id, message: '用户不存在' });
+        continue;
+      }
+      try {
+        this.dataScope.assertUserAccessible(scope, user);
+        await this.repo.update(id, { postIds: targetPosts });
+        success += 1;
+      } catch (error) {
+        errors.push({ id, message: this.errorMessage(error) });
+      }
+    }
+    return { total: unique.length, success, failed: errors.length, errors };
+  }
+
+  /**
    * 批量修改用户状态。
    *
    * 逐个校验数据范围并统计成功/失败，允许部分成功。
@@ -428,6 +467,7 @@ export class UsersService {
       '初始密码',
       '部门名称',
       '角色编码',
+      '岗位',
       '性别',
       '状态',
       '备注',
@@ -438,6 +478,7 @@ export class UsersService {
       'Abc12345',
       '研发中心',
       'user',
+      '前端开发',
       '男',
       '启用',
       '示例行，导入前请删除；单行不超过 16KB',
@@ -453,6 +494,7 @@ export class UsersService {
       '初始密码',
       '部门名称',
       '角色编码',
+      '岗位',
       '性别',
       '状态',
       '备注',
@@ -463,6 +505,7 @@ export class UsersService {
       'Abc12345',
       '研发中心',
       'user',
+      '前端开发',
       '男',
       '启用',
       '示例行，导入前请删除；单行不超过 16KB',
@@ -1111,6 +1154,9 @@ export class UsersService {
         `模板表头不正确，缺少：${missing.join('、')}；请下载最新模板`,
       );
     }
+    // 「岗位」是可选列：旧模板没有该列时保持原有行为
+    const hasPostColumn = header.includes('岗位');
+    const fields = hasPostColumn ? [...expected, '岗位'] : expected;
     if (rows.length > 201) {
       throw new BadRequestException('单次最多导入 200 条用户');
     }
@@ -1122,6 +1168,9 @@ export class UsersService {
     const deptByName = new Map(depts.map((dept) => [dept.name.trim(), dept]));
     const roles = await this.roleRepo.find();
     const roleByCode = new Map(roles.map((role) => [role.code, role]));
+    const posts = await this.postRepo.find();
+    const postByCode = new Map(posts.map((post) => [post.code, post]));
+    const postByName = new Map(posts.map((post) => [post.name.trim(), post]));
 
     const errors: Array<{
       data: Record<string, string>;
@@ -1137,9 +1186,7 @@ export class UsersService {
         const col = columns.get(name);
         return col === undefined ? '' : String(row[col] ?? '').trim();
       };
-      const raw = Object.fromEntries(
-        expected.map((name) => [name, value(name)]),
-      );
+      const raw = Object.fromEntries(fields.map((name) => [name, value(name)]));
       const username = raw['登录账号'];
       const name = raw['姓名'];
       const password = raw['初始密码'];
@@ -1208,12 +1255,35 @@ export class UsersService {
           throw new BadRequestException('状态只能是 启用/禁用 或 1/0');
         }
 
+        let postIds: string[] = [];
+        if (hasPostColumn) {
+          const postText = raw['岗位'];
+          if (postText) {
+            const tokens = [
+              ...new Set(postText.split(/[,，、;；\s]+/).filter(Boolean)),
+            ];
+            postIds = tokens.map((token) => {
+              const post = postByCode.get(token) ?? postByName.get(token);
+              if (!post) {
+                throw new BadRequestException(
+                  `岗位不存在：${token}（请填岗位编码或名称）`,
+                );
+              }
+              if (Number(post.status) !== 1) {
+                throw new BadRequestException(`岗位已停用：${token}`);
+              }
+              return post.id;
+            });
+          }
+        }
+
         const dto: CreateUserDto = {
           username,
           name,
           password,
           deptId,
           roles: roleCodes,
+          postIds,
           gender: genderMap[genderText],
           status: statusMap[statusText],
           remark: remark || null,

@@ -154,6 +154,11 @@ export function useColumns(
         },
         name: 'CellOperation',
         options: [
+          {
+            code: 'members',
+            auth: 'System:Post:List',
+            text: $t('system.post.members'),
+          },
           { code: 'edit', auth: 'System:Post:Edit' },
           { code: 'delete', auth: 'System:Post:Delete' },
         ],
@@ -162,7 +167,7 @@ export function useColumns(
       fixed: 'right',
       showOverflow: false,
       title: $t('system.post.operation'),
-      width: 160,
+      width: 240,
     },
   ];
 }

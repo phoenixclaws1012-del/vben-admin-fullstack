@@ -5,6 +5,7 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsOptional,
   IsUUID,
 } from 'class-validator';
 
@@ -51,4 +52,27 @@ export class BatchUserLeaderDeptsDto {
   @IsArray()
   @IsUUID('all', { each: true })
   ids!: string[];
+}
+
+/**
+ * 批量设置用户岗位。
+ *
+ * 传入的岗位列表会整体覆盖这些用户原有的岗位；传空数组表示清空。
+ */
+export class BatchUserPostsDto {
+  /** 用户 ID 列表 */
+  @ApiProperty({ type: [String] })
+  @ArrayMaxSize(200)
+  @ArrayMinSize(1)
+  @IsArray()
+  @IsUUID('all', { each: true })
+  ids!: string[];
+
+  /** 目标岗位 ID 列表，空数组表示清空岗位 */
+  @ApiProperty({ required: false, type: [String] })
+  @ArrayMaxSize(20)
+  @IsArray()
+  @IsOptional()
+  @IsUUID('all', { each: true })
+  postIds?: string[];
 }

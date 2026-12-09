@@ -5,7 +5,7 @@ import type {
 } from '#/adapter/vxe-table';
 import type { SystemPostApi } from '#/api';
 
-import { Page, useVbenModal } from '@vben/common-ui';
+import { Page, useVbenDrawer, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
 import { Button } from 'antdv-next';
@@ -18,9 +18,15 @@ import { message } from '#/utils/message';
 
 import { useColumns, useGridFormSchema } from './data';
 import Form from './modules/form.vue';
+import Members from './modules/members.vue';
 
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
+  destroyOnClose: true,
+});
+
+const [MembersDrawer, membersDrawerApi] = useVbenDrawer({
+  connectedComponent: Members,
   destroyOnClose: true,
 });
 
@@ -70,6 +76,10 @@ function onActionClick({
       onEdit(row);
       break;
     }
+    case 'members': {
+      membersDrawerApi.setData(row).open();
+      break;
+    }
   }
 }
 
@@ -109,6 +119,7 @@ function refreshGrid() {
 <template>
   <Page auto-content-height>
     <FormModal @success="refreshGrid" />
+    <MembersDrawer />
     <Grid :table-title="$t('system.post.list')">
       <template #toolbar-tools>
         <TableToolbar>

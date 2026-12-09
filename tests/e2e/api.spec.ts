@@ -1144,6 +1144,161 @@ test('普通参数变更记录保留前后值', async ({ request }) => {
   await request.delete(`/api/system/config/${id}`, { headers });
 });
 
+test('岗位成员清单、停用二次确认与批量设置岗位', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const stamp = Date.now();
+  const postIds: string[] = [];
+  const create = async (code: string, name: string) => {
+    const response = await request.post('/api/system/post', {
+      data: { code, name, sort: 90 },
+      headers,
+    });
+    expect(response.ok()).toBeTruthy();
+    const body = await response.json();
+    postIds.push(body.data.id);
+    return body.data.id as string;
+  };
+  const p1 = await create(`e2e_m_${stamp}`, 'E2E成员岗');
+  const p2 = await create(`e2e_b_${stamp}`, 'E2E批量岗');
+
+  const users = await request.get(
+    '/api/system/user/list?page=1&pageSize=10&username=jack',
+    { headers },
+  );
+  const usersBody = await users.json();
+  const jack = usersBody.data.items[0];
+  expect(jack?.id).toBeTruthy();
+  const originalPostIds: string[] = jack.postIds ?? [];
+
+  try {
+    // 单个用户挂岗位后，成员清单可查到并回填部门
+    const assign = await request.put(`/api/system/user/${jack.id}`, {
+      data: { postIds: [p1] },
+      headers,
+    });
+    expect(assign.ok()).toBeTruthy();
+
+    const members = await request.get(
+      `/api/system/post/${p1}/members?page=1&pageSize=10&name=jack`,
+      { headers },
+    );
+    expect(members.ok()).toBeTruthy();
+    const memberBody = await members.json();
+    expect(memberBody.data.total).toBe(1);
+    expect(memberBody.data.items[0].username).toBe('jack');
+    expect(memberBody.data.items[0].deptName).toBeTruthy();
+
+    // 停用仍有在岗用户的岗位：不带 force 拒绝，带 force 放行
+    const blocked = await request.put(`/api/system/post/${p1}`, {
+      data: { status: 0 },
+      headers,
+    });
+    expect(blocked.status()).toBe(400);
+    const blockedBody = await blocked.json();
+    expect(blockedBody.message).toContain('仍有 1 个在岗用户');
+
+    const forced = await request.put(`/api/system/post/${p1}`, {
+      data: { force: true, status: 0 },
+      headers,
+    });
+    expect(forced.ok()).toBeTruthy();
+    const forcedBody = await forced.json();
+    expect(forcedBody.data.status).toBe(0);
+
+    // 重新启用后再批量设置，验证整体覆盖
+    const reenabled = await request.put(`/api/system/post/${p1}`, {
+      data: { status: 1 },
+      headers,
+    });
+    expect(reenabled.ok()).toBeTruthy();
+
+    const batch = await request.post('/api/system/user/batch/posts', {
+      data: { ids: [jack.id], postIds: [p1, p2] },
+      headers,
+    });
+    expect(batch.ok()).toBeTruthy();
+    const batchBody = await batch.json();
+    expect(batchBody.data.success).toBe(1);
+    expect(batchBody.data.failed).toBe(0);
+
+    const detail = await request.get(`/api/system/user/${jack.id}`, {
+      headers,
+    });
+    const detailBody = await detail.json();
+    expect(detailBody.data.postIds).toHaveLength(2);
+    expect(detailBody.data.postIds).toEqual(expect.arrayContaining([p1, p2]));
+
+    const clear = await request.post('/api/system/user/batch/posts', {
+      data: { ids: [jack.id], postIds: [] },
+      headers,
+    });
+    expect(clear.ok()).toBeTruthy();
+    const cleared = await request.get(`/api/system/user/${jack.id}`, {
+      headers,
+    });
+    const clearedBody = await cleared.json();
+    expect(clearedBody.data.postIds).toEqual([]);
+  } finally {
+    await request.put(`/api/system/user/${jack.id}`, {
+      data: { postIds: originalPostIds },
+      headers,
+    });
+    for (const id of postIds) {
+      await request.delete(`/api/system/post/${id}`, { headers });
+    }
+  }
+});
+
+test('导入用户支持可选的岗位列，未知岗位按行报错', async ({ request }) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const suffix = Date.now().toString().slice(-8);
+  const okName = `e2e_post_ok_${suffix}`;
+  const badName = `e2e_post_bad_${suffix}`;
+  const csv = [
+    '登录账号,姓名,初始密码,部门名称,角色编码,岗位,性别,状态,备注',
+    `${okName},导入岗位,Import123,总部,user,前端开发,男,启用,`,
+    `${badName},未知岗位,Import123,总部,user,不存在的岗位,女,启用,`,
+  ].join('\r\n');
+  const imported = await request.post('/api/system/user/import', {
+    headers,
+    multipart: {
+      file: {
+        buffer: Buffer.from(csv),
+        mimeType: 'text/csv',
+        name: `e2e-post-${suffix}.csv`,
+      },
+    },
+  });
+  expect(imported.ok()).toBeTruthy();
+  const importedBody = await imported.json();
+  const task = await waitTransferTask(
+    request,
+    headers,
+    importedBody.data.taskId,
+  );
+  expect(task.success).toBe(1);
+  expect(task.failed).toBe(1);
+  expect(task.hasErrorFile).toBe(true);
+
+  const errors = await request.get(
+    `/api/system/transfer/${task.id}/errors?page=1&pageSize=10`,
+    { headers },
+  );
+  const errorsBody = await errors.json();
+  expect(errorsBody.data.items[0].message).toContain('岗位不存在');
+
+  const list = await request.get(
+    `/api/system/user/list?page=1&pageSize=10&username=${okName}`,
+    { headers },
+  );
+  const listBody = await list.json();
+  const created = listBody.data.items[0];
+  expect(created?.postIds).toContain('22222222-2222-4222-8222-222222222202');
+  if (created?.id) {
+    await request.delete(`/api/system/user/${created.id}`, { headers });
+  }
+});
+
 test('岗位：编码唯一、创建后不可改编码、占用岗位禁止删除', async ({
   request,
 }) => {

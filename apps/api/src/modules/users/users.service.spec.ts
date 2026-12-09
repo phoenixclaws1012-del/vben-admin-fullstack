@@ -15,7 +15,7 @@ function createService() {
   };
   const deptRepo = { find: jest.fn() };
   const roleRepo = { find: jest.fn() };
-  const postRepo = { find: jest.fn() };
+  const postRepo = { find: jest.fn().mockResolvedValue([]) };
   const dataScope = {
     applyUserQuery: jest.fn().mockReturnValue(true),
     assertUserAccessible: jest.fn(),
@@ -46,7 +46,7 @@ describe('usersService import/export', () => {
     const csv = service.importTemplate();
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv.replace(/^\uFEFF/, '').split('\r\n')[0]).toBe(
-      '登录账号,姓名,初始密码,部门名称,角色编码,性别,状态,备注',
+      '登录账号,姓名,初始密码,部门名称,角色编码,岗位,性别,状态,备注',
     );
   });
 
@@ -150,7 +150,9 @@ describe('usersService import/export', () => {
     const dir = await mkdtemp(join(tmpdir(), 'vben-user-'));
     const path = join(dir, 'oversized.csv');
     try {
-      const lines = ['登录账号,姓名,初始密码,部门名称,角色编码,性别,状态,备注'];
+      const lines = [
+        '登录账号,姓名,初始密码,部门名称,角色编码,岗位,性别,状态,备注',
+      ];
       for (let index = 0; index < 201; index += 1) {
         lines.push(`user${index},用户${index},Abc12345,,,,启用,`);
       }
@@ -211,6 +213,54 @@ describe('usersService import/export', () => {
       '备注',
       '2026-12-07 10:00:00',
     ]);
+  });
+
+  it('imports post column by code or name and rejects unknown posts', async () => {
+    const { deptRepo, postRepo, roleRepo, service } = createService();
+    deptRepo.find.mockResolvedValue([{ id: 'd1', name: '研发中心' }]);
+    roleRepo.find.mockResolvedValue([{ code: 'user', status: 1 }]);
+    postRepo.find.mockResolvedValue([
+      { code: 'frontend', id: 'p1', name: '前端开发', status: 1 },
+      { code: 'pm', id: 'p2', name: '产品经理', status: 1 },
+    ]);
+    const create = jest
+      .spyOn(service, 'create')
+      .mockResolvedValue({ id: 'new' } as any);
+
+    const csv = [
+      '登录账号,姓名,初始密码,部门名称,角色编码,岗位,性别,状态,备注',
+      'zhangsan,张三,Abc12345,研发中心,user,"frontend、产品经理",男,启用,',
+      'lisi,李四,Abc12345,研发中心,user,不存在的岗位,女,启用,',
+    ].join('\r\n');
+
+    const result = await service.importCsv(Buffer.from(csv), operator);
+
+    expect(result).toMatchObject({ total: 2, success: 1, failed: 1 });
+    expect(create.mock.calls[0][0]).toMatchObject({
+      postIds: ['p1', 'p2'],
+      username: 'zhangsan',
+    });
+    expect(result.errors[0].message).toContain('岗位不存在');
+  });
+
+  it('batch sets posts for accessible users and clears with empty list', async () => {
+    const { dataScope, postRepo, repo, service } = createService();
+    postRepo.find.mockResolvedValue([]);
+    repo.find.mockResolvedValue([
+      { id: 'u1', postIds: [] },
+      { id: 'u2', postIds: ['old'] },
+    ]);
+    dataScope.assertUserAccessible
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        throw new Error('无权访问');
+      });
+
+    const cleared = await service.batchUpdatePosts(['u1', 'u2'], [], operator);
+
+    expect(cleared).toMatchObject({ failed: 1, success: 1, total: 2 });
+    expect(repo.update).toHaveBeenCalledWith('u1', { postIds: [] });
+    expect(cleared.errors[0].message).toBe('无权访问');
   });
 });
 

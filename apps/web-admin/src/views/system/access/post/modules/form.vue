@@ -5,6 +5,8 @@ import { computed, nextTick, ref } from 'vue';
 
 import { useVbenModal } from '@vben/common-ui';
 
+import { Modal as AntModal } from 'antdv-next';
+
 import { useVbenForm } from '#/adapter/form';
 import { createPost, updatePost } from '#/api';
 import { $t } from '#/locales';
@@ -33,12 +35,37 @@ const [Modal, modalApi] = useVbenModal<null | SystemPostApi.SystemPost>({
   async onConfirm() {
     const { valid } = await formApi.validate();
     if (!valid) return;
-    const values = (await formApi.getValues()) as SystemPostApi.CreatePostInput;
+    const values = (await formApi.getValues()) as SystemPostApi.UpdatePostInput;
+    const id = formData.value?.id;
+    const count = formData.value?.memberCount ?? 0;
+    let force = false;
+    // 停用仍有在岗用户的岗位时二次确认，确认后带 force 重试
+    if (
+      id &&
+      formData.value?.status === 1 &&
+      Number(values.status) === 0 &&
+      count > 0
+    ) {
+      try {
+        await new Promise((resolve, reject) => {
+          AntModal.confirm({
+            content: $t('system.post.disableConfirm', [String(count)]),
+            okButtonProps: { danger: true },
+            onCancel: () => reject(new Error('cancelled')),
+            onOk: () => resolve(true),
+            title: $t('system.post.disableConfirmTitle'),
+          });
+        });
+      } catch {
+        return;
+      }
+      force = true;
+    }
     modalApi.lock();
     try {
-      await (formData.value?.id
-        ? updatePost(formData.value.id, values)
-        : createPost(values));
+      await (id
+        ? updatePost(id, force ? { ...values, force: true } : values)
+        : createPost(values as SystemPostApi.CreatePostInput));
       modalApi.close();
       emit('success');
     } finally {

@@ -15,8 +15,15 @@ function createService() {
     createQueryBuilder: jest.fn(),
     query: jest.fn(),
   };
-  const service = new PostsService(repo as any, userRepo as any);
-  return { repo, service, userRepo };
+  const deptRepo = {
+    find: jest.fn(async (): Promise<any[]> => []),
+  };
+  const service = new PostsService(
+    repo as any,
+    userRepo as any,
+    deptRepo as any,
+  );
+  return { deptRepo, repo, service, userRepo };
 }
 
 /** 列表查询构造器：所有链式方法返回自身 */
@@ -189,5 +196,69 @@ describe('postsService', () => {
       order: { createTime: 'ASC', sort: 'ASC' },
       where: { status: 1 },
     });
+  });
+
+  it('停用仍有在岗用户的岗位需要二次确认', async () => {
+    const { repo, service, userRepo } = createService();
+    repo.findOne.mockResolvedValue({ id: 'p1', name: '架构师', status: 1 });
+    userRepo.query.mockResolvedValue([{ count: 3, postId: 'p1' }]);
+
+    await expect(service.update('p1', { status: 0 } as any)).rejects.toThrow(
+      '仍有 3 个在岗用户',
+    );
+    expect(repo.save).not.toHaveBeenCalled();
+
+    await service.update('p1', { force: true, status: 0 } as any);
+    expect(repo.save).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'p1', status: 0 }),
+    );
+  });
+
+  it('岗位成员清单回填部门名称并分页', async () => {
+    const { deptRepo, repo, service, userRepo } = createService();
+    repo.findOne.mockResolvedValue({ id: 'p1', name: '架构师' });
+    const qb: any = {
+      addOrderBy: jest.fn(() => qb),
+      getManyAndCount: jest.fn(async () => [
+        [
+          {
+            createTime: new Date('2026-12-01'),
+            deptId: 'd1',
+            id: 'u1',
+            name: '张三',
+            status: 1,
+            username: 'zhangsan',
+          },
+          {
+            createTime: new Date('2026-12-02'),
+            deptId: null,
+            id: 'u2',
+            name: '李四',
+            status: 0,
+            username: 'lisi',
+          },
+        ],
+        2,
+      ]),
+      orderBy: jest.fn(() => qb),
+      skip: jest.fn(() => qb),
+      take: jest.fn(() => qb),
+      where: jest.fn(() => qb),
+    };
+    userRepo.createQueryBuilder.mockReturnValue(qb);
+    deptRepo.find.mockResolvedValue([{ id: 'd1', name: '研发中心' }] as any);
+
+    const result = await service.members('p1', 1, 20);
+
+    expect(result.total).toBe(2);
+    expect(result.items[0]).toMatchObject({
+      deptName: '研发中心',
+      username: 'zhangsan',
+    });
+    expect(result.items[1].deptName).toBeNull();
+    expect(qb.where).toHaveBeenCalledWith(
+      expect.stringContaining('post_ids @>'),
+      { json: JSON.stringify(['p1']) },
+    );
   });
 });

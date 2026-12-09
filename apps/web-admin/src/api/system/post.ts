@@ -1,5 +1,6 @@
 import type {
   CreatePostInput as CreatePostInputContract,
+  PostMember as PostMemberContract,
   SystemPost as SystemPostContract,
   SystemPostOption as SystemPostOptionContract,
   UpdatePostInput as UpdatePostInputContract,
@@ -11,6 +12,7 @@ import { requestClient } from '#/api/request';
 export namespace SystemPostApi {
   export type SystemPost = SystemPostContract;
   export type SystemPostOption = SystemPostOptionContract;
+  export type PostMember = PostMemberContract;
   export type CreatePostInput = CreatePostInputContract;
   export type UpdatePostInput = UpdatePostInputContract;
 }
@@ -33,6 +35,18 @@ async function getPostOptions() {
   return requestClient.get<SystemPostApi.SystemPostOption[]>(
     '/system/post/options',
   );
+}
+
+/**
+ * 获取岗位成员分页列表
+ * @param id 岗位 ID
+ * @param params 查询参数
+ */
+async function getPostMembers(id: string, params: Recordable<any>) {
+  return requestClient.get<{
+    items: SystemPostApi.PostMember[];
+    total: number;
+  }>(`/system/post/${id}/members`, { params });
 }
 
 /**
@@ -78,6 +92,7 @@ export {
   createPost,
   deletePost,
   getPostList,
+  getPostMembers,
   getPostOptions,
   isPostCodeExists,
   updatePost,
