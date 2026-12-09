@@ -26,6 +26,7 @@
     "#/*": "./src/*"
   },
   "dependencies": {
+    "@ai-sdk/vue": "catalog:",
     "@tanstack/vue-query": "catalog:",
     "@vben-core/design": "workspace:*",
     "@vben-core/menu-ui": "workspace:*",
@@ -46,8 +47,10 @@
     "@vben/types": "workspace:*",
     "@vben/utils": "workspace:*",
     "@vueuse/core": "catalog:",
+    "ai": "catalog:",
     "antdv-next": "catalog:",
     "dayjs": "catalog:",
+    "echarts": "catalog:",
     "json-bigint": "catalog:",
     "pinia": "catalog:",
     "vue": "catalog:",
