@@ -54,7 +54,7 @@ const tabs = computed(() =>
       <Alert
         v-if="forcePassword"
         class="mb-4"
-        message="首次登录请先修改初始密码，修改成功后需要重新登录。"
+        message="密码为初始密码或已超过有效期，请先修改；修改成功后需要重新登录。"
         show-icon
         type="warning"
       />

@@ -17,6 +17,7 @@ import { initComponentAdapter } from './adapter/component';
 import { initSetupVbenForm, useVbenForm } from './adapter/form';
 import App from './app.vue';
 import { initDict } from './dict-init';
+import { initPublicConfig } from './public-config';
 import { initTimezone } from './timezone-init';
 
 async function bootstrap(namespace: string) {
@@ -59,6 +60,9 @@ async function bootstrap(namespace: string) {
 
   // 初始化字典HANDLER
   initDict();
+
+  // 应用后台公开参数（水印等全局开关）
+  await initPublicConfig();
 
   // 安装权限指令
   registerAccessDirective(app);

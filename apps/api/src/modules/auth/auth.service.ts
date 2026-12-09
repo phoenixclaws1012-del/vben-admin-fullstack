@@ -13,7 +13,9 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 
+import { isIpAllowed } from '../../common/ip-match.util';
 import { RedisService } from '../../redis/redis.service';
+import { SystemConfigService } from '../config/config.service';
 import { LoginLogService } from '../log/login-log.service';
 import { MenuService } from '../menu/menu.service';
 import { UserEntity } from '../users/user.entity';
@@ -46,6 +48,7 @@ export class AuthService {
     private readonly redis: RedisService,
     private readonly session: SessionService,
     @Optional() private readonly loginLogs?: LoginLogService,
+    @Optional() private readonly systemConfig?: SystemConfigService,
   ) {}
 
   /**
@@ -136,9 +139,23 @@ export class AuthService {
       throw error;
     }
 
+    try {
+      await this.assertIpAllowed(ip);
+    } catch (error) {
+      await this.recordLoginLog({
+        username,
+        status: 0,
+        message: this.loginErrorMessage(error),
+        ip,
+        userAgent,
+      });
+      throw error;
+    }
+
     let user: UserEntity;
     try {
       user = await this.validateUser(username, password);
+      await this.applyPasswordExpiry(user);
     } catch (error) {
       await this.recordLoginFailure(accountKey, ipKey);
       await this.recordLoginLog({
@@ -296,6 +313,7 @@ export class AuthService {
       });
       throw new ForbiddenException('Forbidden Exception');
     }
+    await this.applyPasswordExpiry(user);
     await this.recordLoginLog({
       username: user.username,
       userId: user.id,
@@ -384,6 +402,46 @@ export class AuthService {
       throw new ForbiddenException('账号已被禁用');
     }
     return user;
+  }
+
+  /**
+   * 密码过期时打上“必须先改密”标记。
+   *
+   * 有效期来自参数配置 `security.password.expireDays`，0 表示不过期；
+   * 过期后复用首次登录改密的强制流程，无需新增字段或拦截规则。
+   *
+   * @param user 已校验通过的用户
+   */
+  private async applyPasswordExpiry(user: UserEntity) {
+    if (user.mustChangePassword) return;
+    const expireDays = Number(
+      (await this.systemConfig?.getNumber('security.password.expireDays', 0)) ??
+        0,
+    );
+    if (expireDays <= 0) return;
+    const changedAt = new Date(
+      user.passwordUpdatedAt ?? user.createTime ?? Date.now(),
+    ).getTime();
+    if (Number.isNaN(changedAt)) return;
+    const ageDays = (Date.now() - changedAt) / (24 * 60 * 60 * 1000);
+    if (ageDays < expireDays) return;
+    user.mustChangePassword = true;
+    await this.users.save(user);
+  }
+
+  /**
+   * 校验登录 IP 是否在白名单内；未配置白名单时直接放行。
+   *
+   * @param ip 客户端 IP
+   */
+  private async assertIpAllowed(ip: string) {
+    const rules = await this.systemConfig?.getString(
+      'security.login.ipWhitelist',
+      '',
+    );
+    if (!isIpAllowed(ip, rules)) {
+      throw new ForbiddenException('当前 IP 不在登录白名单内');
+    }
   }
 
   /**

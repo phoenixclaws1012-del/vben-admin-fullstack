@@ -26,6 +26,7 @@ describe('auth service', () => {
     touch: jest.Mock;
   };
   let service: AuthService;
+  let systemConfig: { getNumber: jest.Mock; getString: jest.Mock };
   let users: {
     findById: jest.Mock;
     findByIdWithPassword: jest.Mock;
@@ -68,6 +69,10 @@ describe('auth service', () => {
       revokeUser: jest.fn().mockResolvedValue(undefined),
       touch: jest.fn().mockResolvedValue(undefined),
     };
+    systemConfig = {
+      getNumber: jest.fn().mockResolvedValue(0),
+      getString: jest.fn().mockResolvedValue(''),
+    };
     service = new AuthService(
       users as any,
       menus as any,
@@ -76,6 +81,7 @@ describe('auth service', () => {
       redis as any,
       session as any,
       loginLogs as any,
+      systemConfig as any,
     );
   });
 
@@ -120,6 +126,56 @@ describe('auth service', () => {
       }),
       expect.any(String),
     );
+  });
+
+  it('登录 IP 不在白名单时拒绝', async () => {
+    systemConfig.getString.mockResolvedValue('10.0.0.0/8, 192.168.0.0/16');
+
+    await expect(
+      service.login('admin', '123456', '8.8.8.8'),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(users.findByUsername).not.toHaveBeenCalled();
+  });
+
+  it('密码超过有效期时登录强制改密', async () => {
+    systemConfig.getNumber.mockResolvedValue(30);
+    const old = new Date(Date.now() - 31 * 24 * 60 * 60 * 1000);
+    users.findByUsername.mockResolvedValue({
+      createTime: old,
+      id: 'u1',
+      mustChangePassword: false,
+      password: bcrypt.hashSync('123456', 4),
+      passwordUpdatedAt: old,
+      roles: ['user'],
+      status: 1,
+      username: 'admin',
+    });
+
+    const result = await service.login('admin', '123456', '1.1.1.1');
+
+    expect(result.user.mustChangePassword).toBe(true);
+    expect(users.save).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'u1', mustChangePassword: true }),
+    );
+  });
+
+  it('密码未超过有效期时不强制改密', async () => {
+    systemConfig.getNumber.mockResolvedValue(30);
+    users.findByUsername.mockResolvedValue({
+      createTime: new Date(),
+      id: 'u1',
+      mustChangePassword: false,
+      password: bcrypt.hashSync('123456', 4),
+      passwordUpdatedAt: new Date(Date.now() - 29 * 24 * 60 * 60 * 1000),
+      roles: ['user'],
+      status: 1,
+      username: 'admin',
+    });
+
+    const result = await service.login('admin', '123456', '1.1.1.1');
+
+    expect(result.user.mustChangePassword).toBe(false);
+    expect(users.save).not.toHaveBeenCalled();
   });
 
   it('修改密码成功后更新密码并吊销 refresh token', async () => {

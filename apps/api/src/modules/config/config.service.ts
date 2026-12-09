@@ -129,6 +129,18 @@ const BUILTIN_CONFIGS: Array<
   },
   {
     category: 'security',
+    configKey: 'security.login.ipWhitelist',
+    configValue: '',
+    isBuiltin: true,
+    isPublic: false,
+    isSecret: false,
+    options: null,
+    remark: '登录 IP 白名单，逗号分隔；支持 IPv4、CIDR 与末段通配，留空不限制',
+    sort: 19,
+    valueType: 'string',
+  },
+  {
+    category: 'security',
     configKey: 'security.password.minLength',
     configValue: '8',
     isBuiltin: true,

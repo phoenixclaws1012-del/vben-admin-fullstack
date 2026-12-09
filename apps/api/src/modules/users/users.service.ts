@@ -798,7 +798,11 @@ export class UsersService {
     password: string,
     mustChangePassword = false,
   ) {
-    await this.repo.update(id, { password, mustChangePassword });
+    await this.repo.update(id, {
+      password,
+      mustChangePassword,
+      passwordUpdatedAt: new Date(),
+    });
   }
 
   /**

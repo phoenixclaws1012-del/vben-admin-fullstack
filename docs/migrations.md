@@ -38,6 +38,7 @@
 | `1796556800000-SanitizeNoticeContent.ts` | 历史公告正文清洗 | 按富文本白名单重写 `sys_notice.content`，去掉脚本、事件属性与危险链接；纯文本正文保持不变 |
 | `1796556900000-SysPost.ts` | 岗位管理 | 新增 `sys_post`、`sys_user.post_ids`；写入菜单 215/21501–21503、`admin` 的 List+Edit 权限与 4 个演示岗位，并按用户名给演示账号补岗位 |
 | `1796557000000-SysFile.ts` | 文件管理 | 新增 `sys_file` 元信息表（`storage_key` 唯一，`hash`/`biz_type` 索引）；写入菜单 216/21601–21602 与 `admin` 的 List+Upload 权限；建表与菜单均幂等 |
+| `1796640000000-PasswordUpdatedAt.ts` | 密码更新时间 | `sys_user` 增加 `password_updated_at`，默认当前时间；已有用户迁移时统一回填为迁移时间 |
 
 ## 2. 新库初始化
 
@@ -76,7 +77,7 @@ systemctl start vben-api
 - 先迁移，后启动 API；
 - SeedService 只写数据，不建表；
 - 如果先启动 API，表不存在会直接失败；
-- 迁移可能先写入日志菜单 `207`，其余菜单由 API 启动时的 `SeedService.seedMenus()` 按 ID 补齐；登录日志迁移 `1796554800000` 在操作日志迁移之后执行；对象 ID 迁移 `1796554900000` 最后执行。迁移数量以第 1 节列表为准（当前 30 个）。
+- 迁移可能先写入日志菜单 `207`，其余菜单由 API 启动时的 `SeedService.seedMenus()` 按 ID 补齐；登录日志迁移 `1796554800000` 在操作日志迁移之后执行；对象 ID 迁移 `1796554900000` 最后执行。迁移数量以第 1 节列表为准（当前 31 个）。
 
 ## 3. 旧库升级
 

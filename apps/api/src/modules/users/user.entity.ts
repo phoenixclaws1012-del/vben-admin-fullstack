@@ -59,6 +59,14 @@ export class UserEntity {
   @Column({ type: 'varchar', length: 128, select: false })
   password!: string;
 
+  /** 最近一次设置密码的时间，用于有效期判断 */
+  @Column({
+    default: () => 'now()',
+    name: 'password_updated_at',
+    type: 'timestamptz',
+  })
+  passwordUpdatedAt!: Date;
+
   /** 岗位 ID 列表，仅做组织画像，不参与权限判断 */
   @Column({
     name: 'post_ids',
