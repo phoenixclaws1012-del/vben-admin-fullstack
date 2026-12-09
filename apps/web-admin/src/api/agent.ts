@@ -44,6 +44,7 @@ export namespace AgentApi {
     key?: string;
     maxOutput?: number;
     modelId: string;
+    priceCachedIn?: number;
     priceIn?: number;
     priceOut?: number;
     providerId: string;

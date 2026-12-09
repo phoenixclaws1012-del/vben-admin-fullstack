@@ -23,6 +23,14 @@ import ProviderList from './modules/provider-list.vue';
  * 单价用于成本折算，改价只影响之后的新请求，不回算历史 run。
  * 供应商的地址与密钥在「供应商与密钥」里维护，密钥入库即加密。
  */
+const capabilityLabels: Record<string, string> = {
+  reasoning: '推理',
+  streaming: '流式',
+  structuredOutput: '结构化',
+  toolCall: '工具',
+  vision: '视觉',
+};
+
 const rows = ref<AgentApi.Model[]>([]);
 
 const [ModelFormModal, modelFormModalApi] = useVbenModal({
@@ -43,7 +51,14 @@ const columns = [
   { field: 'contextWindow', title: '上下文', width: 110 },
   { field: 'maxOutput', title: '最大输出', width: 110 },
   { field: 'priceIn', title: '输入单价', width: 100 },
+  { field: 'priceCachedIn', title: '缓存单价', width: 100 },
   { field: 'priceOut', title: '输出单价', width: 100 },
+  {
+    field: 'capabilities',
+    slots: { default: 'capabilities' },
+    title: '能力',
+    width: 180,
+  },
   { field: 'status', slots: { default: 'status' }, title: '状态', width: 90 },
   {
     field: 'action',
@@ -135,6 +150,17 @@ function onProvidersChanged() {
             />
           </template>
         </TableToolbar>
+      </template>
+      <template #capabilities="{ row }">
+        <Tag
+          v-for="key in Object.keys(row.capabilities ?? {}).filter(
+            (item) => row.capabilities[item],
+          )"
+          :key="key"
+          class="mr-1"
+        >
+          {{ capabilityLabels[key] ?? key }}
+        </Tag>
       </template>
       <template #status="{ row }">
         <Tag :color="row.status === 1 ? 'green' : 'default'">
