@@ -98,6 +98,12 @@ const [Grid, gridApi] = useVbenVxeGrid({
   } as VxeTableGridOptions<AgentApi.Model>,
 });
 
+function capabilityTags(row: AgentApi.Model) {
+  return Object.entries(row.capabilities ?? {})
+    .filter(([, enabled]) => enabled)
+    .map(([key]) => key);
+}
+
 function onAdd() {
   modelFormModalApi.setData(null).open();
 }
@@ -152,15 +158,12 @@ function onProvidersChanged() {
         </TableToolbar>
       </template>
       <template #capabilities="{ row }">
-        <Tag
-          v-for="key in Object.keys(row.capabilities ?? {}).filter(
-            (item) => row.capabilities[item],
-          )"
-          :key="key"
-          class="mr-1"
-        >
-          {{ capabilityLabels[key] ?? key }}
-        </Tag>
+        <template v-if="capabilityTags(row).length > 0">
+          <Tag v-for="key in capabilityTags(row)" :key="key" class="mr-1">
+            {{ capabilityLabels[key] ?? key }}
+          </Tag>
+        </template>
+        <span v-else class="text-foreground/40">—</span>
       </template>
       <template #status="{ row }">
         <Tag :color="row.status === 1 ? 'green' : 'default'">
