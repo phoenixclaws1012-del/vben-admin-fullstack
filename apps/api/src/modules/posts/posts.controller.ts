@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { Permissions } from '../../common/decorators';
+import { GlobalList, Permissions } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -52,6 +52,7 @@ export class PostsController {
 
   /** 分页查询岗位 */
   @ApiOperation({ summary: '分页查询岗位' })
+  @GlobalList()
   @Get('list')
   @Permissions('System:Post:List')
   @RequireGlobalScope()

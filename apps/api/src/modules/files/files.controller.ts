@@ -25,7 +25,7 @@ import { Response } from 'express';
 import { memoryStorage } from 'multer';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions, SkipWrap } from '../../common/decorators';
+import { GlobalList, Permissions, SkipWrap } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { FileListQueryDto } from './dto/file-list-query.dto';
@@ -70,6 +70,7 @@ export class FilesController {
 
   /** 分页查询文件 */
   @ApiOperation({ summary: '分页查询文件' })
+  @GlobalList()
   @Get('list')
   @Permissions('System:File:List')
   @RequireGlobalScope()

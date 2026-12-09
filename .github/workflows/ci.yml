@@ -64,6 +64,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Permission codes
         run: pnpm check:permissions
+      - name: Data scope labels
+        run: pnpm check:data-scope
       - name: Typecheck API / web / request
         run: |
           pnpm -F @vben/api typecheck

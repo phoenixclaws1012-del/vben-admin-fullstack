@@ -13,7 +13,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions } from '../../common/decorators';
+import { Permissions, ScopedList } from '../../common/decorators';
 import { SortItemsDto } from '../../common/dto/sort-items.dto';
 import { RequireDeptScope } from '../data-scope/require-dept-scope.decorator';
 import { DeptsService } from './depts.service';
@@ -52,6 +52,7 @@ export class DeptsController {
 
   /** 查询部门树 */
   @ApiOperation({ summary: '查询部门树' })
+  @ScopedList()
   @Get('list')
   @Permissions('System:Dept:List')
   async list(@CurrentUser() user: AuthUser) {

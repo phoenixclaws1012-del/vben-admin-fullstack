@@ -2,6 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { firstString, parsePaging } from '../../common/query.util';
+import { GlobalList } from '../../common/decorators';
 import { TableListQueryDto } from './dto/table-list-query.dto';
 
 /** 高级表格演示行数据 */
@@ -75,6 +76,7 @@ const TABLE_DATA: TableRow[] = Array.from({ length: 100 }, (_, index) => ({
 export class TableController {
   /** 分页、排序返回演示数据 */
   @ApiOperation({ summary: '分页查询演示表格数据' })
+  @GlobalList()
   @Get('list')
   list(@Query() query: TableListQueryDto) {
     const { page, pageSize } = parsePaging(query.page, query.pageSize, 10, 100);

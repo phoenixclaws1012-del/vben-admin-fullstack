@@ -14,7 +14,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions } from '../../common/decorators';
+import { Permissions, ScopedList } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { CreateNoticeDto } from './dto/create-notice.dto';
@@ -47,6 +47,7 @@ export class NoticeController {
 
   /** 分页查询管理列表 */
   @ApiOperation({ summary: '通知公告列表' })
+  @ScopedList()
   @Get('list')
   @Permissions('System:Notice:List')
   @RequireGlobalScope()

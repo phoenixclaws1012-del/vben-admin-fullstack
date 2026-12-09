@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { Permissions } from '../../common/decorators';
+import { GlobalList, Permissions } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { CreateJobDto } from './dto/create-job.dto';
@@ -56,6 +56,7 @@ export class JobController {
 
   /** 分页查询任务 */
   @ApiOperation({ summary: '任务列表' })
+  @GlobalList()
   @Get('list')
   @Permissions('System:Job:List')
   @RequireGlobalScope()

@@ -14,7 +14,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions } from '../../common/decorators';
+import { GlobalList, Permissions } from '../../common/decorators';
 import { SortItemsDto } from '../../common/dto/sort-items.dto';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
@@ -52,6 +52,7 @@ export class SystemMenuController {
 
   /** 查询完整菜单树 */
   @ApiOperation({ summary: '查询完整菜单树' })
+  @GlobalList()
   @Get('list')
   @Permissions('System:Menu:List')
   @RequireGlobalScope()

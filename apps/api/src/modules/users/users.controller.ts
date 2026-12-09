@@ -19,7 +19,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions, SkipWrap } from '../../common/decorators';
+import { Permissions, ScopedList, SkipWrap } from '../../common/decorators';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { LogListQueryDto } from '../log/dto/log-list-query.dto';
 import { LogService } from '../log/log.service';
@@ -204,6 +204,7 @@ export class UsersController {
 
   /** 分页查询用户列表 */
   @ApiOperation({ summary: '分页查询用户列表' })
+  @ScopedList()
   @Get('list')
   @Permissions('System:User:List')
   async list(@Query() query: UserListQueryDto, @CurrentUser() user: AuthUser) {

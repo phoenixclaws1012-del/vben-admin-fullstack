@@ -14,7 +14,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions } from '../../common/decorators';
+import { GlobalList, Permissions, ScopedList } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { CreateRoleDto } from './dto/create-role.dto';
@@ -70,6 +70,7 @@ export class RolesController {
 
   /** 分页查询角色列表 */
   @ApiOperation({ summary: '分页查询角色列表' })
+  @GlobalList()
   @Get('list')
   @Permissions('System:Role:List')
   async list(@Query() query: RoleListQueryDto, @CurrentUser() user: AuthUser) {
@@ -84,6 +85,7 @@ export class RolesController {
 
   /** 分页查询角色成员 */
   @ApiOperation({ summary: '分页查询角色成员' })
+  @ScopedList()
   @Get(':id/users')
   @Permissions('System:Role:List')
   async members(

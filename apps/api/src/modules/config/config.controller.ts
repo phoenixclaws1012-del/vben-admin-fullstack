@@ -15,7 +15,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions, Public } from '../../common/decorators';
+import { GlobalList, Permissions, Public } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { SystemConfigService } from './config.service';
@@ -48,6 +48,7 @@ export class SystemConfigController {
 
   /** 分页查询参数 */
   @ApiOperation({ summary: '分页查询参数' })
+  @GlobalList()
   @Get('list')
   @Permissions('System:Config:List')
   @RequireGlobalScope()

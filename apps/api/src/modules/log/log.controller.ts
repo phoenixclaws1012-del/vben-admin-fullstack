@@ -4,7 +4,7 @@ import { Controller, Delete, Get, Query, Req } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions } from '../../common/decorators';
+import { Permissions, ScopedList } from '../../common/decorators';
 import { TransferService } from '../transfer/transfer.service';
 import { LogListQueryDto } from './dto/log-list-query.dto';
 import { LoginLogListQueryDto } from './dto/login-log-list-query.dto';
@@ -86,6 +86,7 @@ export class LogController {
 
   /** 分页查询操作日志 */
   @ApiOperation({ summary: '分页查询操作日志' })
+  @ScopedList()
   @Get('list')
   @Permissions('System:Log:List')
   async list(@Query() query: LogListQueryDto, @CurrentUser() user: AuthUser) {

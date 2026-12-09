@@ -15,7 +15,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions, SkipWrap } from '../../common/decorators';
+import { GlobalList, Permissions, SkipWrap } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { TransferTaskListQueryDto } from './dto/transfer-task-list-query.dto';
@@ -80,6 +80,7 @@ export class TransferController {
 
   /** 分页查询导入导出任务 */
   @ApiOperation({ summary: '导入导出任务列表' })
+  @GlobalList()
   @Get('list')
   @Permissions('System:Transfer:List')
   async list(@Query() query: TransferTaskListQueryDto) {

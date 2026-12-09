@@ -12,7 +12,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions } from '../../common/decorators';
+import { Permissions, ScopedList } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
 import { OnlineListQueryDto } from './dto/online-list-query.dto';
@@ -59,6 +59,7 @@ export class OnlineController {
 
   /** 分页查询在线用户 */
   @ApiOperation({ summary: '分页查询在线用户' })
+  @ScopedList()
   @Get('list')
   @Permissions('System:Online:List')
   @RequireGlobalScope()
