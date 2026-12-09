@@ -153,7 +153,8 @@ test('通知公告与定时任务页面可用', async ({ page }) => {
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('新增')).toBeVisible();
     await dialog.getByLabel('标题').fill(title);
-    await dialog.getByLabel('正文').fill('E2E 创建的公告正文');
+    // 正文使用 VbenTiptap 富文本编辑器，直接写入 contenteditable
+    await dialog.locator('.vben-tiptap-content').fill('E2E 创建的公告正文');
     await dialog.locator('button', { hasText: '确 认' }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 

@@ -44,6 +44,16 @@ setMenuList([
 const notifications = ref<NotificationItem[]>([]);
 const unreadCount = ref(0);
 
+/** 站内信摘要：富文本正文转纯文本后截断 */
+function toPlainText(html?: string): string {
+  return (html ?? '')
+    .replaceAll(/<[^>]*>/g, ' ')
+    .replaceAll(/&nbsp;/gi, ' ')
+    .replaceAll(/&amp;/gi, '&')
+    .replaceAll(/\s+/g, ' ')
+    .trim();
+}
+
 /** 拉取站内信与未读数，失败时保持现状，不阻断页面 */
 async function loadNotifications() {
   try {
@@ -57,7 +67,7 @@ async function loadNotifications() {
       date: item.publishedAt,
       id: item.id,
       isRead: item.isRead,
-      message: item.content.slice(0, 80),
+      message: toPlainText(item.content).slice(0, 80),
       title: item.title,
     }));
   } catch {

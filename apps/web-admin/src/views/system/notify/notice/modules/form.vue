@@ -62,7 +62,7 @@ const [Modal, modalApi] = useVbenModal<null | SystemNoticeApi.NoticeItem>({
     } else {
       formData.value = undefined;
       formApi.reset();
-      formApi.setValues({ includeChild: false, type: 1 });
+      formApi.setValues({ content: '', includeChild: false, type: 1 });
     }
   },
 });
@@ -71,7 +71,7 @@ defineExpose({ modalApi });
 </script>
 
 <template>
-  <Modal :title="getTitle">
+  <Modal :title="getTitle" class="w-[760px] max-w-[92vw]">
     <Form class="mx-4" />
   </Modal>
 </template>

@@ -2,8 +2,26 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridColumns } from '#/adapter/vxe-table';
 import type { SystemNoticeApi } from '#/api';
 
+import { z } from '#/adapter/form';
 import { getDeptList } from '#/api';
 import { $t } from '#/locales';
+
+/** 正文纯文本长度上限，与后端 DTO 校验保持一致 */
+const CONTENT_MAX_LENGTH = 20_000;
+
+/** 富文本转纯文本，用于空内容与长度校验 */
+function htmlToText(html?: string): string {
+  return (html ?? '')
+    .replaceAll(/<(script|style)[\s\S]*?<\/\1>/gi, '')
+    .replaceAll(/<br\s*\/?>/gi, '\n')
+    .replaceAll(/<\/(p|div|li|h[1-6])>/gi, '\n')
+    .replaceAll(/<[^>]*>/g, '')
+    .replaceAll(/&nbsp;/gi, ' ')
+    .replaceAll(/&lt;/gi, '<')
+    .replaceAll(/&gt;/gi, '>')
+    .replaceAll(/&amp;/gi, '&')
+    .trim();
+}
 
 /** 类型选项 */
 export const NOTICE_TYPE_OPTIONS = [
@@ -150,16 +168,27 @@ export function useNoticeFormSchema(): VbenFormSchema[] {
       label: $t('system.notice.includeChild'),
     },
     {
-      component: 'Input',
+      component: 'RichEditor',
       componentProps: {
-        maxlength: 20_000,
-        rows: 6,
-        showCount: true,
-        type: 'textarea',
+        maxHeight: 320,
+        minHeight: 240,
       },
       fieldName: 'content',
+      // 编辑器较高，标签顶对齐，避免竖向居中后悬在半空
+      formItemClass: 'items-start',
+      labelClass: 'pt-2',
       label: $t('system.notice.content'),
-      rules: 'required',
+      rules: z
+        .string()
+        .refine((value) => htmlToText(value).length > 0, {
+          message: $t('ui.formRules.required', [$t('system.notice.content')]),
+        })
+        .refine((value) => htmlToText(value).length <= CONTENT_MAX_LENGTH, {
+          message: $t('ui.formRules.maxLength', [
+            $t('system.notice.content'),
+            CONTENT_MAX_LENGTH,
+          ]),
+        }),
     },
     {
       component: 'Input',

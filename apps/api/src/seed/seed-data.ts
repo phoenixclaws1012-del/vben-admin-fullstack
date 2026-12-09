@@ -818,7 +818,7 @@ export const NOTICE_SEED = [
     type: 1,
     status: 1,
     content:
-      '本周六 22:00 - 23:00 进行数据库小版本升级，期间后台只读，请提前保存工作内容。',
+      '<p>本周六 22:00 - 23:00 进行数据库小版本升级，期间后台只读，请提前保存工作内容。</p><p>升级完成后会通过站内信通知，无需重复刷新页面。</p>',
     deptId: null,
     includeChild: false,
     publisherId: null,
@@ -832,7 +832,7 @@ export const NOTICE_SEED = [
     type: 2,
     status: 1,
     content:
-      '请勿在聊天工具中传输账号密码与数据库连接串；离职人员权限由部门负责人两周内回收。',
+      '<p>请勿在聊天工具中传输账号密码与数据库连接串；离职人员权限由部门负责人两周内回收。</p><ul><li>密码至少 12 位，含大小写与符号</li><li>生产环境连接串仅限运维组持有</li><li>权限回收需在两个工作日内完成</li></ul>',
     deptId: null,
     includeChild: false,
     publisherId: null,
@@ -846,7 +846,7 @@ export const NOTICE_SEED = [
     type: 1,
     status: 1,
     content:
-      '研发中心及各小组每周一 10:00 在三层会议室同步迭代进度，负责人提前准备阻塞项。',
+      '<p>研发中心及各小组每周一 10:00 在<strong>三层会议室</strong>同步迭代进度，负责人提前准备阻塞项。</p>',
     deptId: '11111111-1111-4111-8111-111111111102',
     includeChild: true,
     publisherId: null,
@@ -859,7 +859,7 @@ export const NOTICE_SEED = [
     title: '版本发布计划（草稿）',
     type: 2,
     status: 0,
-    content: '整理 12 月版本范围与发布时间，确认后发布。',
+    content: '<p>整理 12 月版本范围与发布时间，确认后发布。</p>',
     deptId: null,
     includeChild: false,
     publisherId: null,

@@ -24,10 +24,16 @@ import {
   useNoticeColumns,
   useNoticeGridFormSchema,
 } from './data';
+import Detail from './modules/detail.vue';
 import Form from './modules/form.vue';
 
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
+  destroyOnClose: true,
+});
+
+const [DetailModal, detailModalApi] = useVbenModal({
+  connectedComponent: Detail,
   destroyOnClose: true,
 });
 
@@ -73,11 +79,7 @@ function onEdit(row: SystemNoticeApi.NoticeItem) {
 }
 
 function onDetail(row: SystemNoticeApi.NoticeItem) {
-  Modal.info({
-    content: row.content,
-    title: row.title,
-    width: 640,
-  });
+  detailModalApi.setData(row).open();
 }
 
 function onPublish(row: SystemNoticeApi.NoticeItem) {
@@ -141,6 +143,7 @@ function statusColor(status: number) {
 <template>
   <Page auto-content-height>
     <FormModal @success="refreshGrid" />
+    <DetailModal />
     <Grid :table-title="$t('system.notice.list')">
       <template #toolbar-tools>
         <TableToolbar>
