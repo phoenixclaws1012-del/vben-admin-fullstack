@@ -31,6 +31,7 @@ import { createDateRangeCodec } from '#/utils/date-range-codec';
 import { message } from '#/utils/message';
 
 import { useColumns, useGridFormSchema } from './data';
+import BatchDept from './modules/batch-dept.vue';
 import BatchPosts from './modules/batch-posts.vue';
 import Detail from './modules/detail.vue';
 import Form from './modules/form.vue';
@@ -78,6 +79,11 @@ const [ImportModal, importModalApi] = useVbenModal({
 
 const [BatchPostsModal, batchPostsModalApi] = useVbenModal({
   connectedComponent: BatchPosts,
+  destroyOnClose: true,
+});
+
+const [BatchDeptModal, batchDeptModalApi] = useVbenModal({
+  connectedComponent: BatchDept,
   destroyOnClose: true,
 });
 
@@ -374,6 +380,36 @@ async function onBatchDelete() {
   onRefresh();
 }
 
+async function onBatchDept() {
+  const ids = selectedUserIds();
+  if (ids.length === 0) {
+    message.warning($t('system.user.batchNoSelection'));
+    return;
+  }
+  const impacts = await getLeaderImpacts(ids);
+  if (impacts.length > 0) {
+    try {
+      await new Promise((resolve, reject) => {
+        Modal.confirm({
+          content: renderLeaderImpacts(
+            [
+              `确定调整选中的 ${ids.length} 个用户吗？`,
+              $t('system.user.leaderImpactDeptIntro'),
+            ],
+            impacts,
+          ),
+          onCancel: () => reject(new Error('已取消')),
+          onOk: () => resolve(true),
+          title: $t('system.user.leaderImpactBatchTitle'),
+        });
+      });
+    } catch {
+      return;
+    }
+  }
+  batchDeptModalApi.setData({ ids }).open();
+}
+
 function onBatchPosts() {
   const ids = selectedUserIds();
   if (ids.length === 0) {
@@ -385,6 +421,7 @@ function onBatchPosts() {
 
 const batchMenu = {
   items: [
+    { key: 'dept', label: $t('system.user.batchDept') },
     { key: 'posts', label: $t('system.user.batchPosts') },
     { key: 'enable', label: $t('system.user.batchEnable') },
     { key: 'disable', label: $t('system.user.batchDisable') },
@@ -392,6 +429,7 @@ const batchMenu = {
   ],
   onClick: ({ key }: { key: string }) => {
     if (key === 'delete') void onBatchDelete();
+    else if (key === 'dept') void onBatchDept();
     else if (key === 'posts') void onBatchPosts();
     else void onBatchStatus(key === 'enable' ? 1 : 0);
   },
@@ -447,6 +485,7 @@ watch(inputSearchValue, (value) => {
     <DetailDrawer @success="onRefresh" />
     <HistoryDrawer />
     <ImportModal @success="onRefresh" />
+    <BatchDeptModal @success="onRefresh" />
     <BatchPostsModal @success="onRefresh" />
     <div class="flex size-full">
       <Card class="w-1/6">

@@ -187,6 +187,16 @@ async function batchUpdateUserPosts(ids: string[], postIds: string[]) {
 }
 
 /**
+ * 批量调整用户部门
+ */
+async function batchUpdateUserDept(ids: string[], deptId: string) {
+  return requestClient.post<SystemUserApi.BatchUserResult>(
+    '/system/user/batch/dept',
+    { deptId, ids },
+  );
+}
+
+/**
  * 批量删除用户
  */
 async function batchDeleteUsers(ids: string[]) {
@@ -216,6 +226,7 @@ async function importUsers(file: File) {
 
 export {
   batchDeleteUsers,
+  batchUpdateUserDept,
   batchUpdateUserPosts,
   batchUpdateUserStatus,
   createUser,

@@ -1,9 +1,17 @@
 {
   "title": "系统管理",
-  "access": { "title": "权限与组织" },
-  "settings": { "title": "系统配置" },
-  "notify": { "title": "通知与任务" },
-  "ops": { "title": "运维监控" },
+  "access": {
+    "title": "权限与组织"
+  },
+  "settings": {
+    "title": "系统配置"
+  },
+  "notify": {
+    "title": "通知与任务"
+  },
+  "ops": {
+    "title": "运维监控"
+  },
   "user": {
     "title": "用户管理",
     "list": "用户列表",
@@ -45,6 +53,11 @@
     "batchPostsSuccess": "已为 {0} 个用户设置岗位",
     "batchPostsTitle": "批量设置岗位",
     "batchPosts": "设置岗位",
+    "batchDept": "调整部门",
+    "batchDeptTitle": "批量调整部门",
+    "batchDeptHelp": "选中用户将整体调整到目标部门，负责人关系会保留",
+    "batchDeptSuccess": "已将 {0} 个用户调整到目标部门",
+    "leaderImpactDeptIntro": "其中以下用户仍是部门负责人，调整后负责人关系会保留，可在部门管理中更换：",
     "batchDelete": "批量删除",
     "batchNoSelection": "请先勾选用户",
     "leaderImpactTitle": "该用户仍是部门负责人",

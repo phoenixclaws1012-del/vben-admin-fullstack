@@ -1,9 +1,17 @@
 {
   "title": "系統管理",
-  "access": { "title": "權限與組織" },
-  "settings": { "title": "系統設定" },
-  "notify": { "title": "通知與任務" },
-  "ops": { "title": "維運監控" },
+  "access": {
+    "title": "權限與組織"
+  },
+  "settings": {
+    "title": "系統設定"
+  },
+  "notify": {
+    "title": "通知與任務"
+  },
+  "ops": {
+    "title": "維運監控"
+  },
   "user": {
     "title": "使用者管理",
     "list": "使用者列表",
@@ -45,6 +53,11 @@
     "batchPostsSuccess": "已為 {0} 位使用者設定崗位",
     "batchPostsTitle": "批次設定崗位",
     "batchPosts": "設定崗位",
+    "batchDept": "調整部門",
+    "batchDeptTitle": "批次調整部門",
+    "batchDeptHelp": "選中使用者將整體調整到目標部門，負責人關係會保留",
+    "batchDeptSuccess": "已將 {0} 位使用者調整到目標部門",
+    "leaderImpactDeptIntro": "其中以下使用者仍是部門負責人，調整後負責人關係會保留，可在部門管理中更換：",
     "batchDelete": "批次刪除",
     "batchNoSelection": "請先勾選使用者",
     "leaderImpactTitle": "該使用者仍是部門負責人",

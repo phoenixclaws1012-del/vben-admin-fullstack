@@ -21,12 +21,14 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions, ScopedList, SkipWrap } from '../../common/decorators';
 import { DataScopeService } from '../data-scope/data-scope.service';
+import { RequireDeptScope } from '../data-scope/require-dept-scope.decorator';
 import { LogListQueryDto } from '../log/dto/log-list-query.dto';
 import { LogService } from '../log/log.service';
 import { MenuService } from '../menu/menu.service';
 import { TransferService } from '../transfer/transfer.service';
 import {
   BatchUserDeleteDto,
+  BatchUserDeptDto,
   BatchUserLeaderDeptsDto,
   BatchUserPostsDto,
   BatchUserStatusDto,
@@ -63,6 +65,18 @@ export class UsersController {
     return this.users.batchRemove(body.ids, user);
   }
 
+  /** 批量调整用户部门 */
+  @ApiOperation({ summary: '批量调整用户部门' })
+  @Permissions('System:User:Edit')
+  @Post('batch/dept')
+  @RequireDeptScope('deptId')
+  async batchDept(
+    @Body() body: BatchUserDeptDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.users.batchUpdateDept(body.ids, body.deptId, user);
+  }
+
   /** 批量设置用户岗位 */
   @ApiOperation({ summary: '批量设置用户岗位' })
   @Permissions('System:User:Edit')
@@ -92,6 +106,19 @@ export class UsersController {
   async create(@Body() body: CreateUserDto, @CurrentUser() user: AuthUser) {
     await this.assertCanAssignRoles(user, body.roles);
     return this.users.create(body, user);
+  }
+
+  /**
+   * 查询用户详情。
+   *
+   * 必须放在 `list`、`export`、`options` 等静态路由之后，
+   * 否则 `:id` 会先匹配到 `/system/user/list`。
+   */
+  @ApiOperation({ summary: '查询用户详情' })
+  @Get(':id')
+  @Permissions('System:User:List')
+  async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.users.detail(id, user);
   }
 
   /** 按当前筛选条件创建用户导出任务 */
@@ -204,9 +231,9 @@ export class UsersController {
 
   /** 分页查询用户列表 */
   @ApiOperation({ summary: '分页查询用户列表' })
-  @ScopedList()
   @Get('list')
   @Permissions('System:User:List')
+  @ScopedList()
   async list(@Query() query: UserListQueryDto, @CurrentUser() user: AuthUser) {
     const { items, total } = await this.users.list(query, user);
     return {
@@ -231,21 +258,6 @@ export class UsersController {
   ) {
     return this.users.options(keyword, user);
   }
-
-  /* eslint-disable perfectionist/sort-classes -- 静态路由必须先于 `:id` 注册，否则 `/list` 会被当成用户 ID */
-  /**
-   * 查询用户详情。
-   *
-   * 必须放在 `list`、`export`、`options` 等静态路由之后，
-   * 否则 `:id` 会先匹配到 `/system/user/list`。
-   */
-  @ApiOperation({ summary: '查询用户详情' })
-  @Get(':id')
-  @Permissions('System:User:List')
-  async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.users.detail(id, user);
-  }
-  /* eslint-enable perfectionist/sort-classes */
 
   /** 删除用户，不能删除自己 */
   @ApiOperation({ summary: '删除用户' })

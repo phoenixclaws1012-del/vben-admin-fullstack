@@ -1,9 +1,17 @@
 {
   "title": "System Management",
-  "access": { "title": "Access & Org" },
-  "settings": { "title": "Settings" },
-  "notify": { "title": "Notices & Jobs" },
-  "ops": { "title": "Ops & Logs" },
+  "access": {
+    "title": "Access & Org"
+  },
+  "settings": {
+    "title": "Settings"
+  },
+  "notify": {
+    "title": "Notices & Jobs"
+  },
+  "ops": {
+    "title": "Ops & Logs"
+  },
   "user": {
     "title": "User Management",
     "list": "User List",
@@ -45,6 +53,11 @@
     "batchPostsSuccess": "Posts updated for {0} users",
     "batchPostsTitle": "Set posts in bulk",
     "batchPosts": "Set posts",
+    "batchDept": "Change department",
+    "batchDeptTitle": "Change department in bulk",
+    "batchDeptHelp": "Selected users are moved to the target department; leader relations are kept",
+    "batchDeptSuccess": "Department updated for {0} users",
+    "leaderImpactDeptIntro": "The following users still lead departments; the leader relation is kept and can be replaced in department management:",
     "batchDelete": "Delete selected",
     "batchNoSelection": "Select users first",
     "leaderImpactTitle": "This user still leads departments",

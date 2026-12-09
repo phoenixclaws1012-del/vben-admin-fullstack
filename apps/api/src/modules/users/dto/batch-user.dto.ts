@@ -42,6 +42,26 @@ export class BatchUserDeleteDto {
 }
 
 /**
+ * 批量调整用户部门。
+ *
+ * 所有用户整体调整到同一个目标部门。
+ */
+export class BatchUserDeptDto {
+  /** 目标部门 ID */
+  @ApiProperty()
+  @IsUUID('all')
+  deptId!: string;
+
+  /** 用户 ID 列表 */
+  @ApiProperty({ type: [String] })
+  @ArrayMaxSize(200)
+  @ArrayMinSize(1)
+  @IsArray()
+  @IsUUID('all', { each: true })
+  ids!: string[];
+}
+
+/**
  * 批量查询用户负责的部门。
  */
 export class BatchUserLeaderDeptsDto {

@@ -103,6 +103,55 @@ export class UsersService {
   }
 
   /**
+   * 批量调整用户部门。
+   *
+   * 目标部门必须存在且处于启用状态，并在操作人数据范围内；
+   * 源用户逐个校验，允许部分成功，已在目标部门的用户按成功计入。
+   *
+   * @param ids 用户 ID 列表
+   * @param deptId 目标部门 ID
+   * @param operator 当前操作人
+   */
+  async batchUpdateDept(ids: string[], deptId: string, operator: AuthUser) {
+    const unique = [...new Set(ids)];
+    const scope = await this.dataScope.resolve(operator);
+    const dept = await this.deptRepo.findOne({ where: { id: deptId } });
+    if (!dept) {
+      throw new BadRequestException('目标部门不存在');
+    }
+    if (dept.status !== 1) {
+      throw new BadRequestException('目标部门已停用，无法调整');
+    }
+    this.dataScope.assertDeptAccessible(
+      scope,
+      deptId,
+      '无权把用户调整到该部门',
+    );
+    const users = await this.repo.find({ where: { id: In(unique) } });
+    const map = new Map(users.map((user) => [user.id, user]));
+    const errors: Array<{ id: string; message: string }> = [];
+    let success = 0;
+
+    for (const id of unique) {
+      const user = map.get(id);
+      if (!user) {
+        errors.push({ id, message: '用户不存在' });
+        continue;
+      }
+      try {
+        this.dataScope.assertUserAccessible(scope, user);
+        if (user.deptId !== deptId) {
+          await this.repo.update(id, { deptId });
+        }
+        success += 1;
+      } catch (error) {
+        errors.push({ id, message: this.errorMessage(error) });
+      }
+    }
+    return { total: unique.length, success, failed: errors.length, errors };
+  }
+
+  /**
    * 批量设置用户岗位（整体覆盖原岗位）。
    *
    * 岗位需存在且启用；逐个校验数据范围，允许部分成功。
