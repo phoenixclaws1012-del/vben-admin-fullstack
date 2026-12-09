@@ -120,7 +120,7 @@ defineExpose({ modalApi });
           {{ $t('system.user.downloadTemplate') }}
         </Button>
         <Button @click="chooseFile">{{ $t('system.user.chooseFile') }}</Button>
-        <span class="text-sm text-gray-500">
+        <span class="text-sm text-muted-foreground">
           {{ file?.name ?? $t('system.user.noFile') }}
         </span>
         <Button

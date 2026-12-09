@@ -10,7 +10,6 @@ import { Button, Modal, Tag } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { clearCache, getCacheGroups } from '#/api';
-import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { message } from '#/utils/message';
 
@@ -78,16 +77,6 @@ function onClear(row: SystemCacheApi.CacheGroup) {
     <Grid
       :table-title="$t('system.cache.summary', [totalKeys, scannedAt || '-'])"
     >
-      <template #toolbar-tools>
-        <TableToolbar>
-          <template #buttons>
-            <Button @click="refreshGrid">
-              {{ $t('system.cache.refresh') }}
-            </Button>
-          </template>
-        </TableToolbar>
-      </template>
-
       <template #group="{ row }">
         <span class="font-medium">{{ cacheGroupLabel(row.key) }}</span>
       </template>
@@ -104,7 +93,7 @@ function onClear(row: SystemCacheApi.CacheGroup) {
 
       <template #samples="{ row }">
         <span
-          class="line-clamp-2 text-xs text-gray-500"
+          class="line-clamp-2 text-xs text-muted-foreground"
           :title="row.samples.join('，')"
         >
           {{ row.samples.join('，') || '-' }}

@@ -30,7 +30,7 @@ defineExpose({ drawerApi });
     <div class="mt-4">
       <div class="mb-2 text-sm font-medium">{{ $t('system.log.params') }}</div>
       <pre
-        class="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md bg-gray-100 p-3 text-xs dark:bg-gray-800"
+        class="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs"
         >{{ paramsText }}</pre>
     </div>
   </Drawer>

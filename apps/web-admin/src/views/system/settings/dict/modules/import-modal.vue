@@ -119,7 +119,7 @@ defineExpose({ modalApi });
           {{ $t('system.dict.downloadTemplate') }}
         </Button>
         <Button @click="chooseFile">{{ $t('system.dict.chooseFile') }}</Button>
-        <span class="text-sm text-gray-500">
+        <span class="text-sm text-muted-foreground">
           {{ file?.name ?? $t('system.dict.noFile') }}
         </span>
         <Button

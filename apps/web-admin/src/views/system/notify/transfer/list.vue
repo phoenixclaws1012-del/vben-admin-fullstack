@@ -14,7 +14,6 @@ import {
   downloadTransferFile,
   getTransferList,
 } from '#/api';
-import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
@@ -113,16 +112,6 @@ onUnmounted(() => {
 <template>
   <Page auto-content-height>
     <Grid :table-title="$t('system.transfer.list')">
-      <template #toolbar-tools>
-        <TableToolbar>
-          <template #buttons>
-            <Button @click="refreshGrid">
-              {{ $t('system.transfer.refresh') }}
-            </Button>
-          </template>
-        </TableToolbar>
-      </template>
-
       <template #kind="{ row }">
         <Tag :color="kindColor(row.kind)">{{ kindLabel(row.kind) }}</Tag>
       </template>

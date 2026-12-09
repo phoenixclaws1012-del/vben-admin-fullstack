@@ -8,7 +8,6 @@ import { Button, Modal } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { forceLogout, getOnlineList } from '#/api';
-import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { message } from '#/utils/message';
 
@@ -68,16 +67,6 @@ function onForceLogout(row: SystemOnlineApi.OnlineSession) {
 <template>
   <Page auto-content-height>
     <Grid :table-title="$t('system.online.list')">
-      <template #toolbar-tools>
-        <TableToolbar>
-          <template #buttons>
-            <Button @click="refreshGrid">
-              {{ $t('system.online.refresh') }}
-            </Button>
-          </template>
-        </TableToolbar>
-      </template>
-
       <template #action="{ row }">
         <Button
           v-access:code="'System:Online:ForceLogout'"

@@ -108,12 +108,12 @@ async function onCompare() {
     <div class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center gap-3">
         <div class="flex items-center gap-2">
-          <span class="text-sm text-gray-500">{{
+          <span class="text-sm text-muted-foreground">{{
             $t('system.role.leftRole')
           }}</span>
           <Tag color="blue">{{ left?.name }}（{{ left?.code }}）</Tag>
         </div>
-        <span class="text-gray-400">→</span>
+        <span class="text-muted-foreground/70">→</span>
         <Select
           v-model:value="rightId"
           class="w-[260px]"
@@ -128,29 +128,33 @@ async function onCompare() {
       <template v-if="diff">
         <div class="grid grid-cols-3 gap-3">
           <div class="rounded-lg border p-3">
-            <div class="text-sm text-gray-500">{{ diff.left.name }}</div>
+            <div class="text-sm text-muted-foreground">
+              {{ diff.left.name }}
+            </div>
             <div class="text-2xl font-semibold">
               {{ diff.left.permissionCount }}
             </div>
-            <div class="text-xs text-gray-500">
+            <div class="text-xs text-muted-foreground">
               {{ $t('system.role.permissionCount') }}
             </div>
           </div>
           <div class="rounded-lg border p-3">
-            <div class="text-sm text-gray-500">{{ diff.right.name }}</div>
+            <div class="text-sm text-muted-foreground">
+              {{ diff.right.name }}
+            </div>
             <div class="text-2xl font-semibold">
               {{ diff.right.permissionCount }}
             </div>
-            <div class="text-xs text-gray-500">
+            <div class="text-xs text-muted-foreground">
               {{ $t('system.role.permissionCount') }}
             </div>
           </div>
           <div class="rounded-lg border p-3">
-            <div class="text-sm text-gray-500">
+            <div class="text-sm text-muted-foreground">
               {{ $t('system.role.commonPermissions') }}
             </div>
             <div class="text-2xl font-semibold">{{ diff.common }}</div>
-            <div class="text-xs text-gray-500">
+            <div class="text-xs text-muted-foreground">
               {{ $t('system.role.permissionUnit') }}
             </div>
           </div>

@@ -451,7 +451,7 @@ watch(inputSearchValue, (value) => {
             <TableToolbar>
               <template #buttons>
                 <template v-if="selectedIds.length > 0">
-                  <span class="text-sm text-gray-500">
+                  <span class="text-sm text-muted-foreground">
                     {{ $t('system.user.selectedCount', [selectedIds.length]) }}
                   </span>
                   <Dropdown
