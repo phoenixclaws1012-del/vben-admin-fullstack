@@ -38,6 +38,26 @@ export namespace AgentApi {
     columns: string[];
     rows: Record<string, unknown>[];
   };
+  export type ModelInput = {
+    capabilities?: Record<string, boolean>;
+    contextWindow?: number;
+    key: string;
+    maxOutput?: number;
+    modelId: string;
+    priceIn?: number;
+    priceOut?: number;
+    providerId: string;
+    status?: number;
+  };
+  export type ProviderInput = {
+    apiKey?: string;
+    baseUrl: string;
+    code: string;
+    enabled?: boolean;
+    maxRetries?: number;
+    name: string;
+    timeoutMs?: number;
+  };
 }
 
 /** 定义列表（含所有版本） */
@@ -106,9 +126,27 @@ export function getProviderList() {
   return requestClient.get<AgentApi.Provider[]>('/agent/model/provider/list');
 }
 
+/** 新增模型 */
+export function createModel(data: AgentApi.ModelInput) {
+  return requestClient.post<{ id: string }>('/agent/model', data);
+}
+
 /** 更新模型 */
 export function updateModel(id: string, data: Partial<AgentApi.Model>) {
   return requestClient.put(`/agent/model/${id}`, data);
+}
+
+/** 新增供应商 */
+export function createProvider(data: AgentApi.ProviderInput) {
+  return requestClient.post<{ id: string }>('/agent/model/provider', data);
+}
+
+/** 更新供应商 */
+export function updateProvider(
+  id: string,
+  data: Partial<AgentApi.ProviderInput>,
+) {
+  return requestClient.put(`/agent/model/provider/${id}`, data);
 }
 
 /** 我的会话 */

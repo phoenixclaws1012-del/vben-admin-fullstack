@@ -2,37 +2,59 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, InputNumber, message, Modal, Tag } from 'antdv-next';
+import {
+  Button,
+  Input,
+  InputNumber,
+  message,
+  Modal,
+  Select,
+  Tag,
+} from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { getModelList, getProviderList, updateModel } from '#/api/agent';
+import {
+  createModel,
+  getModelList,
+  getProviderList,
+  updateModel,
+} from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
 
 import { exportCsv } from '../shared/export-csv';
+import ProviderModal from './components/provider-modal.vue';
 
 /**
  * 模型配置。
  *
  * 单价用于成本折算，改价只影响之后的新请求，不回算历史 run。
+ * 供应商的地址与密钥在「供应商与密钥」里维护，密钥入库即加密。
  */
 const rows = ref<AgentApi.Model[]>([]);
 const providers = ref<AgentApi.Provider[]>([]);
 const editing = ref<AgentApi.Model | null>(null);
+const creating = ref(false);
 const open = ref(false);
+const providerOpen = ref(false);
 const saving = ref(false);
 
 const form = reactive({
   contextWindow: 32_768,
+  key: '',
   maxOutput: 2048,
+  modelId: '',
   priceIn: 8,
   priceOut: 24,
+  providerId: '',
   status: 1,
 });
+
+const modalTitle = computed(() => (creating.value ? '新增模型' : '编辑模型'));
 
 const columns = [
   { field: 'key', minWidth: 140, title: 'Key' },
@@ -85,23 +107,71 @@ const [Grid, gridApi] = useVbenVxeGrid({
   } as VxeTableGridOptions<AgentApi.Model>,
 });
 
+function resetForm() {
+  Object.assign(form, {
+    contextWindow: 32_768,
+    key: '',
+    maxOutput: 2048,
+    modelId: '',
+    priceIn: 8,
+    priceOut: 24,
+    providerId: providers.value[0]?.id ?? '',
+    status: 1,
+  });
+}
+
+function onAdd() {
+  creating.value = true;
+  editing.value = null;
+  resetForm();
+  open.value = true;
+}
+
 function onEdit(row: AgentApi.Model) {
+  creating.value = false;
   editing.value = row;
   Object.assign(form, {
     contextWindow: row.contextWindow,
+    key: row.key,
     maxOutput: row.maxOutput,
+    modelId: row.modelId,
     priceIn: row.priceIn,
     priceOut: row.priceOut,
+    providerId: row.providerId,
     status: row.status,
   });
   open.value = true;
 }
 
 async function onSave() {
-  if (!editing.value) return;
+  if (!form.key.trim() || !form.modelId.trim() || !form.providerId) {
+    message.warning('请填写 Key、模型名并选择供应商');
+    return;
+  }
   saving.value = true;
   try {
-    await updateModel(editing.value.id, form);
+    if (creating.value) {
+      await createModel({
+        contextWindow: form.contextWindow,
+        key: form.key.trim(),
+        maxOutput: form.maxOutput,
+        modelId: form.modelId.trim(),
+        priceIn: form.priceIn,
+        priceOut: form.priceOut,
+        providerId: form.providerId,
+        status: form.status,
+      });
+    } else if (editing.value) {
+      await updateModel(editing.value.id, {
+        contextWindow: form.contextWindow,
+        maxOutput: form.maxOutput,
+        modelId: form.modelId.trim(),
+        priceIn: form.priceIn,
+        priceOut: form.priceOut,
+        providerId: form.providerId,
+        status: form.status,
+      });
+    }
     message.success('已保存');
     open.value = false;
     gridApi.query();
@@ -117,6 +187,12 @@ function onExport() {
     rows.value as unknown as Record<string, unknown>[],
   );
 }
+
+async function onProvidersChanged() {
+  const list = await getProviderList();
+  providers.value = list;
+  gridApi.query();
+}
 </script>
 
 <template>
@@ -124,6 +200,21 @@ function onExport() {
     <Grid table-title="模型配置">
       <template #toolbar-tools>
         <TableToolbar>
+          <template #buttons>
+            <Button
+              v-access:code="'Agent:Model:Create'"
+              type="primary"
+              @click="onAdd"
+            >
+              新增模型
+            </Button>
+            <Button
+              v-access:code="'Agent:Model:Edit'"
+              @click="providerOpen = true"
+            >
+              供应商与密钥
+            </Button>
+          </template>
           <template #icons>
             <VxeButton
               circle
@@ -141,9 +232,9 @@ function onExport() {
       </template>
       <template #action="{ row }">
         <Button
+          v-access:code="'Agent:Model:Edit'"
           size="small"
           type="link"
-          v-access:code="'Agent:Model:Edit'"
           @click="onEdit(row)"
         >
           编辑
@@ -154,10 +245,48 @@ function onExport() {
     <Modal
       v-model:open="open"
       :confirm-loading="saving"
-      title="编辑模型"
+      :title="modalTitle"
+      width="720px"
       @ok="onSave"
     >
       <div class="grid grid-cols-2 gap-3">
+        <label class="space-y-1 text-sm">
+          <span class="text-gray-500">模型 Key</span>
+          <Input
+            v-model:value="form.key"
+            :disabled="!creating"
+            placeholder="例如 standard-chat"
+          />
+        </label>
+        <label class="space-y-1 text-sm">
+          <span class="text-gray-500">供应商</span>
+          <Select
+            v-model:value="form.providerId"
+            class="w-full"
+            :options="
+              providers.map((item) => ({
+                label: `${item.name}（${item.code}）`,
+                value: item.id,
+              }))
+            "
+            placeholder="选择供应商"
+          />
+        </label>
+        <label class="space-y-1 text-sm">
+          <span class="text-gray-500">供应商模型名</span>
+          <Input v-model:value="form.modelId" placeholder="例如 gpt-4.1" />
+        </label>
+        <label class="space-y-1 text-sm">
+          <span class="text-gray-500">状态</span>
+          <Select
+            v-model:value="form.status"
+            class="w-full"
+            :options="[
+              { label: '启用', value: 1 },
+              { label: '停用', value: 0 },
+            ]"
+          />
+        </label>
         <label class="space-y-1 text-sm">
           <span class="text-gray-500">上下文窗口</span>
           <InputNumber
@@ -183,9 +312,11 @@ function onExport() {
           <InputNumber v-model:value="form.priceOut" class="w-full" :min="0" />
         </label>
       </div>
-      <p v-if="providers.length" class="mt-3 text-xs text-gray-400">
-        供应商：{{ providers.map((item) => item.code).join(' / ') }}
+      <p class="mt-3 text-xs text-gray-400">
+        供应商地址与 API Key 在「供应商与密钥」里配置，保存后下一个请求生效。
       </p>
     </Modal>
+
+    <ProviderModal v-model:open="providerOpen" @changed="onProvidersChanged" />
   </Page>
 </template>

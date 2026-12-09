@@ -16,7 +16,9 @@
     "title": "Metrics"
   },
   "model": {
-    "title": "Models"
+    "title": "Models",
+    "create": "Create model",
+    "edit": "Edit model"
   },
   "run": {
     "title": "Runs"

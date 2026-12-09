@@ -16,7 +16,9 @@
     "title": "指標管理"
   },
   "model": {
-    "title": "模型管理"
+    "title": "模型管理",
+    "create": "新增模型",
+    "edit": "編輯模型"
   },
   "run": {
     "title": "執行記錄"
