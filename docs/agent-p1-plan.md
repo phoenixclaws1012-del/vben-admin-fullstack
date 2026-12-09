@@ -185,7 +185,7 @@ docs/permissions.md          权限码追加 Agent:* 清单
 | `sys_agent_run` | `id` 即 traceId、`session_id`、`agent_key`、`agent_version`、`status`(running/succeeded/failed/stopped)、`degraded bool`、`latency_ms`、`cost numeric(12,6)`、`error_code`、`model`、`input_tokens`、`output_tokens` | `INDEX(session_id, created_at)`、`INDEX(agent_key, created_at)`（90 天清理） |
 | `sys_agent_span` | `run_id` FK cascade、`parent_id`、`type`(route/agent/llm/tool)、`name`、`started_at`、`ended_at`、`payload jsonb`（usage / 模型 / 降级原因） | `INDEX(run_id, started_at)` |
 | `sys_agent_model_provider` | `code`、`name`、`base_url`、`api_key_cipher`、`timeout_ms`、`max_retries`、`enabled` | `UNIQUE(code)`；密钥复用 `modules/config/config-crypto.util` 的 AES-GCM |
-| `sys_agent_model` | `key`（新增）、`provider_id` FK、`model_id`、`context_window`、`max_output`、`price_in numeric(12,4)`、`price_out`、`capabilities jsonb`、`status` | `UNIQUE(key)`、`INDEX(provider_id)` |
+| `sys_agent_model` | `key`（新增）、`provider_id` FK、`model_id`、`context_window`、`max_output`、`price_in numeric(12,4)`、`price_cached_in`（缓存命中输入价）、`price_out`、`capabilities jsonb`、`status` | `UNIQUE(key)`、`INDEX(provider_id)` |
 | `sys_metric_definition` | `key`、`name`、`synonyms jsonb`、`expression`、`source_table`（新增，取数表）、`dimensions jsonb`、`time_field`、`unit`、`scope_tag`(user/log/none)、`status` | `UNIQUE(key)`；`expression` 只允许聚合表达式白名单 |
 | `sys_agent_user_memory` | `user_id`、`key`、`kind`、`value jsonb`、`confidence`、`source`、`evidence_message_id`、`status`、`last_used_at`、`expires_at` | `UNIQUE(user_id, key)`；P1 只建表与读写接口，抽取任务放 P2 |
 | `sys_agent_eval_case` | `agent_key`、`input`、`expected_metrics jsonb`、`expected_values jsonb`、`tags jsonb`、`enabled` | `INDEX(agent_key, enabled)` |

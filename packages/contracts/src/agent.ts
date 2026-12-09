@@ -129,6 +129,7 @@ export interface AgentMessageMetadata {
   degraded?: boolean;
   /** 用量与成本，仅 finish 有值 */
   usage?: {
+    cachedInputTokens?: number;
     inputTokens: number;
     outputTokens: number;
     cost: number;
@@ -235,6 +236,8 @@ export interface AgentModel {
   priceIn: number;
   /** 输出单价（每 1M token） */
   priceOut: number;
+  /** 缓存命中输入单价（每 1M token） */
+  priceCachedIn: number;
   /** 能力标记，如 toolCall / vision */
   capabilities: Record<string, boolean>;
   /** 状态：1 启用、0 停用 */

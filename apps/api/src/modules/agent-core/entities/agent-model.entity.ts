@@ -52,6 +52,17 @@ export class AgentModelEntity {
   @Column({ name: 'model_id', type: 'varchar', length: 128 })
   modelId!: string;
 
+  /** 缓存命中输入单价（每 1M token） */
+  @Column({
+    default: 0,
+    name: 'price_cached_in',
+    precision: 12,
+    scale: 4,
+    transformer: numericTransformer,
+    type: 'numeric',
+  })
+  priceCachedIn!: number;
+
   /** 输入单价（每 1M token） */
   @Column({
     default: 0,

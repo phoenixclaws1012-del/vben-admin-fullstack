@@ -171,6 +171,12 @@ export class UpsertMetricDto {
 
 /** 更新模型 */
 export class UpdateAgentModelDto {
+  /** 能力标记 */
+  @ApiPropertyOptional()
+  @IsObject()
+  @IsOptional()
+  capabilities?: Record<string, boolean>;
+
   /** 上下文窗口 */
   @ApiPropertyOptional()
   @IsInt()
@@ -190,6 +196,13 @@ export class UpdateAgentModelDto {
   @IsOptional()
   @IsString()
   modelId?: string;
+
+  /** 缓存命中输入单价 */
+  @ApiPropertyOptional()
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  priceCachedIn?: number;
 
   /** 输入单价 */
   @ApiPropertyOptional()
@@ -259,6 +272,13 @@ export class CreateAgentModelDto {
   @IsString()
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   modelId!: string;
+
+  /** 缓存命中输入单价 */
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  priceCachedIn?: number;
 
   /** 输入单价 */
   @ApiPropertyOptional({ minimum: 0 })

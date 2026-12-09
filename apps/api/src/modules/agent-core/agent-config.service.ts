@@ -63,6 +63,7 @@ export class AgentConfigService {
     key?: string;
     maxOutput?: number;
     modelId: string;
+    priceCachedIn?: number;
     priceIn?: number;
     priceOut?: number;
     providerId: string;
@@ -88,6 +89,7 @@ export class AgentConfigService {
         key,
         maxOutput: input.maxOutput ?? 2048,
         modelId: input.modelId.trim(),
+        priceCachedIn: input.priceCachedIn ?? 0,
         priceIn: input.priceIn ?? 0,
         priceOut: input.priceOut ?? 0,
         providerId: input.providerId,
@@ -142,6 +144,7 @@ export class AgentConfigService {
       key: row.key,
       maxOutput: row.maxOutput,
       modelId: row.modelId,
+      priceCachedIn: Number(row.priceCachedIn ?? 0),
       priceIn: Number(row.priceIn ?? 0),
       priceOut: Number(row.priceOut ?? 0),
       providerCode: codeById.get(row.providerId) ?? '',
@@ -196,9 +199,11 @@ export class AgentConfigService {
     patch: Partial<
       Pick<
         AgentModelEntity,
+        | 'capabilities'
         | 'contextWindow'
         | 'maxOutput'
         | 'modelId'
+        | 'priceCachedIn'
         | 'priceIn'
         | 'priceOut'
         | 'providerId'

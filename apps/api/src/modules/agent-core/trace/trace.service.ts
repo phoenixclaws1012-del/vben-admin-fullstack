@@ -13,6 +13,8 @@ import { AgentSpanEntity } from '../entities/agent-span.entity';
 
 /** 一次模型调用的用量 */
 export interface TokenUsage {
+  /** 命中缓存的输入 token */
+  cachedInputTokens?: number;
   /** 输入 token */
   inputTokens: number;
   /** 输出 token */
@@ -118,6 +120,7 @@ export class AgentTraceService {
       name: 'llm',
       parentId: input.parentId,
       payload: {
+        cachedInputTokens: input.usage.cachedInputTokens ?? 0,
         degraded: input.degraded,
         inputTokens: input.usage.inputTokens,
         model: input.model,

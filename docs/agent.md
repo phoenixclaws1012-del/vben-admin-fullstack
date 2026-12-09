@@ -82,7 +82,9 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 ## 7. Trace
 
 `sys_agent_run` 一次请求一行：`trace_id`、`agent_key/version`、`route_matched_by`、`status`、`steps`、`input_tokens/output_tokens`、`cost`、`degraded`、`error_code`、耗时。
-`sys_agent_span` 记录树：`run → agent → llm / tool`，字段含 `parent_id`、`kind`、`name`、`started_at/finished_at`、`usage`、`cost`、`degraded`、`detail`（jsonb）。
+`sys_agent_span` 记录树：`run → agent → llm / tool`，字段含 `parent_id`、`kind`、`name`、`started_at/finished_at`、`usage`（含 `cachedInputTokens`）、`cost`、`degraded`、`detail`（jsonb）。
+
+成本按 `未命中输入 × price_in + 命中缓存输入 × price_cached_in + 输出 × price_out` 折算；`price_cached_in=0` 时回落到 `price_in`，避免把缓存命中算成免费。
 前端 219 页面按 run 展开 span 树；每个请求都有 `traceId`，日志与 span 用同一个值串联。
 
 ## 8. 前端

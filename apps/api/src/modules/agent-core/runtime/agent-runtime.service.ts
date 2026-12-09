@@ -115,7 +115,11 @@ export class AgentRuntimeService {
     let degradeReason: null | string = null;
     const numbers: string[] = [];
     const artifacts: AgentArtifact[] = [];
-    let usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
+    let usage: TokenUsage = {
+      cachedInputTokens: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+    };
     let step = 0;
 
     const resolved = await this.models.resolve(
@@ -203,7 +207,9 @@ export class AgentRuntimeService {
       onStepEnd: async (event) => {
         step += 1;
         const stepUsage = event.usage ?? {};
+        const stepCached = stepUsage.inputTokenDetails?.cacheReadTokens ?? 0;
         usage = {
+          cachedInputTokens: (usage.cachedInputTokens ?? 0) + stepCached,
           inputTokens: usage.inputTokens + (stepUsage.inputTokens ?? 0),
           outputTokens: usage.outputTokens + (stepUsage.outputTokens ?? 0),
         };
@@ -216,6 +222,7 @@ export class AgentRuntimeService {
           startedAt,
           step,
           usage: {
+            cachedInputTokens: stepCached,
             inputTokens: stepUsage.inputTokens ?? 0,
             outputTokens: stepUsage.outputTokens ?? 0,
           },
@@ -263,6 +270,7 @@ export class AgentRuntimeService {
           };
           if (part.type === 'finish') {
             metadata.usage = {
+              cachedInputTokens: usage.cachedInputTokens ?? 0,
               cost: this.costOf(resolved.info, usage),
               inputTokens: usage.inputTokens,
               outputTokens: usage.outputTokens,
@@ -287,6 +295,9 @@ export class AgentRuntimeService {
       text = await result.text;
       const finalUsage = await result.usage;
       usage = {
+        cachedInputTokens:
+          usage.cachedInputTokens ||
+          (finalUsage.inputTokenDetails?.cacheReadTokens ?? 0),
         inputTokens: usage.inputTokens || (finalUsage.inputTokens ?? 0),
         outputTokens: usage.outputTokens || (finalUsage.outputTokens ?? 0),
       };
@@ -381,14 +392,26 @@ export class AgentRuntimeService {
    * @param usage 用量
    */
   private costOf(
-    info: { priceIn: number; priceOut: number },
+    info: { priceCachedIn: number; priceIn: number; priceOut: number },
     usage: TokenUsage,
   ): number {
     const priceIn = Number(info.priceIn ?? 0);
     const priceOut = Number(info.priceOut ?? 0);
+    // 没单独配缓存价时按普通输入价折算，避免把缓存命中算成免费
+    const priceCachedIn = Number(info.priceCachedIn ?? 0) || priceIn;
+    const cachedInputTokens = Math.min(
+      usage.cachedInputTokens ?? 0,
+      usage.inputTokens,
+    );
+    const uncachedInputTokens = Math.max(
+      usage.inputTokens - cachedInputTokens,
+      0,
+    );
     return Number(
       (
-        (usage.inputTokens * priceIn + usage.outputTokens * priceOut) /
+        (uncachedInputTokens * priceIn +
+          cachedInputTokens * priceCachedIn +
+          usage.outputTokens * priceOut) /
         1e6
       ).toFixed(6),
     );
