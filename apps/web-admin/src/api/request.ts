@@ -114,8 +114,17 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
       // 后端已统一返回可读的 error/message，并附带 requestId；优先展示拦截器整理后的提示
       const responseData = error?.response?.data ?? {};
       const errorMessage = responseData?.error ?? responseData?.message ?? '';
+      // 通用错误按 errorCode 本地化；业务错误保留后端的具体提示
+      const errorCode = String(responseData?.errorCode ?? '');
+      const generic =
+        errorCode === 'INTERNAL_ERROR' ||
+        errorCode === 'TOO_MANY_REQUESTS' ||
+        errorCode.startsWith('DB_');
+      const key = `system.errors.${errorCode}`;
+      const localized =
+        generic && i18n.global.te(key) ? i18n.global.t(key) : '';
       // 如果没有错误信息，则会根据状态码进行提示
-      const text = msg || errorMessage;
+      const text = localized || errorMessage || msg;
       if (text) {
         message.error(text);
       }

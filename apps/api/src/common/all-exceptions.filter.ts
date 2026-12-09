@@ -22,6 +22,17 @@ const DB_ERROR_MESSAGES: Record<string, string> = {
   '22P02': '参数格式不正确',
 };
 
+/** HTTP 状态码到稳定错误码的映射，供前端做文案本地化。 */
+const STATUS_ERROR_CODES: Record<number, string> = {
+  400: 'BAD_REQUEST',
+  401: 'UNAUTHORIZED',
+  403: 'FORBIDDEN',
+  404: 'NOT_FOUND',
+  409: 'CONFLICT',
+  422: 'UNPROCESSABLE_ENTITY',
+  429: 'TOO_MANY_REQUESTS',
+};
+
 /**
  * 全局异常过滤器。
  *
@@ -104,11 +115,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
     }
 
+    const dbCode = String((details as any)?.dbCode ?? '');
+    const errorCode = dbCode
+      ? `DB_${dbCode}`
+      : (STATUS_ERROR_CODES[status] ?? 'INTERNAL_ERROR');
+
     response.setHeader('x-request-id', requestId);
     response.status(status).json({
       code: -1,
       data: null,
       error: message,
+      errorCode,
       message,
       details,
       requestId,

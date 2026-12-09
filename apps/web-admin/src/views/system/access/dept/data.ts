@@ -190,6 +190,11 @@ export function useColumns(
             auth: 'System:Dept:Edit',
           },
           {
+            code: 'merge',
+            text: $t('system.dept.merge'),
+            auth: 'System:Dept:Edit',
+          },
+          {
             code: 'leaderLog',
             text: $t('system.dept.leaderLog'),
             auth: 'System:Dept:List',
@@ -212,7 +217,7 @@ export function useColumns(
       headerAlign: 'center',
       showOverflow: false,
       title: $t('system.dept.operation'),
-      width: 200,
+      width: 240,
     },
   ];
 }

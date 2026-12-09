@@ -62,6 +62,20 @@ async function deleteDept(id: string) {
 }
 
 /**
+ * 合并部门：把源部门整体并入目标部门
+ * @param sourceId 源部门 ID
+ * @param targetId 目标部门 ID
+ */
+async function mergeDepts(sourceId: string, targetId: string) {
+  return requestClient.post<{
+    children: number;
+    leaderMoved: boolean;
+    roles: number;
+    users: number;
+  }>('/system/dept/merge', { sourceId, targetId });
+}
+
+/**
  * 批量更新部门排序（拖拽排序）
  * @param items 排序项
  */
@@ -74,6 +88,7 @@ export {
   deleteDept,
   getDeptLeaderLogs,
   getDeptList,
+  mergeDepts,
   sortDepts,
   updateDept,
 };

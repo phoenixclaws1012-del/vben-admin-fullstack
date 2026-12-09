@@ -3,8 +3,21 @@ import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { DeptsService } from './depts.service';
 
 function createService() {
+  const manager = {
+    delete: jest.fn(),
+    find: jest.fn().mockResolvedValue([]),
+    getRepository: jest.fn(),
+    update: jest.fn().mockResolvedValue({ affected: 0 }),
+  };
+  manager.getRepository.mockImplementation(() => ({ find: manager.find }));
   const repo = {
+    find: jest.fn(),
     findOne: jest.fn(),
+    manager: {
+      transaction: jest.fn(async (cb: (m: typeof manager) => unknown) =>
+        cb(manager),
+      ),
+    },
     save: jest.fn(async (entity: any) => entity),
   };
   const userRepo = {
@@ -23,7 +36,7 @@ function createService() {
     leaderLogRepo as any,
     dataScope as any,
   );
-  return { dataScope, leaderLogRepo, repo, service, userRepo };
+  return { dataScope, leaderLogRepo, manager, repo, service, userRepo };
 }
 
 const operator = {
@@ -114,5 +127,71 @@ describe('deptsService leader change log', () => {
     await expect(
       service.leaderLogs('missing', operator),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('deptsService merge', () => {
+  it('moves users, children and role references then deletes the source', async () => {
+    const { manager, repo, service } = createService();
+    repo.findOne.mockImplementation(async ({ where }: any) => ({
+      id: where.id,
+      leaderId: where.id === 'd1' ? 'leader1' : null,
+      pid: null,
+    }));
+    repo.find.mockResolvedValue([
+      { id: 'd1', pid: null },
+      { id: 'd2', pid: null },
+    ]);
+    manager.find.mockResolvedValue([
+      { deptIds: ['d1', 'd3'], id: 'r1' },
+      { deptIds: ['d9'], id: 'r2' },
+    ]);
+
+    const result = await service.merge('d1', 'd2', operator);
+
+    expect(manager.update).toHaveBeenCalledWith(
+      expect.anything(),
+      { deptId: 'd1' },
+      { deptId: 'd2' },
+    );
+    expect(manager.update).toHaveBeenCalledWith(
+      expect.anything(),
+      { pid: 'd1' },
+      { pid: 'd2' },
+    );
+    expect(manager.update).toHaveBeenCalledWith(expect.anything(), 'r1', {
+      deptIds: ['d2', 'd3'],
+    });
+    expect(manager.delete).toHaveBeenCalled();
+    expect(result).toMatchObject({ roles: 1 });
+  });
+
+  it('rejects merging a department into itself', async () => {
+    const { service } = createService();
+    await expect(service.merge('d1', 'd1', operator)).rejects.toThrow(
+      '不能把部门合并到自身',
+    );
+  });
+
+  it('rejects a missing department and a descendant target', async () => {
+    const { repo, service } = createService();
+    repo.findOne
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: 'd2' });
+    await expect(service.merge('d1', 'd2', operator)).rejects.toThrow(
+      NotFoundException,
+    );
+
+    repo.findOne.mockImplementation(async ({ where }: any) => ({
+      id: where.id,
+      pid: where.id === 'd2' ? 'd1' : null,
+    }));
+    repo.find.mockResolvedValue([
+      { id: 'd1', pid: null },
+      { id: 'd2', pid: 'd1' },
+    ]);
+    await expect(service.merge('d1', 'd2', operator)).rejects.toThrow(
+      '不能合并到自己的下级部门',
+    );
   });
 });

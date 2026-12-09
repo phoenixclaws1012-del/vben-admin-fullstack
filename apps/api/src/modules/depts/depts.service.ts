@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
 import { DataScopeService } from '../data-scope/data-scope.service';
+import { RoleEntity } from '../roles/role.entity';
 import { UserEntity } from '../users/user.entity';
 import { DeptLeaderLogEntity } from './dept-leader-log.entity';
 import { DeptEntity } from './dept.entity';
@@ -92,6 +93,86 @@ export class DeptsService {
       order: { createTime: 'DESC' },
       take,
       where: { deptId: id },
+    });
+  }
+
+  /**
+   * 合并部门：把源部门整体并入目标部门后删除源部门。
+   *
+   * 迁移内容包括用户归属、子部门父级、角色自定义数据范围里的部门 ID；
+   * 目标部门没有负责人时继承源部门负责人。两个部门都必须在数据范围内，
+   * 且目标不能是源的下级，避免形成环。
+   *
+   * @param sourceId 源部门 ID
+   * @param targetId 目标部门 ID
+   * @param operator 当前登录用户
+   */
+  async merge(sourceId: string, targetId: string, operator: AuthUser) {
+    if (sourceId === targetId) {
+      throw new BadRequestException('不能把部门合并到自身');
+    }
+    const [source, target, all] = await Promise.all([
+      this.repo.findOne({ where: { id: sourceId } }),
+      this.repo.findOne({ where: { id: targetId } }),
+      this.repo.find(),
+    ]);
+    if (!source || !target) throw new NotFoundException('部门不存在');
+    const scope = await this.dataScope.resolve(operator);
+    this.dataScope.assertDeptAccessible(scope, sourceId, '无权合并该部门');
+    this.dataScope.assertDeptAccessible(scope, targetId, '无权合并到该部门');
+
+    const parentMap = new Map(all.map((item) => [item.id, item.pid]));
+    let cursor = target.pid;
+    while (cursor) {
+      if (cursor === sourceId) {
+        throw new BadRequestException('不能合并到自己的下级部门');
+      }
+      cursor = parentMap.get(cursor) ?? null;
+    }
+
+    return this.repo.manager.transaction(async (manager) => {
+      const users = await manager.update(
+        UserEntity,
+        { deptId: sourceId },
+        { deptId: targetId },
+      );
+      const children = await manager.update(
+        DeptEntity,
+        { pid: sourceId },
+        { pid: targetId },
+      );
+
+      const roles = await manager.getRepository(RoleEntity).find();
+      let roleCount = 0;
+      for (const role of roles) {
+        if (!Array.isArray(role.deptIds) || !role.deptIds.includes(sourceId)) {
+          continue;
+        }
+        const next = [
+          ...new Set(
+            role.deptIds.map((id) => (id === sourceId ? targetId : id)),
+          ),
+        ];
+        await manager.update(RoleEntity, role.id, { deptIds: next });
+        roleCount += 1;
+      }
+
+      let leaderMoved = false;
+      if (source.leaderId && !target.leaderId) {
+        await manager.update(DeptEntity, targetId, {
+          leader: null,
+          leaderId: source.leaderId,
+        });
+        leaderMoved = true;
+      }
+
+      await manager.delete(DeptEntity, sourceId);
+      return {
+        users: users.affected ?? 0,
+        children: children.affected ?? 0,
+        roles: roleCount,
+        leaderMoved,
+      };
     });
   }
 

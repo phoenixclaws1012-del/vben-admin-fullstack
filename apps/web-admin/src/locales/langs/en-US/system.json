@@ -142,6 +142,13 @@
     "sortFailed": "Failed to save order",
     "leaderMissingFilter": "Leader missing only",
     "leaderLog": "Change history",
+    "merge": "Merge",
+    "mergeTitle": "Merge department",
+    "mergeTarget": "Target department",
+    "mergeHelp": "Users, child departments and role data-scope references move to the target; the source is deleted afterwards",
+    "mergeConfirm": "Merge \"{0}\" into the target department? The source is deleted and this cannot be undone.",
+    "mergeSelf": "Cannot merge a department into itself",
+    "mergeSuccess": "Merged: {0} users and {1} child departments moved",
     "leaderLogTitle": "Leader change history",
     "leaderLogEmpty": "No changes yet",
     "leaderLogOperator": "By {0}",
@@ -676,5 +683,16 @@
     "link": "Link",
     "empty": "No files",
     "previewUnsupported": "Preview is not supported for this type, please download it"
+  },
+  "errors": {
+    "INTERNAL_ERROR": "Something went wrong, please try again later",
+    "TOO_MANY_REQUESTS": "Too many requests, please try again later",
+    "DB_23502": "Required fields cannot be empty",
+    "DB_23503": "Related data exists and blocks this operation",
+    "DB_23505": "Data already exists, check unique fields",
+    "DB_23514": "Data violates a constraint",
+    "DB_22007": "Invalid time format",
+    "DB_22008": "Time value out of range",
+    "DB_22P02": "Invalid parameter format"
   }
 }

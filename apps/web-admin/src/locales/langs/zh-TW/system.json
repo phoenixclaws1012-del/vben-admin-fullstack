@@ -143,6 +143,13 @@
     "sortFailed": "排序儲存失敗",
     "leaderMissingFilter": "只看負責人空缺",
     "leaderLog": "變更記錄",
+    "merge": "合併",
+    "mergeTitle": "合併部門",
+    "mergeTarget": "目標部門",
+    "mergeHelp": "來源部門的使用者、子部門與角色資料範圍引用會轉到目標部門，完成後刪除來源部門",
+    "mergeConfirm": "確定把「{0}」合併到目標部門嗎？來源部門將被刪除，此操作不可撤銷。",
+    "mergeSelf": "不能合併到自身",
+    "mergeSuccess": "合併完成：遷移 {0} 位使用者、{1} 個子部門",
     "leaderLogTitle": "負責人變更記錄",
     "leaderLogEmpty": "暫無變更記錄",
     "leaderLogOperator": "操作人：{0}",
@@ -678,5 +685,16 @@
     "link": "連結",
     "empty": "暫無檔案",
     "previewUnsupported": "該類型暫不支援線上預覽，請下載查看"
+  },
+  "errors": {
+    "INTERNAL_ERROR": "伺服器暫時異常，請稍後重試",
+    "TOO_MANY_REQUESTS": "操作過於頻繁，請稍後再試",
+    "DB_23502": "必填欄位不能為空",
+    "DB_23503": "存在關聯資料，無法完成操作",
+    "DB_23505": "資料已存在，請檢查唯一欄位",
+    "DB_23514": "資料不滿足約束條件",
+    "DB_22007": "時間格式不正確",
+    "DB_22008": "時間超出範圍",
+    "DB_22P02": "參數格式不正確"
   }
 }

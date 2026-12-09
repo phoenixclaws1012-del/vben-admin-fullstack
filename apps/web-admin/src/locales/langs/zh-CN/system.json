@@ -143,6 +143,13 @@
     "sortFailed": "排序保存失败",
     "leaderMissingFilter": "只看负责人空缺",
     "leaderLog": "变更记录",
+    "merge": "合并",
+    "mergeTitle": "合并部门",
+    "mergeTarget": "目标部门",
+    "mergeHelp": "源部门的用户、子部门和角色数据范围引用会转到目标部门，完成后删除源部门",
+    "mergeConfirm": "确定把「{0}」合并到目标部门吗？源部门将被删除，此操作不可撤销。",
+    "mergeSelf": "不能合并到自身",
+    "mergeSuccess": "合并完成：迁移 {0} 个用户、{1} 个子部门",
     "leaderLogTitle": "负责人变更记录",
     "leaderLogEmpty": "暂无变更记录",
     "leaderLogOperator": "操作人：{0}",
@@ -678,5 +685,16 @@
     "link": "链接",
     "empty": "暂无文件",
     "previewUnsupported": "该类型暂不支持在线预览，请下载查看"
+  },
+  "errors": {
+    "INTERNAL_ERROR": "服务器开小差了，请稍后重试",
+    "TOO_MANY_REQUESTS": "操作过于频繁，请稍后再试",
+    "DB_23502": "必填字段不能为空",
+    "DB_23503": "存在关联数据，无法完成操作",
+    "DB_23505": "数据已存在，请检查唯一字段",
+    "DB_23514": "数据不满足约束条件",
+    "DB_22007": "时间格式不正确",
+    "DB_22008": "时间超出范围",
+    "DB_22P02": "参数格式不正确"
   }
 }

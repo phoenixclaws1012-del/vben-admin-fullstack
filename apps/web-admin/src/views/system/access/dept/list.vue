@@ -21,9 +21,15 @@ import { collectFlatOrderChanges, flattenTree } from '#/utils/tree-order';
 import { useColumns } from './data';
 import Form from './modules/form.vue';
 import LeaderLog from './modules/leader-log.vue';
+import Merge from './modules/merge.vue';
 
 const [FormModal, formModalApi] = useVbenModal({
   connectedComponent: Form,
+  destroyOnClose: true,
+});
+
+const [MergeModal, mergeModalApi] = useVbenModal({
+  connectedComponent: Merge,
   destroyOnClose: true,
 });
 
@@ -159,6 +165,10 @@ function onActionClick({
       leaderLogDrawerApi.setData(row).open();
       break;
     }
+    case 'merge': {
+      mergeModalApi.setData(row).open();
+      break;
+    }
   }
 }
 
@@ -238,6 +248,7 @@ function refreshGrid() {
   <Page auto-content-height>
     <FormModal @success="refreshGrid" />
     <LeaderLogDrawer />
+    <MergeModal @success="refreshGrid" />
     <Grid table-title="部门列表">
       <template #toolbar-tools>
         <label
