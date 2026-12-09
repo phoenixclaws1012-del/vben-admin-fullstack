@@ -17,6 +17,10 @@ import { ILike, In, Repository } from 'typeorm';
 
 import { formatDateTime } from '../../common/date.util';
 import { firstInt, firstString } from '../../common/query.util';
+import {
+  richTextHasContent,
+  sanitizeRichText,
+} from '../../common/rich-text.util';
 import { DeptEntity } from '../depts/dept.entity';
 import { CreateNoticeDto } from './dto/create-notice.dto';
 import { MyNoticeListQueryDto } from './dto/my-notice-list-query.dto';
@@ -84,7 +88,7 @@ export class NoticeService {
    */
   async create(dto: CreateNoticeDto) {
     const entity = this.notices.create({
-      content: dto.content,
+      content: normalizeContent(dto.content),
       deptId: normalizeDeptId(dto.deptId),
       includeChild: dto.includeChild ?? false,
       remark: dto.remark ?? null,
@@ -279,7 +283,8 @@ export class NoticeService {
       throw new BadRequestException('已发布的通知不能修改，请先撤回');
     if (dto.title !== undefined) notice.title = dto.title.trim();
     if (dto.type !== undefined) notice.type = dto.type;
-    if (dto.content !== undefined) notice.content = dto.content;
+    if (dto.content !== undefined)
+      notice.content = normalizeContent(dto.content);
     if (dto.includeChild !== undefined) notice.includeChild = dto.includeChild;
     if (dto.remark !== undefined) notice.remark = dto.remark;
     if (dto.deptId !== undefined) notice.deptId = normalizeDeptId(dto.deptId);
@@ -400,4 +405,17 @@ export class NoticeService {
 function normalizeDeptId(value: null | string | undefined) {
   const text = firstString(value);
   return text === '' ? null : text;
+}
+
+/**
+ * 正文入库前清洗，避免富文本里的可执行内容被 `v-html` 渲染出来。
+ *
+ * @param value 原始 HTML
+ */
+function normalizeContent(value: string) {
+  const content = sanitizeRichText(value);
+  if (!richTextHasContent(content)) {
+    throw new BadRequestException('正文不能为空');
+  }
+  return content;
 }

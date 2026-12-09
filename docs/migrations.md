@@ -35,6 +35,7 @@
 | `1796556500000-MenuGrouping.ts` | 系统管理菜单分组 | 新增 4 个二级目录（220–223），14 个子菜单改挂分组并同步排序；按已有子菜单给非超管角色补目录 ID |
 | `1796556600000-AdminPermissionAlign.ts` | 管理员权限对齐 | 按当前种子快照给 `admin` 补齐缺失的菜单与按钮 ID（不含超管专属 210/211），幂等合并、不删已有授权 |
 | `1796556700000-ViewGroupingPaths.ts` | 页面目录与分组对齐 | 14 个系统管理页面的 `component` 改为 `views/system/<分组>/<模块>`，访问路径 `/system/xxx` 不变 |
+| `1796556800000-SanitizeNoticeContent.ts` | 历史公告正文清洗 | 按富文本白名单重写 `sys_notice.content`，去掉脚本、事件属性与危险链接；纯文本正文保持不变 |
 
 ## 2. 新库初始化
 
@@ -93,6 +94,13 @@ pnpm --filter @vben/api migration:run
 - `FixUserGenderDict` 已是幂等迁移：如果字典 0 已经是“未知”，不会再次交换用户性别。
 - 旧库如果手工执行过性别数据修正，但 `migrations` 表没有记录，执行本迁移会先检查字典状态，避免二次翻转。
 - 生产执行前必须在备份库演练一次，并核对 `sys_user.gender` 的数量分布。
+
+富文本正文（公告）：
+
+- `SanitizeNoticeContent` 会遍历 `sys_notice`，按白名单重写正文，属于**有数据变更的迁移**，升级时先迁移、再启动 API。
+- 清洗规则在 `apps/api/src/common/rich-text.util.ts`：保留 `p/br/hr/h1-h4/strong/em/u/s/code/pre/ul/ol/li/blockquote/a/img/span/mark`，外链自动补 `rel="noopener noreferrer" target="_blank"`，样式只留 `color/background-color/text-align`。
+- 编辑器新增节点（表格、视频、附件等）时要同步扩白名单，否则保存后会被清洗掉。
+- 本地开发库 `DB_SYNCHRONIZE=true`，不会执行这条迁移；种子与编辑器写入的正文不含可执行内容，无需手工处理。
 
 ## 4. 种子数据
 

@@ -15,11 +15,11 @@ import {
  * 更新通知公告入参。
  */
 export class UpdateNoticeDto implements UpdateNoticeInput {
-  /** 正文 */
+  /** 正文，富文本 HTML；纯文本长度由前端限制在 2 万字符以内 */
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @MaxLength(20_000)
+  @MaxLength(200_000)
   @MinLength(1)
   content?: string;
 
