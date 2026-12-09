@@ -1,0 +1,133 @@
+<script lang="ts" setup>
+import type { AgentArtifact } from '@vben/contracts';
+
+import type { AgentUIMessage } from '../types';
+
+import { computed } from 'vue';
+
+import { Alert } from 'antdv-next';
+
+import ArtifactChart from './artifact-chart.vue';
+import ArtifactTable from './artifact-table.vue';
+import ToolApproval from './tool-approval.vue';
+import ToolCall from './tool-call.vue';
+
+/**
+ * 单条消息渲染。
+ *
+ * 先把 parts 归一成有限的展示块（文本 / 工具 / 图表 / 表格 / 错误），
+ * 模板里不再判断 AI SDK 的联合类型，未知 part 直接丢弃。
+ */
+type Block =
+  | {
+      approvalId: string;
+      errorText?: string;
+      input?: unknown;
+      kind: 'tool';
+      name: string;
+      output?: unknown;
+      state: string;
+    }
+  | { kind: 'chart'; spec: Extract<AgentArtifact, { type: 'chart' }> }
+  | { kind: 'error'; message: string }
+  | { kind: 'table'; artifact: Extract<AgentArtifact, { type: 'table' }> }
+  | { kind: 'text'; text: string };
+
+const props = defineProps<{ message: AgentUIMessage }>();
+
+const emit = defineEmits<{
+  approval: [payload: { approved: boolean; id: string }];
+}>();
+
+const isUser = computed(() => props.message.role === 'user');
+
+const blocks = computed<Block[]>(() => {
+  const result: Block[] = [];
+  for (const raw of props.message.parts as unknown[]) {
+    const part = raw as Record<string, unknown>;
+    const type = String(part.type ?? '');
+    if (type === 'text') {
+      result.push({ kind: 'text', text: String(part.text ?? '') });
+      continue;
+    }
+    if (type === 'dynamic-tool' || type.startsWith('tool-')) {
+      const approval = part.approval as undefined | { id?: string };
+      result.push({
+        approvalId: approval?.id ?? '',
+        errorText: part.errorText as string | undefined,
+        input: part.input,
+        kind: 'tool',
+        name: type === 'dynamic-tool' ? String(part.toolName) : type.slice(5),
+        output: part.output,
+        state: String(part.state ?? ''),
+      });
+      continue;
+    }
+    if (type === 'data-artifact') {
+      const artifact = part.data as AgentArtifact;
+      if (artifact.type === 'chart')
+        result.push({ kind: 'chart', spec: artifact });
+      if (artifact.type === 'table') result.push({ kind: 'table', artifact });
+      continue;
+    }
+    if (type === 'data-error') {
+      const data = part.data as { message?: string };
+      result.push({
+        kind: 'error',
+        message: data.message ?? '当前不可用，请稍后再试',
+      });
+    }
+  }
+  return result;
+});
+</script>
+
+<template>
+  <div class="flex" :class="isUser ? 'justify-end' : 'justify-start'">
+    <div
+      class="max-w-[80%] space-y-2 rounded-lg px-4 py-3 text-sm"
+      :class="
+        isUser ? 'bg-blue-600 text-white' : 'bg-white text-gray-800 shadow'
+      "
+    >
+      <template v-for="(block, index) in blocks" :key="index">
+        <p v-if="block.kind === 'text'" class="whitespace-pre-wrap">
+          {{ block.text }}
+        </p>
+
+        <template v-else-if="block.kind === 'tool'">
+          <ToolCall
+            :error-text="block.errorText"
+            :input="block.input"
+            :name="block.name"
+            :output="block.output"
+            :state="block.state"
+          />
+          <ToolApproval
+            v-if="block.state === 'approval-requested' && block.approvalId"
+            :approval-id="block.approvalId"
+            :tool-name="block.name"
+            @respond="emit('approval', $event)"
+          />
+        </template>
+
+        <ArtifactChart v-else-if="block.kind === 'chart'" :spec="block.spec" />
+
+        <ArtifactTable
+          v-else-if="block.kind === 'table'"
+          :artifact-id="block.artifact.artifactId"
+          :columns="block.artifact.columns"
+          :preview="block.artifact.preview"
+          :row-count="block.artifact.rowCount"
+        />
+
+        <Alert
+          v-else-if="block.kind === 'error'"
+          :message="block.message"
+          show-icon
+          type="warning"
+        />
+      </template>
+    </div>
+  </div>
+</template>
