@@ -41,7 +41,7 @@
 | `1796641000000-AgentCoreSchema.ts` | Agent 会话与追踪 | `sys_agent_session/message/artifact/run/span`；会话状态、消息序号唯一、run/span 索引；含 3 会话/3 消息/2 artifact/1 run/6 span 演示数据 |
 | `1796642000000-AgentConfigSchema.ts` | Agent 配置 | `sys_agent_definition/tool/model_provider/model/metric_definition`；definition 唯一 `key`、model 唯一 `key`；5 工具/3 定义/5 指标演示数据，模型 `api_key_cipher` 留空 |
 | `1796643000000-AgentMemoryEval.ts` | 长期记忆与评测 | `sys_agent_user_memory`（用户+Agent 唯一）、`sys_agent_eval_case`；3 条记忆、5 条评测用例 |
-| `1796644000000-AgentMenu.ts` | Agent 菜单与授权 | 菜单 217（工作台）、218（配置目录）+21801–21804 及按钮、219（运行记录）；给 `admin` 授权 List/Edit，不含发布与删除 |
+| `1796644000000-AgentMenu.ts` | Agent 菜单与授权 | 顶级目录 217（Agent）+21701（工作台）、218（配置目录）+21801–21804 及按钮、219（运行记录）；给 `admin` 授权 List/Edit，不含发布与删除 |
 | `1796640000000-PasswordUpdatedAt.ts` | 密码更新时间 | `sys_user` 增加 `password_updated_at`，默认当前时间；已有用户迁移时统一回填为迁移时间 |
 
 ## 2. 新库初始化

@@ -78,7 +78,8 @@ System:<模块>:<动作>
 | `System:File:List` | 216 | 文件管理页面与列表、下载 |
 | `System:File:Upload` | 21601 | 上传文件、调整引用计数 |
 | `System:File:Delete` | 21602 | 删除文件、清理临时文件 |
-| `Agent:Workspace:Use` | 217 | Agent 工作台、对话、续流与停止 |
+| （无，靠菜单分配） | 217 | Agent 顶级目录 |
+| `Agent:Workspace:Use` | 21701 | Agent 工作台、对话、续流与停止 |
 | `Agent:Definition:List` | 21801 | Agent 定义列表 |
 | `Agent:Definition:Edit` | 2180101 | 修改定义（提示词、模型、预算、工具） |
 | `Agent:Definition:Publish` | 2180102 | 发布定义版本 |

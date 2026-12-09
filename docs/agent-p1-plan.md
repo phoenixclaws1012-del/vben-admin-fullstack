@@ -16,7 +16,7 @@ P1 交付「一个 runtime + 一个统计 Agent」：`modules/agent-core` 提供
 
 | # | 冲突点 | 现状 | 建议 |
 | --- | --- | --- | --- |
-| 1 | 菜单号 215–219 | 215 已是岗位管理（`SysPost`）、216 已是文件管理（`SysFile`），只剩 217/218/219 空闲 | 217 工作台、218 配置目录（子菜单 21801–21804）、219 运行与链路，挂 `pid=2`，order 接 222/223 之后 |
+| 1 | 菜单号 215–219 | 215 已是岗位管理（`SysPost`）、216 已是文件管理（`SysFile`），只剩 217/218/219 空闲 | 217 顶级目录 Agent，下挂 21701 工作台、218 配置目录（子菜单 21801–21804）、219 运行与链路，`pid=null`，order 15（概览与系统管理之间） |
 | 2 | 迁移编号从 1796555800000 起 | `1796555800000-SysNotice` 已占用；现库最晚是 `1796640000000-PasswordUpdatedAt` | 按文档「接在现有迁移之后」：`1796641000000` 起，每张迁移 +1000000 |
 | 3 | `sys_agent_session.user_id bigint` | 文档 DDL 写 bigint，但 `sys_user.id` 是 uuid，全库用户主键都是 uuid | 必须改 uuid，否则关联不上用户、也无法复用 data-scope |
 | 4 | `sys_agent_definition.model` 填「`sys_agent_model` 的 key」 | `sys_agent_model` 只有 `provider_id` / `model_id`，没有 `key` 字段 | 给 `sys_agent_model` 加唯一 `key`（如 `standard-chat`），definition 按文档存 key |
@@ -297,7 +297,8 @@ GET  /api/agent/run/list                    GET  /api/agent/run/:id/spans
 
 | 菜单 id | 名称 | 路径 / 组件 | 权限码 |
 | --- | --- | --- | --- |
-| 217 | Agent 工作台 | `/agent/workspace` → `/agent/workspace/index` | `Agent:Workspace:Use` |
+| 217 | Agent（顶级目录） | `/agent` | — |
+| 21701 | Agent 工作台 | `/agent/workspace` → `/agent/workspace/index` | `Agent:Workspace:Use` |
 | 218 | Agent 配置（catalog） | `/agent/settings` | — |
 | 21801 | Agent 定义 | `/agent/definition` → `/agent/definition/list` | `Agent:Definition:List`（按钮 `:Edit` `:Publish`） |
 | 21802 | 工具注册表 | `/agent/tool` → `/agent/tool/list` | `Agent:Tool:List`（按钮 `:Edit`） |
@@ -305,7 +306,7 @@ GET  /api/agent/run/list                    GET  /api/agent/run/:id/spans
 | 21804 | 模型配置 | `/agent/model` → `/agent/model/list` | `Agent:Model:List`（按钮 `:Edit`） |
 | 219 | 运行与链路 | `/agent/run` → `/agent/run/list` | `Agent:Run:List` |
 
-admin 默认给 `217`、`218*`、`219` 与 List/Edit；发布与删除只给超管。
+admin 默认给 `217`、`21701`、`218*`、`219` 与 List/Edit；发布与删除只给超管。
 
 ## 8. 前端设计
 
