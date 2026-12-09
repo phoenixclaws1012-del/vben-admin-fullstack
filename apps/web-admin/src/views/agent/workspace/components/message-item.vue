@@ -41,6 +41,11 @@ const emit = defineEmits<{
 
 const isUser = computed(() => props.message.role === 'user');
 
+/** 聊天区不做完整 Markdown 渲染，先去掉模型常带的轻量标记 */
+function cleanText(text: string) {
+  return text.replaceAll('**', '').replaceAll('`', '');
+}
+
 const blocks = computed<Block[]>(() => {
   const result: Block[] = [];
   for (const raw of props.message.parts as unknown[]) {
@@ -92,7 +97,7 @@ const blocks = computed<Block[]>(() => {
     >
       <template v-for="(block, index) in blocks" :key="index">
         <p v-if="block.kind === 'text'" class="whitespace-pre-wrap">
-          {{ block.text }}
+          {{ cleanText(block.text) }}
         </p>
 
         <template v-else-if="block.kind === 'tool'">

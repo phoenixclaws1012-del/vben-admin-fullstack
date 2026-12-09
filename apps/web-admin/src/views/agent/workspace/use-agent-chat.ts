@@ -52,6 +52,14 @@ export function useAgentChat() {
       return response;
     },
     headers: () => mergeHeaders(),
+    prepareSendMessagesRequest: ({ messages, messageId, trigger }) => ({
+      body: {
+        messageId,
+        messages,
+        sessionId: sessionId.value,
+        trigger,
+      },
+    }),
     prepareReconnectToStreamRequest: ({ credentials, headers }) => ({
       api: `/api/agent/chat/${sessionId.value}/stream?runId=${runId.value}`,
       credentials,

@@ -3,7 +3,7 @@ import { ref } from 'vue';
 
 import { ArrowUp, Square } from '@vben/icons';
 
-import { Button } from 'antdv-next';
+import { Button, TextArea } from 'antdv-next';
 
 /**
  * 输入框。
@@ -36,13 +36,17 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="flex items-end gap-2 border-t border-gray-200 bg-white p-3">
-    <textarea
-      v-model="text"
-      class="h-20 flex-1 resize-none rounded border border-gray-200 px-3 py-2 text-sm outline-none focus:border-blue-400"
+  <div
+    class="agent-composer flex items-end gap-2 border-t border-gray-200 bg-white p-3"
+  >
+    <TextArea
+      v-model:value="text"
+      :auto-size="{ maxRows: 6, minRows: 2 }"
+      class="flex-1"
+      :style="{ backgroundColor: '#fff', color: '#1f2937' }"
       placeholder="问点统计问题，例如：本月新增用户按部门分布"
       @keydown="onKeydown"
-    ></textarea>
+    />
     <Button v-if="busy" danger type="primary" @click="emit('stop')">
       <Square class="size-4" />
       停止
@@ -53,3 +57,9 @@ function onKeydown(event: KeyboardEvent) {
     </Button>
   </div>
 </template>
+
+<style scoped>
+.agent-composer :deep(textarea::placeholder) {
+  color: #9ca3af;
+}
+</style>
