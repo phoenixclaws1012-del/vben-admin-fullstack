@@ -20,6 +20,7 @@ export class AgentMenu1796644000000 implements MigrationInterface {
     '21802',
     '2180201',
     '21803',
+    '2180301',
     '2180302',
     '21804',
     '2180401',
@@ -121,6 +122,13 @@ export class AgentMenu1796644000000 implements MigrationInterface {
       SET "permissions" = "permissions" || '${JSON.stringify(this.adminIds)}'::jsonb
       WHERE "code" = 'admin'
         AND NOT ("permissions" @> '${JSON.stringify(this.adminIds)}'::jsonb)
+    `);
+
+    await queryRunner.query(`
+      UPDATE "sys_role"
+      SET "permissions" = "permissions" || '${JSON.stringify(this.menuIds)}'::jsonb
+      WHERE "code" = 'super'
+        AND NOT ("permissions" @> '${JSON.stringify(this.menuIds)}'::jsonb)
     `);
   }
 }
