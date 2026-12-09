@@ -1,0 +1,182 @@
+<script lang="ts" setup>
+import type { VbenFormSchema } from '#/adapter/form';
+import type { AgentApi } from '#/api/agent';
+
+import { computed, ref } from 'vue';
+
+import { useVbenModal, z } from '@vben/common-ui';
+
+import { useVbenForm } from '#/adapter/form';
+import { createProvider, updateProvider } from '#/api/agent';
+
+const emit = defineEmits<{
+  success: [];
+}>();
+
+const formData = ref<AgentApi.Provider>();
+
+const getTitle = computed(() => (formData.value ? '编辑供应商' : '新增供应商'));
+
+const schema: VbenFormSchema[] = [
+  {
+    component: 'Input',
+    componentProps: {
+      maxlength: 64,
+      placeholder: '例如 my-gateway',
+    },
+    fieldName: 'code',
+    label: '供应商编码',
+    rules: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,63}$/, '只能用小写字母、数字和连字符'),
+  },
+  {
+    component: 'Input',
+    componentProps: {
+      maxlength: 64,
+      placeholder: '例如 公司网关',
+    },
+    fieldName: 'name',
+    label: '名称',
+    rules: 'required',
+  },
+  {
+    component: 'Input',
+    componentProps: {
+      placeholder: '兼容 OpenAI 协议，例如 https://api.openai.com/v1',
+    },
+    fieldName: 'baseUrl',
+    label: 'Base URL',
+    rules: z.string().url('请输入合法的 URL'),
+  },
+  {
+    component: 'VbenInputPassword',
+    componentProps: {
+      placeholder: '新增时可留空，稍后补充',
+    },
+    fieldName: 'apiKey',
+    help: '密钥使用 AES-GCM 加密入库，编辑时留空表示不修改',
+    label: 'API Key',
+  },
+  {
+    component: 'RadioGroup',
+    componentProps: {
+      buttonStyle: 'solid',
+      options: [
+        { label: '启用', value: true },
+        { label: '停用', value: false },
+      ],
+    },
+    defaultValue: true,
+    fieldName: 'enabled',
+    label: '状态',
+  },
+  {
+    component: 'InputNumber',
+    componentProps: { min: 1000, style: { width: '100%' } },
+    defaultValue: 20_000,
+    fieldName: 'timeoutMs',
+    label: '超时（毫秒）',
+    rules: 'required',
+  },
+  {
+    component: 'InputNumber',
+    componentProps: { min: 0, precision: 0, style: { width: '100%' } },
+    defaultValue: 1,
+    fieldName: 'maxRetries',
+    label: '最大重试',
+  },
+];
+
+const [Form, formApi] = useVbenForm({
+  commonConfig: {
+    formItemClass: 'col-span-2 md:col-span-1',
+    labelWidth: 'auto',
+  },
+  schema,
+  showDefaultActions: false,
+  wrapperClass: 'grid-cols-2 gap-x-4',
+});
+
+const [Modal, modalApi] = useVbenModal<AgentApi.Provider | null>({
+  async onConfirm() {
+    const { valid } = await formApi.validate();
+    if (!valid) return;
+    const values = (await formApi.getValues()) as AgentApi.ProviderInput;
+    modalApi.lock();
+    try {
+      const current = formData.value;
+      await (current
+        ? updateProvider(current.id, {
+            apiKey: values.apiKey || undefined,
+            baseUrl: values.baseUrl,
+            enabled: values.enabled,
+            maxRetries: values.maxRetries,
+            timeoutMs: values.timeoutMs,
+          })
+        : createProvider({
+            apiKey: values.apiKey || undefined,
+            baseUrl: values.baseUrl,
+            code: values.code,
+            enabled: values.enabled,
+            maxRetries: values.maxRetries,
+            name: values.name,
+            timeoutMs: values.timeoutMs,
+          }));
+      modalApi.close();
+      emit('success');
+    } finally {
+      modalApi.lock(false);
+    }
+  },
+  onOpenChange(isOpen) {
+    if (!isOpen) return;
+    const data = modalApi.getData();
+    formData.value = data ?? undefined;
+    formApi.updateSchema([
+      {
+        componentProps: {
+          disabled: Boolean(data),
+        },
+        fieldName: 'code',
+      },
+      {
+        componentProps: {
+          placeholder: data?.apiKeyMask
+            ? '已配置密钥，留空表示不修改'
+            : '新增时可留空，稍后补充',
+        },
+        fieldName: 'apiKey',
+      },
+    ]);
+
+    if (data) {
+      formApi.setValues({
+        apiKey: '',
+        baseUrl: data.baseUrl,
+        code: data.code,
+        enabled: data.enabled,
+        maxRetries: data.maxRetries,
+        name: data.name,
+        timeoutMs: data.timeoutMs,
+      });
+    } else {
+      formApi.reset();
+      formApi.setValues({
+        baseUrl: 'https://api.openai.com/v1',
+        enabled: true,
+        maxRetries: 1,
+        timeoutMs: 20_000,
+      });
+    }
+  },
+});
+
+defineExpose({ modalApi });
+</script>
+
+<template>
+  <Modal class="w-[760px]" :title="getTitle">
+    <Form class="mx-4" />
+  </Modal>
+</template>
