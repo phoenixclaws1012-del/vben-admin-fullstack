@@ -33,6 +33,14 @@ const capabilityLabels: Record<string, string> = {
 
 const rows = ref<AgentApi.Model[]>([]);
 
+function formatTokenCount(tokens: number) {
+  const value = Number(tokens ?? 0);
+  if (value >= 1024 * 1024) {
+    return `${Number((value / (1024 * 1024)).toFixed(2))}M`;
+  }
+  return `${Number((value / 1024).toFixed(2))}K`;
+}
+
 const [ModelFormModal, modelFormModalApi] = useVbenModal({
   connectedComponent: ModelForm,
   destroyOnClose: true,
@@ -45,27 +53,37 @@ const [ProviderListModal, providerListModalApi] = useVbenModal({
 });
 
 const columns = [
-  { field: 'key', minWidth: 140, title: 'Key' },
-  { field: 'providerCode', minWidth: 120, title: '供应商' },
-  { field: 'modelId', minWidth: 150, title: '模型名' },
-  { field: 'contextWindow', title: '上下文', width: 110 },
-  { field: 'maxOutput', title: '最大输出', width: 110 },
-  { field: 'priceIn', title: '输入单价', width: 100 },
-  { field: 'priceCachedIn', title: '缓存单价', width: 100 },
-  { field: 'priceOut', title: '输出单价', width: 100 },
+  { field: 'key', minWidth: 120, title: 'Key' },
+  { field: 'providerCode', minWidth: 110, title: '供应商' },
+  { field: 'modelId', minWidth: 130, title: '模型名' },
+  {
+    field: 'contextWindow',
+    slots: { default: 'contextWindow' },
+    title: '上下文窗口',
+    width: 100,
+  },
+  {
+    field: 'maxOutput',
+    slots: { default: 'maxOutput' },
+    title: '最大输出',
+    width: 100,
+  },
+  { field: 'priceIn', title: '输入单价', width: 90 },
+  { field: 'priceCachedIn', title: '缓存单价', width: 90 },
+  { field: 'priceOut', title: '输出单价', width: 90 },
   {
     field: 'capabilities',
     slots: { default: 'capabilities' },
     title: '能力',
-    width: 180,
+    width: 150,
   },
-  { field: 'status', slots: { default: 'status' }, title: '状态', width: 90 },
+  { field: 'status', slots: { default: 'status' }, title: '状态', width: 80 },
   {
     field: 'action',
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 90,
+    width: 80,
   },
 ];
 
@@ -157,10 +175,23 @@ function onProvidersChanged() {
           </template>
         </TableToolbar>
       </template>
+      <template #contextWindow="{ row }">
+        <span>{{ formatTokenCount(row.contextWindow) }}</span>
+      </template>
+      <template #maxOutput="{ row }">
+        <span>{{ formatTokenCount(row.maxOutput) }}</span>
+      </template>
       <template #capabilities="{ row }">
         <template v-if="capabilityTags(row).length > 0">
-          <Tag v-for="key in capabilityTags(row)" :key="key" class="mr-1">
+          <Tag
+            v-for="key in capabilityTags(row).slice(0, 1)"
+            :key="key"
+            class="mr-1"
+          >
             {{ capabilityLabels[key] ?? key }}
+          </Tag>
+          <Tag v-if="capabilityTags(row).length > 1" class="mr-1">
+            +{{ capabilityTags(row).length - 1 }}
           </Tag>
         </template>
         <span v-else class="text-foreground/40">—</span>

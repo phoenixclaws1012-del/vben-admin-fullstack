@@ -28,6 +28,10 @@ const capabilityOptions = [
 ];
 
 const formData = ref<AgentApi.Model>();
+const initialTokens = ref<null | {
+  contextWindow: number;
+  maxOutput: number;
+}>(null);
 const providerOptions = ref<Array<{ label: string; value: string }>>([]);
 
 const getTitle = computed(() => (formData.value ? '编辑模型' : '新增模型'));
@@ -83,18 +87,28 @@ const schema: VbenFormSchema[] = [
   },
   {
     component: 'InputNumber',
-    componentProps: { min: 1024, style: { width: '100%' } },
-    defaultValue: 32_768,
+    componentProps: {
+      min: 1,
+      step: 1,
+      style: { width: '100%' },
+    },
+    defaultValue: 32,
     fieldName: 'contextWindow',
-    label: '上下文窗口',
+    help: '单位 K，1K = 1024 tokens；1M 填 1024',
+    label: '上下文窗口（K）',
     rules: 'required',
   },
   {
     component: 'InputNumber',
-    componentProps: { min: 64, style: { width: '100%' } },
-    defaultValue: 2048,
+    componentProps: {
+      min: 0.0625,
+      step: 1,
+      style: { width: '100%' },
+    },
+    defaultValue: 2,
     fieldName: 'maxOutput',
-    label: '最大输出',
+    help: '单位 K，1K = 1024 tokens；1M 填 1024',
+    label: '最大输出（K）',
     rules: 'required',
   },
   {
@@ -162,9 +176,21 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
         selected?.includes(item.value) ?? false,
       ]),
     );
+    const initial = initialTokens.value;
+    const contextK = Number((rest.contextWindow ?? 0).toFixed(2));
+    const maxOutputK = Number((rest.maxOutput ?? 0).toFixed(2));
     const payload = {
       ...rest,
       capabilities,
+      contextWindow:
+        initial &&
+        contextK === Number((initial.contextWindow / 1024).toFixed(2))
+          ? initial.contextWindow
+          : Math.round(contextK * 1024),
+      maxOutput:
+        initial && maxOutputK === Number((initial.maxOutput / 1024).toFixed(2))
+          ? initial.maxOutput
+          : Math.round(maxOutputK * 1024),
       modelId: rest.modelId.trim(),
     };
 
@@ -189,6 +215,9 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
     if (!isOpen) return;
     const data = modalApi.getData();
     formData.value = data ?? undefined;
+    initialTokens.value = data
+      ? { contextWindow: data.contextWindow, maxOutput: data.maxOutput }
+      : null;
 
     const providers = await getProviderList();
     providerOptions.value = providers.map((item) => ({
@@ -214,9 +243,9 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
         capabilities: Object.entries(data.capabilities ?? {})
           .filter(([, enabled]) => enabled)
           .map(([key]) => key),
-        contextWindow: data.contextWindow,
+        contextWindow: Number((data.contextWindow / 1024).toFixed(2)),
         key: data.key,
-        maxOutput: data.maxOutput,
+        maxOutput: Number((data.maxOutput / 1024).toFixed(2)),
         modelId: data.modelId,
         priceCachedIn: data.priceCachedIn ?? 0,
         priceIn: data.priceIn,
@@ -228,8 +257,8 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
       formApi.reset();
       formApi.setValues({
         capabilities: ['toolCall', 'streaming'],
-        contextWindow: 32_768,
-        maxOutput: 2048,
+        contextWindow: 32,
+        maxOutput: 2,
         priceCachedIn: 0,
         priceIn: 8,
         priceOut: 24,
