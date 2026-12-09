@@ -44,7 +44,7 @@ function onKeydown(event: KeyboardEvent) {
       :auto-size="{ maxRows: 6, minRows: 2 }"
       class="flex-1"
       :style="{ backgroundColor: '#fff', color: '#1f2937' }"
-      placeholder="问点统计问题，例如：本月新增用户按部门分布"
+      placeholder="问一个业务问题，工作台会自动选择合适的 Agent"
       @keydown="onKeydown"
     />
     <Button v-if="busy" danger type="primary" @click="emit('stop')">

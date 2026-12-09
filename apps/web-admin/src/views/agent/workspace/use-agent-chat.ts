@@ -22,6 +22,8 @@ export function useAgentChat() {
   const accessStore = useAccessStore();
   const sessionId = ref<string>();
   const runId = ref<string>();
+  const agentKey = ref<string>();
+  const agentName = ref<string>();
   const stage = ref('');
   const loading = ref(false);
 
@@ -47,8 +49,12 @@ export function useAgentChat() {
       const response = await fetch(input, init);
       const nextSession = response.headers.get('x-agent-session-id');
       const nextRun = response.headers.get('x-agent-run-id');
+      const nextAgentKey = response.headers.get('x-agent-key');
+      const nextAgentName = response.headers.get('x-agent-name');
       if (nextSession) sessionId.value = nextSession;
       if (nextRun) runId.value = nextRun;
+      if (nextAgentKey) agentKey.value = nextAgentKey;
+      if (nextAgentName) agentName.value = decodeURIComponent(nextAgentName);
       return response;
     },
     headers: () => mergeHeaders(),
@@ -110,11 +116,16 @@ export function useAgentChat() {
    *
    * @param id 会话 ID
    */
-  async function openSession(id: string) {
+  async function openSession(
+    id: string,
+    agent?: { agentKey?: string; agentName?: string },
+  ) {
     loading.value = true;
     try {
       const { items } = await getSessionMessages(id);
       sessionId.value = id;
+      agentKey.value = agent?.agentKey;
+      agentName.value = agent?.agentName;
       chat.messages.value = items.map((item) => ({
         id: item.id,
         parts: item.parts,
@@ -129,6 +140,8 @@ export function useAgentChat() {
   function newSession() {
     sessionId.value = undefined;
     runId.value = undefined;
+    agentKey.value = undefined;
+    agentName.value = undefined;
     stage.value = '';
     chat.messages.value = [];
   }
@@ -139,6 +152,8 @@ export function useAgentChat() {
   );
 
   return {
+    agentKey,
+    agentName,
     busy,
     error: chat.error,
     loading,

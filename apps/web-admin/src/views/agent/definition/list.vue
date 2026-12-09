@@ -2,7 +2,7 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 import { Page, useVbenForm, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
@@ -12,7 +12,10 @@ import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
+  createDefinition,
   getDefinitionList,
+  getModelList,
+  getToolList,
   publishDefinition,
   updateDefinition,
 } from '#/api/agent';
@@ -23,11 +26,13 @@ import { exportCsv } from '../shared/export-csv';
 /**
  * Agent 定义列表。
  *
- * 定义是配置记录：可改提示词、模型、工具白名单与预算，发布后生效。
+ * 定义是配置记录：模型引用模型管理，工具引用工具注册表；
+ * 发布后进入统一工作台的路由候选，不需要新增菜单或会话入口。
  */
 interface DefinitionFormValues {
   description: string;
   fallbackModel?: string;
+  key: string;
   maxSteps: number;
   model: string;
   name: string;
@@ -36,10 +41,24 @@ interface DefinitionFormValues {
   systemPrompt: string;
   timeoutMs: number;
   tokenBudget: number;
-  tools?: string;
+  tools?: string[];
+}
+
+interface SelectOption {
+  disabled?: boolean;
+  label: string;
+  value: string;
 }
 
 const rows = ref<AgentApi.Definition[]>([]);
+const editing = ref<AgentApi.Definition | null>(null);
+const modelOptions = ref<SelectOption[]>([]);
+const toolOptions = ref<SelectOption[]>([]);
+
+const isCreate = computed(() => !editing.value);
+const modalTitle = computed(() =>
+  isCreate.value ? '新增 Agent' : '编辑 Agent 定义',
+);
 
 const columns = [
   { field: 'key', minWidth: 120, title: 'Key' },
@@ -90,34 +109,55 @@ const [Grid, gridApi] = useVbenVxeGrid({
 const schema = [
   {
     component: 'Input',
+    componentProps: {
+      placeholder: '小写字母开头，例如 hr',
+    },
+    fieldName: 'key',
+    help: '发布后不可修改；运行时与 trace 都用它',
+    label: 'Key',
+    rules: 'required',
+  },
+  {
+    component: 'Input',
     fieldName: 'name',
     label: '名称',
     rules: 'required',
   },
   {
-    component: 'Input',
+    component: 'Select',
     componentProps: {
-      placeholder: '模型 key，例如 zai-org-glm-5.3-flash',
+      optionFilterProp: 'label',
+      options: [],
+      placeholder: '从模型管理选择',
+      showSearch: true,
     },
     fieldName: 'model',
-    label: '主模型 key',
-    rules: 'required',
+    formItemClass: 'col-span-2 md:col-span-2',
+    label: '主模型',
+    rules: 'selectRequired',
   },
   {
-    component: 'Input',
+    component: 'Select',
     componentProps: {
+      allowClear: true,
+      optionFilterProp: 'label',
+      options: [],
       placeholder: '可留空',
+      showSearch: true,
     },
     fieldName: 'fallbackModel',
-    label: '兜底模型 key',
+    formItemClass: 'col-span-2 md:col-span-2',
+    label: '兜底模型',
   },
   {
     component: 'Input',
     componentProps: {
-      disabled: true,
+      placeholder: 'all / role:admin,role:ops / dept:xxx',
     },
     fieldName: 'permissionScope',
+    help: '决定哪些角色或部门能在工作台路由到它',
     label: '可见范围',
+    rules: 'required',
   },
   {
     component: 'InputNumber',
@@ -143,25 +183,33 @@ const schema = [
   {
     component: 'Input',
     componentProps: {
-      placeholder: '逗号分隔',
+      placeholder: '逗号分隔，例如 请假,考勤,年假',
     },
     fieldName: 'routingKeywords',
     label: '路由关键词',
   },
   {
-    component: 'Input',
+    component: 'Select',
     componentProps: {
-      placeholder: '逗号分隔，例如 search_metrics,query_metric',
+      maxTagCount: 3,
+      mode: 'multiple',
+      optionFilterProp: 'label',
+      options: [],
+      placeholder: '从工具注册表选择',
+      showSearch: true,
     },
     fieldName: 'tools',
     formItemClass: 'col-span-2 md:col-span-2',
+    help: '只展示已注册工具；停用工具仍会显示，避免历史配置丢项',
     label: '工具白名单',
   },
   {
-    component: 'Input',
+    component: 'Textarea',
+    componentProps: { rows: 4 },
     fieldName: 'description',
     formItemClass: 'col-span-2 md:col-span-2',
-    label: '描述',
+    label: '路由描述',
+    help: '给路由模型看：什么问题应该找它',
     rules: 'required',
   },
   {
@@ -184,30 +232,33 @@ const [Form, formApi] = useVbenForm({
   wrapperClass: 'grid-cols-2 gap-x-4',
 });
 
-const [Modal, modalApi] = useVbenModal<AgentApi.Definition>({
+const [Modal, modalApi] = useVbenModal<AgentApi.Definition | null>({
   async onConfirm() {
     const { valid } = await formApi.validate();
     if (!valid) {
       message.warning('请检查表单中标红的必填项');
       return;
     }
-    const data = modalApi.getData();
-    if (!data) return;
     const values = (await formApi.getValues()) as DefinitionFormValues;
+    const payload = {
+      description: values.description.trim(),
+      fallbackModel: values.fallbackModel || null,
+      maxSteps: values.maxSteps,
+      model: values.model,
+      name: values.name.trim(),
+      permissionScope: values.permissionScope?.trim() || 'all',
+      routingKeywords: splitList(values.routingKeywords ?? ''),
+      systemPrompt: values.systemPrompt,
+      timeoutMs: values.timeoutMs,
+      tokenBudget: values.tokenBudget,
+      tools: values.tools ?? [],
+    };
     modalApi.lock();
     try {
-      await updateDefinition(data.id, {
-        description: values.description,
-        fallbackModel: values.fallbackModel?.trim() || null,
-        maxSteps: values.maxSteps,
-        model: values.model.trim(),
-        name: values.name.trim(),
-        routingKeywords: splitList(values.routingKeywords ?? ''),
-        systemPrompt: values.systemPrompt,
-        timeoutMs: values.timeoutMs,
-        tokenBudget: values.tokenBudget,
-        tools: splitList(values.tools ?? ''),
-      });
+      const current = editing.value;
+      await (current
+        ? updateDefinition(current.id, payload)
+        : createDefinition({ ...payload, key: values.key.trim() }));
       message.success('已保存');
       modalApi.close();
       gridApi.query();
@@ -215,25 +266,87 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Definition>({
       modalApi.lock(false);
     }
   },
-  onOpenChange(isOpen) {
+  async onOpenChange(isOpen) {
     if (!isOpen) return;
     const data = modalApi.getData();
-    if (!data) return;
-    formApi.setValues({
-      description: data.description,
-      fallbackModel: data.fallbackModel ?? '',
-      maxSteps: data.maxSteps,
-      model: data.model,
-      name: data.name,
-      permissionScope: data.permissionScope,
-      routingKeywords: data.routingKeywords.join(','),
-      systemPrompt: data.systemPrompt,
-      timeoutMs: data.timeoutMs,
-      tokenBudget: data.tokenBudget,
-      tools: data.tools.join(','),
-    });
+    editing.value = data ?? null;
+
+    const [models, tools] = await Promise.all([getModelList(), getToolList()]);
+    modelOptions.value = models.map((item) => ({
+      disabled: item.status !== 1,
+      label: `${item.modelId}${item.status === 1 ? '' : ' · 停用'}`,
+      value: item.key,
+    }));
+    toolOptions.value = tools.map((item) => ({
+      disabled: !item.enabled,
+      label: `${item.name}（${item.key}）${item.enabled ? '' : ' · 停用'}`,
+      value: item.key,
+    }));
+    formApi.updateSchema([
+      {
+        componentProps: {
+          disabled: Boolean(data),
+        },
+        fieldName: 'key',
+      },
+      {
+        componentProps: {
+          options: modelOptions.value,
+        },
+        fieldName: 'model',
+      },
+      {
+        componentProps: {
+          options: modelOptions.value,
+        },
+        fieldName: 'fallbackModel',
+      },
+      {
+        componentProps: {
+          options: toolOptions.value,
+        },
+        fieldName: 'tools',
+      },
+    ]);
+
+    if (data) {
+      formApi.setValues({
+        description: data.description,
+        fallbackModel: data.fallbackModel ?? undefined,
+        key: data.key,
+        maxSteps: data.maxSteps,
+        model: data.model,
+        name: data.name,
+        permissionScope: data.permissionScope,
+        routingKeywords: data.routingKeywords.join(','),
+        systemPrompt: data.systemPrompt,
+        timeoutMs: data.timeoutMs,
+        tokenBudget: data.tokenBudget,
+        tools: data.tools,
+      });
+    } else {
+      formApi.reset();
+      formApi.setValues({
+        description: '',
+        fallbackModel: undefined,
+        key: '',
+        maxSteps: 5,
+        model: '',
+        name: '',
+        permissionScope: 'all',
+        routingKeywords: '',
+        systemPrompt: '',
+        timeoutMs: 90_000,
+        tokenBudget: 8000,
+        tools: [],
+      });
+    }
   },
 });
+
+function onCreate() {
+  modalApi.setData(null).open();
+}
 
 function onEdit(row: AgentApi.Definition) {
   modalApi.setData(row).open();
@@ -241,7 +354,7 @@ function onEdit(row: AgentApi.Definition) {
 
 async function onPublish(row: AgentApi.Definition) {
   await publishDefinition(row.id);
-  message.success('已发布');
+  message.success('已发布，工作台会立即把它加入路由候选');
   gridApi.query();
 }
 
@@ -270,10 +383,16 @@ function onExport() {
             <Button
               v-access:code="'Agent:Definition:Edit'"
               type="primary"
-              @click="onEdit(rows[0]!)"
-              :disabled="!rows.length"
+              @click="onCreate"
             >
               <Plus class="size-5" />
+              新增 Agent
+            </Button>
+            <Button
+              v-access:code="'Agent:Definition:Edit'"
+              :disabled="!rows.length"
+              @click="onEdit(rows[0]!)"
+            >
               编辑当前版本
             </Button>
           </template>
@@ -313,7 +432,7 @@ function onExport() {
       </template>
     </Grid>
 
-    <Modal class="w-[760px]" title="编辑 Agent 定义">
+    <Modal class="w-[780px]" :title="modalTitle">
       <Form class="mx-4" />
     </Modal>
   </Page>

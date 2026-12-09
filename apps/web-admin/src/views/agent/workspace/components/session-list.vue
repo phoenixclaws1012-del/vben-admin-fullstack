@@ -17,7 +17,7 @@ defineProps<{
 const emit = defineEmits<{
   create: [];
   refresh: [];
-  select: [id: string];
+  select: [session: AgentApi.Session];
 }>();
 
 function formatTime(value: string) {
@@ -41,11 +41,16 @@ function formatTime(value: string) {
             : 'text-gray-700 hover:bg-gray-100'
         "
         type="button"
-        @click="emit('select', item.id)"
+        @click="emit('select', item)"
       >
         <div class="truncate">{{ item.title }}</div>
-        <div class="mt-1 text-xs text-gray-400">
-          {{ formatTime(item.lastActiveAt) }}
+        <div
+          class="mt-1 flex items-center justify-between gap-2 text-xs text-gray-400"
+        >
+          <span class="truncate">
+            {{ item.agentName || item.agentKey }}
+          </span>
+          <span class="shrink-0">{{ formatTime(item.lastActiveAt) }}</span>
         </div>
       </button>
       <p

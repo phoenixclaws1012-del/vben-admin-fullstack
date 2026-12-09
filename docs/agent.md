@@ -18,7 +18,7 @@ apps/api/src/modules/
 └── agents/statistics/   # 唯一的具体 Agent：配置 + 提示词 + 工具清单 + 评测集
 ```
 
-- **Agent 是配置记录**（`sys_agent_definition`），不是 Nest 模块；新增 Agent 只加一行配置和可选提示词文件。
+- **Agent 是配置记录**（`sys_agent_definition`），不是 Nest 模块；新增 Agent 只在 21801 加一条定义，发布后自动进入统一工作台的路由候选，不需要新菜单或新会话入口。
 - `agent-core` 与 `agent-tools` 的源码里不出现 `statistics` 之类的具体名字；统计相关字面量只存在于 `modules/agents/statistics`。
 - 子 Agent 只能以 **agent-as-tool** 的形式暴露给父 Agent，**最多一层委派**，不做多级编排。
 - 不引入 LangChain，不做知识库，不做 Supervisor 自主规划。
@@ -68,7 +68,7 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/agent/chat` | 发消息，SSE 返回 AI SDK UIMessageStream；响应头带 `x-agent-run-id`、`x-agent-session-id` |
+| POST | `/api/agent/chat` | 发消息，SSE 返回 AI SDK UIMessageStream；响应头带 `x-agent-run-id`、`x-agent-session-id`、`x-agent-key`、`x-agent-name` |
 | GET | `/api/agent/chat/:sessionId/stream?runId=` | 断线续流；已结束则回放终态后关闭 |
 | POST | `/api/agent/chat/:sessionId/stop` | 真正停止：置 Redis 停止标记 + abort 控制器，run 落 `stopped` |
 | GET | `/api/agent/session/list` | 会话列表 |
@@ -89,7 +89,11 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 
 ## 8. 前端
 
-`views/agent/workspace` 使用 `@ai-sdk/vue` 的 `useChat` + `DefaultChatTransport`：
+`views/agent/workspace` 是所有 Agent 的唯一会话入口，使用 `@ai-sdk/vue` 的 `useChat` + `DefaultChatTransport`：
+
+- 不按 Agent 拆页面；请求由后端 `router` 在已发布定义里选择，响应头回传 `x-agent-key/name` 供界面显示；
+- 新增 Agent 只新增定义并发布，工作台自动可见，不需要新增菜单、路由或会话入口；
+- 21801 的主模型、兜底模型从 21804 模型管理选择，工具白名单从 21802 工具注册表多选；
 
 - `data-stage` 驱动阶段条，`data-artifact` 触发图表/表格渲染；
 - 工具调用展示参数与结果，`needsApproval` 的工具走审批卡片，`addToolApprovalResponse` 回传；
@@ -102,7 +106,7 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 
 1. 迁移：`pnpm --filter @vben/api migration:run`（生产先备份，禁止 `DB_SYNCHRONIZE=true`）。
 2. 只读库账号：配置 `AGENT_DB_HOST/PORT/USER/PASSWORD/NAME`，账号只授 `SELECT`。
-3. 模型网关：配置 `AGENT_MODEL_API_KEY`，或在 21804 页面给模型填 key（加密存 `api_key_cipher`）。未配置时模型工厂按 `UNAVAILABLE` 降级，接口不会 500。
+3. 模型网关：配置 `AGENT_MODEL_API_KEY`，或在 21804 的「供应商与密钥」里填供应商密钥（加密存 `api_key_cipher`）。未配置时模型工厂按 `UNAVAILABLE` 降级，接口不会 500。
 4. Redis：`AGENT_*` 之外的 `REDIS_*` 与主应用共用。
 
 ## 10. 验收对照

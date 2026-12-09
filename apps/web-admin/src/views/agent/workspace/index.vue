@@ -24,6 +24,8 @@ const sessionsLoading = ref(false);
 
 const {
   addToolApprovalResponse,
+  agentKey,
+  agentName,
   busy,
   error,
   loading,
@@ -55,8 +57,11 @@ watch(status, (value, previous) => {
   if (value === 'ready' && previous !== 'ready') void loadSessions();
 });
 
-async function onSelect(id: string) {
-  await openSession(id);
+async function onSelect(session: AgentApi.Session) {
+  await openSession(session.id, {
+    agentKey: session.agentKey,
+    agentName: session.agentName,
+  });
 }
 
 function onCreate() {
@@ -88,9 +93,15 @@ function onApproval(payload: { approved: boolean; id: string }) {
         class="flex items-center justify-between border-b border-gray-200 bg-white px-4 py-3"
       >
         <div>
-          <h2 class="text-base font-medium text-gray-800">统计助手</h2>
+          <h2 class="text-base font-medium text-gray-800">
+            {{ agentName || 'Agent 工作台' }}
+          </h2>
           <p class="text-xs text-gray-400">
-            数据来自指标目录，只读查询；每个请求都有 traceId
+            {{
+              agentKey
+                ? `当前会话由 ${agentKey} 处理，所有 Agent 共用一个入口；每个请求都有 traceId`
+                : '所有已发布 Agent 共用一个入口，按问题自动选择；每个请求都有 traceId'
+            }}
           </p>
         </div>
         <Button v-if="error" size="small" @click="resume">重新连接</Button>
@@ -99,7 +110,7 @@ function onApproval(payload: { approved: boolean; id: string }) {
       <div class="flex-1 space-y-4 overflow-y-auto p-4">
         <Empty
           v-if="!messages.length && !loading"
-          description="问一个统计问题开始"
+          description="问一个业务问题开始，工作台会自动选择合适的 Agent"
         />
         <Spin v-if="loading" />
         <MessageItem
