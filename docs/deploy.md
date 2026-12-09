@@ -193,8 +193,8 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 
 ### 9.3 验证结果
 
-- `pnpm --filter @vben/api exec jest --runInBand`：32 个测试套件、196 个用例通过。
-- `pnpm exec playwright test --config=playwright.e2e.config.ts`：38 个 API E2E 通过。
+- `pnpm --filter @vben/api exec jest --runInBand`：32 个测试套件、201 个用例通过。
+- `pnpm exec playwright test --config=playwright.e2e.config.ts`：39 个 API E2E 通过。
 - `pnpm exec playwright test --config=playwright.ui.config.ts`：14 个浏览器 E2E 通过（用户、部门、字典、菜单、公告、任务、导入导出、参数、工作台、岗位、文件）。
 - `pnpm --filter @vben/api typecheck`、`pnpm --filter @vben/web-admin typecheck`：通过。
 - 本地 Playwright 打开 `http://127.0.0.1:4173/#/auth/login`：无 page error，登录页无角色下拉，默认值为 `vben / 123456`。

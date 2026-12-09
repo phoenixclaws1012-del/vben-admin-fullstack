@@ -77,6 +77,54 @@ describe('filesService', () => {
     expect(result).toMatchObject({ name: 'avatar.png' });
   });
 
+  it('按 URL 释放单引用头像时删除元信息与磁盘文件', async () => {
+    const { repo, service, storage } = createService();
+    const file = { id: 'f1', refCount: 1, storageKey: '2026/12/a.png' };
+    repo.findOne.mockResolvedValue(file);
+
+    const released = await service.releaseByUrl('/uploads/2026/12/a.png');
+
+    expect(released).toBe(true);
+    expect(repo.remove).toHaveBeenCalledWith(file);
+    expect(storage.remove).toHaveBeenCalledWith('2026/12/a.png');
+  });
+
+  it('按 URL 释放共享文件时只减引用，不删本体', async () => {
+    const { repo, service, storage } = createService();
+    const file = { id: 'f1', refCount: 2, storageKey: '2026/12/a.png' };
+    repo.findOne.mockResolvedValue(file);
+
+    await service.releaseByUrl('/uploads/2026/12/a.png');
+
+    expect(file.refCount).toBe(1);
+    expect(repo.save).toHaveBeenCalledWith(file);
+    expect(repo.remove).not.toHaveBeenCalled();
+    expect(storage.remove).not.toHaveBeenCalled();
+  });
+
+  it('同步正文图片时只对新增/移除的地址增减引用', async () => {
+    const { repo, service } = createService();
+    const execute = jest.fn(async () => ({}));
+    const where = jest.fn(() => ({ execute }));
+    const set = jest.fn(() => ({ where }));
+    const update = jest.fn(() => ({ set }));
+    repo.createQueryBuilder.mockReturnValue({ update });
+
+    await service.syncContentReferences(
+      '<img src="/uploads/old.png"><img src="/uploads/same.png">',
+      '<img src="/uploads/same.png"><img src="/uploads/new.png">',
+    );
+
+    expect(update).toHaveBeenCalledTimes(2);
+    expect(where).toHaveBeenNthCalledWith(1, 'url IN (:...urls)', {
+      urls: ['/uploads/old.png'],
+    });
+    expect(where).toHaveBeenNthCalledWith(2, 'url IN (:...urls)', {
+      urls: ['/uploads/new.png'],
+    });
+    expect(set).toHaveBeenCalledTimes(2);
+  });
+
   it('没有文件时拒绝上传', async () => {
     const { service } = createService();
     await expect(service.upload(undefined, {} as any)).rejects.toBeInstanceOf(

@@ -1,9 +1,7 @@
 import type { AuthUser } from '../../common/current-user.decorator';
 
-import { randomUUID } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
 import { unlink } from 'node:fs/promises';
-import { extname, join } from 'node:path';
+import { join } from 'node:path';
 
 import {
   BadRequestException,
@@ -23,10 +21,11 @@ import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
-import { diskStorage } from 'multer';
+import { memoryStorage } from 'multer';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Public, SkipWrap } from '../../common/decorators';
+import { FilesService } from '../files/files.service';
 import { AuthService } from './auth.service';
 import { CaptchaService } from './captcha.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -34,21 +33,6 @@ import { LoginDto } from './dto/login.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 
 const REFRESH_COOKIE = 'jwt';
-
-/** 头像保存目录，位于 API 工作目录下的 uploads/avatars */
-const AVATAR_DIR = join(process.cwd(), 'uploads', 'avatars');
-mkdirSync(AVATAR_DIR, { recursive: true });
-
-/** 头像上传存储：随机文件名，保留原扩展名 */
-const avatarStorage = diskStorage({
-  destination: AVATAR_DIR,
-  filename: (_request, file, callback) => {
-    callback(
-      null,
-      `${Date.now()}-${randomUUID()}${extname(file.originalname).toLowerCase()}`,
-    );
-  },
-});
 
 /**
  * 认证接口：登录、刷新令牌、登出与权限码。
@@ -175,7 +159,10 @@ export class AuthController {
 @ApiTags('认证')
 @Controller('user')
 export class UserInfoController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly files: FilesService,
+  ) {}
 
   /** 查询当前登录用户信息 */
   @ApiOperation({ summary: '查询当前登录用户信息' })
@@ -208,7 +195,7 @@ export class UserInfoController {
         callback(null, true);
       },
       limits: { fileSize: 2 * 1024 * 1024 },
-      storage: avatarStorage,
+      storage: memoryStorage(),
     }),
   )
   async uploadAvatar(
@@ -217,14 +204,25 @@ export class UserInfoController {
   ) {
     if (!file) throw new BadRequestException('请选择图片文件');
     const previous = await this.auth.getProfile(user.id);
-    const result = await this.auth.updateAvatar(
-      user.id,
-      `/uploads/avatars/${file.filename}`,
-    );
-    // 清理旧头像，避免上传目录无限增长
-    if (previous.avatar?.startsWith('/uploads/avatars/')) {
-      await unlink(join(process.cwd(), previous.avatar)).catch(() => {});
+    // 头像固定为单引用，登记进 sys_file 后由引用计数保护，清理任务不会误删
+    const saved = await this.files.upload(file, user, 'avatar', {
+      allowedExts: ['jpg', 'jpeg', 'png', 'webp'],
+      maxSizeMb: 2,
+    });
+    await this.files.adjustReference(saved.id, 1);
+    try {
+      const result = await this.auth.updateAvatar(user.id, saved.url);
+      if (previous.avatar && previous.avatar !== saved.url) {
+        const released = await this.files.releaseByUrl(previous.avatar);
+        // 兼容历史 /uploads/avatars 目录下的未登记头像
+        if (!released && previous.avatar.startsWith('/uploads/avatars/')) {
+          await unlink(join(process.cwd(), previous.avatar)).catch(() => {});
+        }
+      }
+      return result;
+    } catch (error) {
+      await this.files.releaseByUrl(saved.url);
+      throw error;
     }
-    return result;
   }
 }

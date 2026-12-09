@@ -48,8 +48,16 @@ describe('noticeService 正文清洗', () => {
         id: 'notice-1',
       })),
     };
-    const service = new NoticeService(notices as any, {} as any, {} as any);
-    return { notices, service };
+    const files = {
+      syncContentReferences: jest.fn(async () => {}),
+    };
+    const service = new NoticeService(
+      notices as any,
+      {} as any,
+      {} as any,
+      files as any,
+    );
+    return { files, notices, service };
   }
 
   it('创建时剔除脚本，保留排版标签', async () => {

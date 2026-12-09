@@ -1373,6 +1373,81 @@ test('岗位：编码唯一、创建后不可改编码、占用岗位禁止删�
   }
 });
 
+test('富文本上传登记 sys_file，公告正文图片自动绑定与释放', async ({
+  request,
+}) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const stamp = Date.now();
+  const fileName = `e2e_notice_ref_${stamp}.png`;
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  let fileId = '';
+  let noticeId = '';
+
+  try {
+    const uploaded = await request.post('/api/upload', {
+      headers,
+      multipart: {
+        bizType: 'attachment',
+        file: { buffer: png, mimeType: 'image/png', name: fileName },
+      },
+    });
+    expect(uploaded.ok()).toBeTruthy();
+    const uploadedBody = await uploaded.json();
+    fileId = uploadedBody.data.id;
+    const url = uploadedBody.data.url;
+    expect(fileId).toBeTruthy();
+    expect(url).toContain('/uploads/');
+
+    const listed = await request.get(
+      `/api/system/file/list?page=1&pageSize=10&name=${fileName}`,
+      { headers },
+    );
+    const listedBody = await listed.json();
+    expect(listedBody.data.total).toBe(1);
+    expect(listedBody.data.items[0].refCount).toBe(0);
+
+    const created = await request.post('/api/system/notice', {
+      data: {
+        content: `<p>引用图片</p><img src="${url}">`,
+        title: `E2E图片公告${stamp}`,
+      },
+      headers,
+    });
+    expect(created.ok()).toBeTruthy();
+    const createdBody = await created.json();
+    noticeId = createdBody.data.id;
+
+    const bound = await request.get(
+      `/api/system/file/list?page=1&pageSize=10&name=${fileName}`,
+      { headers },
+    );
+    const boundBody = await bound.json();
+    expect(boundBody.data.items[0].refCount).toBe(1);
+
+    const updated = await request.put(`/api/system/notice/${noticeId}`, {
+      data: { content: '<p>图片已移除</p>' },
+      headers,
+    });
+    expect(updated.ok()).toBeTruthy();
+    const released = await request.get(
+      `/api/system/file/list?page=1&pageSize=10&name=${fileName}`,
+      { headers },
+    );
+    const releasedBody = await released.json();
+    expect(releasedBody.data.items[0].refCount).toBe(0);
+  } finally {
+    if (noticeId) {
+      await request.delete(`/api/system/notice/${noticeId}`, { headers });
+    }
+    if (fileId) {
+      await request.delete(`/api/system/file/${fileId}`, { headers });
+    }
+  }
+});
+
 test('文件管理：上传记录元信息、引用保护、删除与非法类型拒绝', async ({
   request,
 }) => {

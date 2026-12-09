@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { DeptEntity } from '../depts/dept.entity';
+import { FilesModule } from '../files/files.module';
 import { NoticeReadEntity } from './notice-read.entity';
 import { NoticeController } from './notice.controller';
 import { NoticeEntity } from './notice.entity';
@@ -12,6 +13,7 @@ import { NoticeService } from './notice.service';
   imports: [
     TypeOrmModule.forFeature([NoticeEntity, NoticeReadEntity, DeptEntity]),
     DataScopeModule,
+    FilesModule,
   ],
   controllers: [NoticeController],
   exports: [NoticeService],

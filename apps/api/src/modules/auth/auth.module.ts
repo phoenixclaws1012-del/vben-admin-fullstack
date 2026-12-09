@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 
 import { SystemConfigModule } from '../config/config.module';
+import { FilesModule } from '../files/files.module';
 import { LogModule } from '../log/log.module';
 import { MenuModule } from '../menu/menu.module';
 import { UsersModule } from '../users/users.module';
@@ -18,6 +19,7 @@ import { SessionService } from './session.service';
     JwtModule.register({}),
     UsersModule,
     MenuModule,
+    FilesModule,
     LogModule,
     SystemConfigModule,
   ],

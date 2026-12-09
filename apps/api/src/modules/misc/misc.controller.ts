@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
-import { extname, join } from 'node:path';
+import type { AuthUser } from '../../common/current-user.decorator';
 
 import {
+  Body,
   Controller,
   Get,
   Header,
@@ -14,16 +14,21 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
-import { diskStorage } from 'multer';
+import { memoryStorage } from 'multer';
 
+import { CurrentUser } from '../../common/current-user.decorator';
 import { Public, SkipWrap } from '../../common/decorators';
+import { FilesService } from '../files/files.service';
 
 /**
  * 杂项接口：健康检查、状态码调试、测试接口、大整数演示与文件上传。
  */
 @Controller()
 export class MiscController {
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    private readonly files: FilesService,
+  ) {}
 
   /** 返回包含超大整数的原始 JSON 文本，用于演示精度处理 */
   @Get('demo/bigint')
@@ -84,27 +89,36 @@ export class MiscController {
   }
 
   /**
-   * 上传文件到本地 uploads 目录，返回可访问 URL。
+   * 上传文件并登记到 `sys_file`，返回可访问 URL。
+   *
+   * 富文本编辑器等通用上传都走这里，`bizType` 默认按附件记录；
+   * 返回绝对 URL 以兼容编辑器回显，元信息里仍保存站内相对路径。
    */
   @Post('upload')
   @UseInterceptors(
     FileInterceptor('file', {
-      storage: diskStorage({
-        destination: join(process.cwd(), 'uploads'),
-        filename: (_req, file, callback) => {
-          const ext = extname(file.originalname || '');
-          callback(null, `${randomUUID()}${ext}`);
-        },
-      }),
       limits: { fileSize: 20 * 1024 * 1024 },
+      storage: memoryStorage(),
     }),
   )
-  upload(@UploadedFile() file: Express.Multer.File) {
-    const base = this.config.get('PUBLIC_BASE_URL', 'http://localhost:5320');
+  async upload(
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @CurrentUser() user: AuthUser,
+    @Body('bizType') bizType?: string,
+  ) {
+    const saved = await this.files.upload(
+      file,
+      user,
+      bizType?.trim() || 'attachment',
+    );
+    const base = String(
+      this.config.get('PUBLIC_BASE_URL', 'http://localhost:5320'),
+    ).replace(/\/$/, '');
     return {
-      url: file ? `${base}/uploads/${file.filename}` : '',
-      name: file?.originalname,
-      size: file?.size,
+      id: saved.id,
+      name: saved.name,
+      size: saved.size,
+      url: `${base}${saved.url}`,
     };
   }
 }

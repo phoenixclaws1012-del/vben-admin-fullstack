@@ -6,8 +6,8 @@
 
 | 层级 | 位置 | 数量（2026-12-09） | 覆盖内容 |
 | --- | --- | --- | --- |
-| 后端单测 | `apps/api/src/**/*.spec.ts` | 32 个套件 / 196 个用例 | 登录、验证码、权限、数据范围、用户、角色、菜单、部门、岗位、字典、参数、文件、日志、公告、任务、缓存、监控、导入导出、CSV、工作台、富文本 |
-| API E2E | `tests/e2e/api.spec.ts`、`tests/e2e/data-scope.spec.ts` | 38 个用例 | 健康检查、登录日志、用户 CRUD 与导入导出、角色、菜单分组、数据权限矩阵、参数加密、任务与失败重导、岗位约束、文件上传与引用保护 |
+| 后端单测 | `apps/api/src/**/*.spec.ts` | 32 个套件 / 201 个用例 | 登录、验证码、权限、数据范围、用户、角色、菜单、部门、岗位、字典、参数、文件、日志、公告、任务、缓存、监控、导入导出、CSV、工作台、富文本 |
+| API E2E | `tests/e2e/api.spec.ts`、`tests/e2e/data-scope.spec.ts` | 39 个用例 | 健康检查、登录日志、用户 CRUD 与导入导出、角色、菜单分组、数据权限矩阵、参数加密、任务与失败重导、岗位约束、文件上传与引用保护 |
 | 浏览器 E2E | `tests/e2e-ui/*.spec.ts`（4 个文件） | 13 个用例 | 登录→用户 CRUD→操作历史、部门/字典/菜单/公告/任务/导入导出/参数、工作台与运营概况、岗位 CRUD、文件上传与删除 |
 
 浏览器 E2E 里 `ui.spec.ts` 是一条完整业务链路，其余按模块拆分；共同覆盖真实登录页、真实 API 与真实前端。
@@ -30,7 +30,7 @@ pnpm --filter @vben/api migration:run
 pnpm -F @vben/api exec jest --runInBand
 ```
 
-预期：32 个套件、196 个用例全部通过。单测不依赖正在运行的 API，但部分用例需要测试数据库配置。
+预期：32 个套件、201 个用例全部通过。单测不依赖正在运行的 API，但部分用例需要测试数据库配置。
 
 ## 4. API E2E
 
@@ -104,7 +104,7 @@ pnpm exec playwright test --config=playwright.ui.config.ts
 3. Jest 单测。
 4. 构建 API 与 Web。
 5. 启动 API，等待 `/api/health` 返回 200。
-6. 运行 38 个 API E2E。
+6. 运行 39 个 API E2E。
 7. 安装 Chromium 及其系统依赖。
 8. 运行浏览器 E2E；`CI=true` 时由 Playwright 自动启动 Vite，端口 5777。
 9. 失败时上传 `test-results/` 和 API 日志。
@@ -134,7 +134,7 @@ curl -s 'http://127.0.0.1:5320/api/system/user/list?page=1&pageSize=50&username=
 2026-12-09 本地复跑：
 
 ```text
-Jest：32 suites / 196 tests passed
+Jest：32 suites / 201 tests passed
 API E2E：36/36 passed
 浏览器 E2E：13/13 passed（约 1.5 分钟）
 ```

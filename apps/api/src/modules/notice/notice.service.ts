@@ -22,6 +22,7 @@ import {
   sanitizeRichText,
 } from '../../common/rich-text.util';
 import { DeptEntity } from '../depts/dept.entity';
+import { FilesService } from '../files/files.service';
 import { CreateNoticeDto } from './dto/create-notice.dto';
 import { MyNoticeListQueryDto } from './dto/my-notice-list-query.dto';
 import { NoticeListQueryDto } from './dto/notice-list-query.dto';
@@ -79,6 +80,7 @@ export class NoticeService {
     private readonly reads: Repository<NoticeReadEntity>,
     @InjectRepository(DeptEntity)
     private readonly depts: Repository<DeptEntity>,
+    private readonly files: FilesService,
   ) {}
 
   /**
@@ -87,8 +89,9 @@ export class NoticeService {
    * @param dto 创建入参
    */
   async create(dto: CreateNoticeDto) {
+    const content = normalizeContent(dto.content);
     const entity = this.notices.create({
-      content: normalizeContent(dto.content),
+      content,
       deptId: normalizeDeptId(dto.deptId),
       includeChild: dto.includeChild ?? false,
       remark: dto.remark ?? null,
@@ -97,6 +100,8 @@ export class NoticeService {
       type: dto.type ?? 1,
     });
     const saved = await this.notices.save(entity);
+    // 正文图片登记在 sys_file，发布前先加引用，避免被临时文件清理误删
+    await this.files.syncContentReferences('', content);
     return { id: saved.id };
   }
 
@@ -253,6 +258,8 @@ export class NoticeService {
     const notice = await this.getOrFail(id);
     await this.reads.delete({ noticeId: notice.id });
     await this.notices.delete({ id: notice.id });
+    // 通知删除后释放正文图片引用，文件交给清理任务按保留期回收
+    await this.files.syncContentReferences(notice.content, '');
     return { id: notice.id };
   }
 
@@ -281,6 +288,7 @@ export class NoticeService {
     const notice = await this.getOrFail(id);
     if (notice.status === 1)
       throw new BadRequestException('已发布的通知不能修改，请先撤回');
+    const beforeContent = notice.content;
     if (dto.title !== undefined) notice.title = dto.title.trim();
     if (dto.type !== undefined) notice.type = dto.type;
     if (dto.content !== undefined)
@@ -289,6 +297,8 @@ export class NoticeService {
     if (dto.remark !== undefined) notice.remark = dto.remark;
     if (dto.deptId !== undefined) notice.deptId = normalizeDeptId(dto.deptId);
     await this.notices.save(notice);
+    // 只对新增/移除的图片做增减，重复保存同一内容不会重复计数
+    await this.files.syncContentReferences(beforeContent, notice.content);
     return { id: notice.id };
   }
 

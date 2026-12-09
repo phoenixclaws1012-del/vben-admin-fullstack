@@ -15,6 +15,7 @@ import { firstInt, firstString } from '../../common/query.util';
 import { SystemConfigService } from '../config/config.service';
 import { FileListQueryDto } from './dto/file-list-query.dto';
 import { FileStorageService } from './file-storage.service';
+import { extractFileUrls, normalizeFileUrl } from './file-url.util';
 import { FileEntity } from './file.entity';
 
 /** 扩展名到 MIME 的映射，未知类型回退为二进制流 */
@@ -134,6 +135,29 @@ export class FilesService {
   }
 
   /**
+   * 按 URL 释放一个引用。
+   *
+   * 头像等单引用业务用它替换旧文件：引用数为 1 时直接删除元信息与磁盘文件；
+   * 大于 1 时只减计数，避免影响其他业务。未登记的历史文件返回 false。
+   *
+   * @param rawUrl 文件 URL
+   */
+  async releaseByUrl(rawUrl: string) {
+    const url = normalizeFileUrl(rawUrl);
+    if (!url) return false;
+    const file = await this.repo.findOne({ where: { url } });
+    if (!file) return false;
+    if (file.refCount <= 1) {
+      await this.repo.remove(file);
+      await this.storage.remove(file.storageKey);
+    } else {
+      file.refCount -= 1;
+      await this.repo.save(file);
+    }
+    return true;
+  }
+
+  /**
    * 删除文件；仍被业务引用时拒绝。
    *
    * @param id 文件 ID
@@ -151,6 +175,27 @@ export class FilesService {
   }
 
   /**
+   * 同步富文本内容中的图片引用。
+   *
+   * 只对新增/移除的地址做原子增减，重复保存同一内容不会重复计数；
+   * 未登记的外部图片不影响任何行。
+   *
+   * @param before 修改前的内容
+   * @param after 修改后的内容
+   */
+  async syncContentReferences(
+    before: null | string | undefined,
+    after: null | string | undefined,
+  ) {
+    const oldUrls = new Set(extractFileUrls(before));
+    const newUrls = new Set(extractFileUrls(after));
+    const added = [...newUrls].filter((url) => !oldUrls.has(url));
+    const removed = [...oldUrls].filter((url) => !newUrls.has(url));
+    if (removed.length > 0) await this.adjustUrlCounts(removed, -1);
+    if (added.length > 0) await this.adjustUrlCounts(added, 1);
+  }
+
+  /**
    * 上传文件。
    *
    * @param file multer 解析出的文件
@@ -161,12 +206,15 @@ export class FilesService {
     file: Express.Multer.File | undefined,
     user: AuthUser,
     bizType = 'common',
+    options: { allowedExts?: string[]; maxSizeMb?: number } = {},
   ) {
     if (!file?.buffer?.length) {
       throw new BadRequestException('请选择要上传的文件');
     }
 
-    const maxSizeMb = await this.config.getNumber('upload.maxSizeMb', 10);
+    const maxSizeMb =
+      options.maxSizeMb ??
+      (await this.config.getNumber('upload.maxSizeMb', 10));
     const maxBytes = Math.max(1, maxSizeMb) * 1024 * 1024;
     if (file.size > maxBytes) {
       throw new PayloadTooLargeException(`文件大小不能超过 ${maxSizeMb} MB`);
@@ -174,7 +222,7 @@ export class FilesService {
 
     const name = this.normalizeName(file.originalname);
     const ext = this.extension(name);
-    const allowed = await this.allowedExtensions();
+    const allowed = options.allowedExts ?? (await this.allowedExtensions());
     if (!allowed.includes(ext)) {
       throw new BadRequestException(
         `不支持的文件类型，仅允许：${allowed.join('、')}`,
@@ -205,6 +253,24 @@ export class FilesService {
       await this.storage.remove(key);
       throw error;
     }
+  }
+
+  /**
+   * 批量调整 URL 的引用计数。
+   *
+   * @param urls 站内文件路径
+   * @param delta +1 绑定、-1 解绑
+   */
+  private async adjustUrlCounts(urls: string[], delta: number) {
+    if (urls.length === 0) return;
+    await this.repo
+      .createQueryBuilder()
+      .update(FileEntity)
+      .set({
+        refCount: () => `GREATEST(0, ref_count + ${delta > 0 ? 1 : -1})`,
+      })
+      .where('url IN (:...urls)', { urls })
+      .execute();
   }
 
   /** 读取允许上传的扩展名列表 */
