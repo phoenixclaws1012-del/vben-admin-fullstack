@@ -53,7 +53,6 @@ const [ProviderListModal, providerListModalApi] = useVbenModal({
 });
 
 const columns = [
-  { field: 'key', minWidth: 120, title: 'Key' },
   { field: 'providerCode', minWidth: 110, title: '供应商' },
   { field: 'modelId', minWidth: 130, title: '模型名' },
   {

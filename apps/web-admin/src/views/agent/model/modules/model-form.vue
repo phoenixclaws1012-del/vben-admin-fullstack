@@ -4,7 +4,7 @@ import type { AgentApi } from '#/api/agent';
 
 import { computed, ref } from 'vue';
 
-import { useVbenModal, z } from '@vben/common-ui';
+import { useVbenModal } from '@vben/common-ui';
 
 import { useVbenForm } from '#/adapter/form';
 import { createModel, getProviderList, updateModel } from '#/api/agent';
@@ -16,7 +16,6 @@ const emit = defineEmits<{
 
 type ModelFormValues = Omit<AgentApi.ModelInput, 'capabilities' | 'key'> & {
   capabilities?: string[];
-  key?: string;
 };
 
 const capabilityOptions = [
@@ -38,22 +37,6 @@ const getTitle = computed(() => (formData.value ? '编辑模型' : '新增模型
 
 const schema: VbenFormSchema[] = [
   {
-    component: 'Input',
-    componentProps: {
-      maxlength: 64,
-      placeholder: '留空自动生成，例如 zai-org-glm-5.3-flash',
-    },
-    fieldName: 'key',
-    help: '内部引用名，留空会按供应商模型名自动生成',
-    label: '模型 Key',
-    rules: z
-      .string()
-      .refine(
-        (value) => !value || /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,63}$/.test(value),
-        '只能由字母、数字、点、下划线、斜杠和连字符组成',
-      ),
-  },
-  {
     component: 'Select',
     componentProps: {
       options: providerOptions,
@@ -71,19 +54,6 @@ const schema: VbenFormSchema[] = [
     fieldName: 'modelId',
     label: '供应商模型名',
     rules: 'required',
-  },
-  {
-    component: 'RadioGroup',
-    componentProps: {
-      buttonStyle: 'solid',
-      options: [
-        { label: '启用', value: 1 },
-        { label: '停用', value: 0 },
-      ],
-    },
-    defaultValue: 1,
-    fieldName: 'status',
-    label: '状态',
   },
   {
     component: 'InputNumber',
@@ -110,6 +80,19 @@ const schema: VbenFormSchema[] = [
     help: '单位 K，1K = 1024 tokens；1M 填 1024',
     label: '最大输出（K）',
     rules: 'required',
+  },
+  {
+    component: 'RadioGroup',
+    componentProps: {
+      buttonStyle: 'solid',
+      options: [
+        { label: '启用', value: 1 },
+        { label: '停用', value: 0 },
+      ],
+    },
+    defaultValue: 1,
+    fieldName: 'status',
+    label: '状态',
   },
   {
     component: 'InputNumber',
@@ -169,7 +152,7 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
       message.warning('请选择供应商');
       return;
     }
-    const { capabilities: selected, key, ...rest } = values;
+    const { capabilities: selected, ...rest } = values;
     const capabilities = Object.fromEntries(
       capabilityOptions.map((item) => [
         item.value,
@@ -196,15 +179,8 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
 
     modalApi.lock();
     try {
-      if (formData.value) {
-        await updateModel(formData.value.id, payload);
-      } else {
-        const trimmedKey = key?.trim();
-        await createModel({
-          ...payload,
-          ...(trimmedKey ? { key: trimmedKey } : {}),
-        });
-      }
+      const id = formData.value?.id;
+      await (id ? updateModel(id, payload) : createModel(payload));
       modalApi.close();
       emit('success');
     } finally {
@@ -232,10 +208,6 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
         },
         fieldName: 'providerId',
       },
-      {
-        componentProps: { disabled: Boolean(data) },
-        fieldName: 'key',
-      },
     ]);
 
     if (data) {
@@ -244,7 +216,6 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
           .filter(([, enabled]) => enabled)
           .map(([key]) => key),
         contextWindow: Number((data.contextWindow / 1024).toFixed(2)),
-        key: data.key,
         maxOutput: Number((data.maxOutput / 1024).toFixed(2)),
         modelId: data.modelId,
         priceCachedIn: data.priceCachedIn ?? 0,
