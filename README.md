@@ -226,7 +226,7 @@ pnpm package:2c2g
 
 - [部署说明](./docs/deploy.md)
 - [2C2G 部署与打包](./scripts/deploy/2c2g/README.md)
-- [生产加固执行记录](./docs/生产加固执行记录.md)
+- [生产加固执行记录](https://my.feishu.cn/docx/CGscdQk8uo7FvZxbBJac3x6Qntf)
 
 生产环境至少要做：替换数据库/Redis/JWT 密钥、`COOKIE_SECURE=true`、HTTPS、限制 CORS 来源、关闭 Swagger、配置备份与监控。
 
@@ -234,14 +234,14 @@ pnpm package:2c2g
 
 | 文档 | 内容 |
 | --- | --- |
-| [系统管理模块实现进度](./docs/系统管理模块实现进度.md) | 按模块的完成度、复评分与 P0/P1/P2 待办 |
+| [系统管理模块实现进度](https://my.feishu.cn/docx/Ugckda021oHUbRxnOHGc5Wc7nYg) | 按模块的完成度、复评分与 P0/P1/P2 待办 |
 | [系统管理接口](./docs/api/system.md) | 认证、用户、角色、菜单、部门、字典、日志的接口与参数 |
 | [权限码与角色](./docs/permissions.md) | 权限码清单、种子角色矩阵、新增权限的完整流程 |
 | [数据权限](./docs/data-scope.md) | 五档数据范围、多角色合并规则与示例 |
 | [数据库迁移与初始化](./docs/migrations.md) | 迁移列表、新库/旧库升级、种子数据、回滚 |
 | [测试说明](./docs/testing.md) | 单测、API E2E、浏览器 E2E 的运行与排查 |
 | [生产部署说明](./docs/deploy.md) | 环境变量、启动顺序、CORS/Cookie、上线检查 |
-| [模块问题修复记录](./docs/模块问题修复记录.md) | 已修复问题与验证方式 |
+| [模块问题修复记录](https://my.feishu.cn/docx/EVMMd0ZWdopJaIx6QIMcRlmtnDg) | 已修复问题与验证方式 |
 
 ## 已知限制
 
@@ -250,7 +250,7 @@ pnpm package:2c2g
 - 数据权限每次请求实时查询角色与部门，没有缓存，也没有抽成通用装饰器供新业务复用。
 - 演示部署是单机 IP + HTTP，HTTPS、备份、监控尚未在服务器落地。
 
-这些限制在 [实现进度文档](./docs/系统管理模块实现进度.md) 中有更完整的说明，也是后续迭代的主要方向。
+这些限制在 [实现进度文档](https://my.feishu.cn/docx/Ugckda021oHUbRxnOHGc5Wc7nYg) 中有更完整的说明，也是后续迭代的主要方向。
 
 ## License
 
