@@ -66,6 +66,16 @@ export function getDefinitionList() {
   return requestClient.get<AgentApi.Definition[]>('/agent/definition/list');
 }
 
+/** 新增定义 */
+export function createDefinition(
+  data: Partial<AgentApi.Definition> & {
+    key: string;
+    tools?: string[];
+  },
+) {
+  return requestClient.post<AgentApi.Definition>('/agent/definition', data);
+}
+
 /** 更新定义 */
 export function updateDefinition(
   id: string,

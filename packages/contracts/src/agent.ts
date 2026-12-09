@@ -278,6 +278,8 @@ export interface AgentSession {
   title: string;
   /** 命中的 Agent key */
   agentKey: string;
+  /** 命中的 Agent 名称，列表回填 */
+  agentName?: string;
   /** 命中的 Agent 版本 */
   agentVersion: number;
   /** 最近活跃时间 */

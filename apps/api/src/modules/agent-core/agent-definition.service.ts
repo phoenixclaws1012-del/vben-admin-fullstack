@@ -2,7 +2,7 @@ import type { AgentDefinition } from '@vben/contracts';
 
 import type { AuthUser } from '../../common/current-user.decorator';
 
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -20,6 +20,46 @@ export class AgentDefinitionService {
     @InjectRepository(AgentDefinitionEntity)
     private readonly repo: Repository<AgentDefinitionEntity>,
   ) {}
+
+  /**
+   * 新增一个 Agent 定义，初始为草稿。
+   *
+   * @param input 配置
+   */
+  async create(input: {
+    description: string;
+    fallbackModel?: null | string;
+    key: string;
+    maxSteps?: number;
+    model: string;
+    name: string;
+    permissionScope?: string;
+    routingKeywords?: string[];
+    systemPrompt: string;
+    timeoutMs?: number;
+    tokenBudget?: number;
+    toolKeys?: string[];
+  }): Promise<AgentDefinitionEntity> {
+    const exists = await this.repo.findOne({ where: { key: input.key } });
+    if (exists) {
+      throw new ConflictException(`Agent ${input.key} 已存在`);
+    }
+    return this.repo.save(
+      this.repo.create({
+        ...input,
+        fallbackModel: input.fallbackModel ?? null,
+        knowledgeDomains: [],
+        maxSteps: input.maxSteps ?? 5,
+        permissionScope: input.permissionScope ?? 'all',
+        routingKeywords: input.routingKeywords ?? [],
+        status: 'draft',
+        timeoutMs: input.timeoutMs ?? 90_000,
+        tokenBudget: input.tokenBudget ?? 8000,
+        toolKeys: input.toolKeys ?? [],
+        version: 1,
+      }),
+    );
+  }
 
   /**
    * 按 ID 取一条。

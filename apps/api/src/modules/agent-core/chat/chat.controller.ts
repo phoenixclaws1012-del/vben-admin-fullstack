@@ -19,6 +19,7 @@ import { pipeUIMessageStreamToResponse } from 'ai';
 import { CurrentUser } from '../../../common/current-user.decorator';
 import { Permissions, ScopedList, SkipWrap } from '../../../common/decorators';
 import { DataScopeGuard } from '../../data-scope/data-scope.guard';
+import { AgentDefinitionService } from '../agent-definition.service';
 import { AgentSessionService } from '../session/agent-session.service';
 import { AgentChatService } from './chat.service';
 import {
@@ -40,6 +41,7 @@ import {
 export class AgentChatController {
   constructor(
     private readonly chat: AgentChatService,
+    private readonly definitions: AgentDefinitionService,
     private readonly sessions: AgentSessionService,
   ) {}
 
@@ -68,9 +70,16 @@ export class AgentChatController {
       pageSize,
       query.keyword,
     );
+    const names = new Map<string, string>();
+    for (const definition of await this.definitions.listAll()) {
+      if (!names.has(definition.key)) {
+        names.set(definition.key, definition.name);
+      }
+    }
     return {
       items: items.map((item) => ({
         agentKey: item.agentKey,
+        agentName: names.get(item.agentKey) ?? item.agentKey,
         agentVersion: item.agentVersion,
         createTime: item.createdAt.toISOString(),
         id: item.id,
@@ -135,6 +144,8 @@ export class AgentChatController {
       if (!response.writableEnded) abort.abort();
     });
     const result = await this.chat.stream(user, dto, abort.signal);
+    response.setHeader('x-agent-key', result.agentKey);
+    response.setHeader('x-agent-name', encodeURIComponent(result.agentName));
     response.setHeader('x-agent-run-id', result.runId);
     response.setHeader('x-agent-session-id', result.sessionId);
     await pipeUIMessageStreamToResponse({

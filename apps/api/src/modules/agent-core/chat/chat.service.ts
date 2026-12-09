@@ -176,6 +176,8 @@ export class AgentChatService {
     dto: AgentChatDto,
     signal: AbortSignal,
   ): Promise<{
+    agentKey: string;
+    agentName: string;
     runId: string;
     sessionId: string;
     stream: ReadableStream<unknown>;
@@ -332,7 +334,13 @@ export class AgentChatService {
         originalMessages: (dto.messages ?? []) as unknown as AgentUIMessage[],
       });
 
-      return { runId, sessionId: session.id, stream };
+      return {
+        agentKey: definition.key,
+        agentName: definition.name,
+        runId,
+        sessionId: session.id,
+        stream,
+      };
     } catch (error) {
       await this.sessions.unlock(session.id);
       throw error;

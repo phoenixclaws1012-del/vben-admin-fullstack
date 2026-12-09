@@ -16,6 +16,7 @@ import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { AgentConfigService } from './agent-config.service';
 import { AgentDefinitionService } from './agent-definition.service';
 import {
+  CreateAgentDefinitionDto,
   CreateAgentModelDto,
   CreateAgentModelProviderDto,
   UpdateAgentDefinitionDto,
@@ -40,6 +41,20 @@ export class AgentConfigController {
     private readonly configService: AgentConfigService,
     private readonly metrics: MetricCatalogService,
   ) {}
+
+  /** 新增 Agent 定义 */
+  @ApiOperation({ summary: '新增 Agent 定义' })
+  @Permissions('Agent:Definition:Edit')
+  @Post('definition')
+  async createDefinition(@Body() body: CreateAgentDefinitionDto) {
+    const { tools, ...rest } = body;
+    const created = await this.definitions.create({
+      ...rest,
+      fallbackModel: body.fallbackModel ?? null,
+      toolKeys: tools ?? [],
+    });
+    return this.definitions.toDto(created);
+  }
 
   /** 新增指标 */
   @ApiOperation({ summary: '新增指标' })

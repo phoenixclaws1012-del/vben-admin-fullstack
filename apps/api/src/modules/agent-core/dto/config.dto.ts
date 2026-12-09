@@ -92,6 +92,90 @@ export class UpdateAgentDefinitionDto {
   tools?: string[];
 }
 
+/** 新增 Agent 定义 */
+export class CreateAgentDefinitionDto {
+  /** 路由描述 */
+  @ApiProperty()
+  @IsString()
+  description!: string;
+
+  /** 兜底模型 key */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  fallbackModel?: string;
+
+  /** 全局唯一 key */
+  @ApiProperty()
+  @IsString()
+  @Matches(/^[a-z][a-z0-9_-]{1,63}$/, {
+    message: 'key 只能由小写字母、数字、下划线和连字符组成',
+  })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  key!: string;
+
+  /** 步数上限 */
+  @ApiPropertyOptional({ maximum: 10, minimum: 1 })
+  @IsInt()
+  @IsOptional()
+  @Max(10)
+  @Min(1)
+  maxSteps?: number;
+
+  /** 主模型 key */
+  @ApiProperty()
+  @IsString()
+  model!: string;
+
+  /** 展示名 */
+  @ApiProperty()
+  @IsString()
+  name!: string;
+
+  /** 可见范围 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  permissionScope?: string;
+
+  /** 路由关键词 */
+  @ApiPropertyOptional({ type: [String] })
+  @IsArray()
+  @IsOptional()
+  @IsString({ each: true })
+  routingKeywords?: string[];
+
+  /** 系统提示词 */
+  @ApiProperty()
+  @IsString()
+  systemPrompt!: string;
+
+  /** 超时毫秒 */
+  @ApiPropertyOptional({ maximum: 120_000, minimum: 1000 })
+  @IsInt()
+  @IsOptional()
+  @Max(120_000)
+  @Min(1000)
+  timeoutMs?: number;
+
+  /** 上下文预算 */
+  @ApiPropertyOptional({ maximum: 16_000, minimum: 2000 })
+  @IsInt()
+  @IsOptional()
+  @Max(16_000)
+  @Min(2000)
+  tokenBudget?: number;
+
+  /** 工具白名单 */
+  @ApiPropertyOptional({ type: [String] })
+  @IsArray()
+  @IsOptional()
+  @IsString({ each: true })
+  tools?: string[];
+}
+
 /** 更新工具 */
 export class UpdateAgentToolDto {
   /** 工具说明 */
