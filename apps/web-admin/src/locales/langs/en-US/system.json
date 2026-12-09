@@ -25,6 +25,9 @@
     "passwordRequired": "Please set an initial password",
     "roles": "Roles",
     "rolesPlaceholder": "Select roles",
+    "posts": "Posts",
+    "postsPlaceholder": "Select posts",
+    "postsHelp": "Posts are for organization profile only and do not affect permissions",
     "export": "Export",
     "exportSuccess": "Exported successfully",
     "import": "Import",
@@ -545,6 +548,23 @@
     "refresh": "Refresh",
     "title": "Online Users",
     "username": "Account"
+  },
+  "post": {
+    "title": "Post Management",
+    "list": "Post List",
+    "name": "Post",
+    "postName": "Post Name",
+    "code": "Post Code",
+    "codeHelp": "Globally unique and cannot be changed after creation; lowercase English is recommended",
+    "codeFormat": "Post code must start with a letter and can contain letters, numbers, underscores and hyphens",
+    "memberCount": "Members",
+    "sort": "Sort",
+    "sortHelp": "Smaller numbers come first",
+    "status": "Status",
+    "remark": "Remark",
+    "createTime": "Creation Time",
+    "operation": "Operation",
+    "deleteTip": "{0} user(s) currently hold this post; reassign them in User Management before deleting. A post with no members can be deleted directly."
   },
   "transfer": {
     "title": "Import / Export Center",

@@ -17,6 +17,7 @@ import { MiscModule } from './modules/misc/misc.module';
 import { MonitorModule } from './modules/monitor/monitor.module';
 import { NoticeModule } from './modules/notice/notice.module';
 import { OnlineModule } from './modules/online/online.module';
+import { PostsModule } from './modules/posts/posts.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { TimezoneModule } from './modules/timezone/timezone.module';
 import { TransferWorkerModule } from './modules/transfer/transfer-worker.module';
@@ -61,6 +62,7 @@ import { SeedModule } from './seed/seed.module';
     UsersModule,
     DashboardModule,
     RolesModule,
+    PostsModule,
     MenuModule,
     DeptsModule,
     DictModule,

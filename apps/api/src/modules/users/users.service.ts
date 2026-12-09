@@ -26,6 +26,7 @@ import {
 } from '../csv/csv-engine';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { DeptEntity } from '../depts/dept.entity';
+import { PostEntity } from '../posts/post.entity';
 import { RoleEntity } from '../roles/role.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -50,6 +51,8 @@ export class UsersService {
     private readonly deptRepo: Repository<DeptEntity>,
     @InjectRepository(RoleEntity)
     private readonly roleRepo: Repository<RoleEntity>,
+    @InjectRepository(PostEntity)
+    private readonly postRepo: Repository<PostEntity>,
     private readonly dataScope: DataScopeService,
     private readonly configs: SystemConfigService,
   ) {}
@@ -175,6 +178,7 @@ export class UsersService {
     const roles = Array.isArray(body?.roles) ? body.roles : ['user'];
     await this.assertAssignableRoles(roles);
     await this.assertRoleAssignmentAllowed(roles, operator);
+    const postIds = await this.resolvePostIds(body?.postIds);
     const entity = this.repo.create({
       username,
       password,
@@ -184,6 +188,7 @@ export class UsersService {
       deptId: body?.deptId ?? null,
       remark: body?.remark ?? null,
       roles,
+      postIds,
       homePath: body?.homePath ?? '/dashboard/workspace',
       // 按参数配置决定是否要求首次登录改密
       mustChangePassword: initPolicy.forceChange,
@@ -209,7 +214,8 @@ export class UsersService {
     this.dataScope.assertUserAccessible(scope, user);
     const deptMap = await this.buildDeptMap([user]);
     const roleMap = await this.buildRoleMap([user]);
-    return this.toListItem(user, deptMap, roleMap);
+    const postMap = await this.buildPostMap([user]);
+    return this.toListItem(user, deptMap, roleMap, postMap);
   }
 
   /**
@@ -235,6 +241,7 @@ export class UsersService {
       '状态',
       '部门',
       '角色',
+      '岗位',
       '备注',
       '创建时间',
     ];
@@ -257,8 +264,9 @@ export class UsersService {
       if (items.length === 0) break;
       const deptMap = await this.buildDeptMap(items);
       const roleMap = await this.buildRoleMap(items);
+      const postMap = await this.buildPostMap(items);
       const rows = items.map((item) => {
-        const record = this.toListItem(item, deptMap, roleMap);
+        const record = this.toListItem(item, deptMap, roleMap, postMap);
         return [
           record.id,
           record.username,
@@ -267,6 +275,7 @@ export class UsersService {
           statusText[record.status] ?? '',
           record.deptName ?? '',
           (record.roleNames ?? []).join('、'),
+          (record.postNames ?? []).join('、'),
           record.remark ?? '',
           formatDateTime(item.createTime),
         ];
@@ -537,9 +546,12 @@ export class UsersService {
 
     const deptMap = await this.buildDeptMap(items);
     const roleMap = await this.buildRoleMap(items);
+    const postMap = await this.buildPostMap(items);
 
     return {
-      items: items.map((item) => this.toListItem(item, deptMap, roleMap)),
+      items: items.map((item) =>
+        this.toListItem(item, deptMap, roleMap, postMap),
+      ),
       total,
     };
   }
@@ -709,6 +721,9 @@ export class UsersService {
     if (Array.isArray(body?.roles)) {
       await this.assertAssignableRoles(body.roles);
       user.roles = body.roles;
+    }
+    if (body?.postIds !== undefined) {
+      user.postIds = await this.resolvePostIds(body.postIds);
     }
     if (body?.password) {
       await this.configs.assertPasswordStrength(body.password, user.username);
@@ -881,6 +896,22 @@ export class UsersService {
       const names = map.get(dept.leaderId) ?? [];
       names.push(dept.name);
       map.set(dept.leaderId, names);
+    }
+    return map;
+  }
+
+  /**
+   * 构造用户岗位名称映射，缺失的岗位原样返回 ID。
+   *
+   * @param users 当前页用户
+   */
+  private async buildPostMap(users: UserEntity[]) {
+    const ids = [...new Set(users.flatMap((user) => user.postIds ?? []))];
+    const map = new Map<string, string>();
+    if (ids.length === 0) return map;
+    const posts = await this.postRepo.find({ where: { id: In(ids) } });
+    for (const post of posts) {
+      map.set(post.id, post.name);
     }
     return map;
   }
@@ -1210,6 +1241,27 @@ export class UsersService {
   }
 
   /**
+   * 校验并归一化用户岗位：必须存在且启用，重复 ID 自动去重。
+   *
+   * @param postIds 待分配的岗位 ID
+   */
+  private async resolvePostIds(postIds?: string[]) {
+    if (!Array.isArray(postIds) || postIds.length === 0) return [];
+    const unique = [...new Set(postIds)];
+    const posts = await this.postRepo.find({ where: { id: In(unique) } });
+    if (posts.length !== unique.length) {
+      throw new BadRequestException('岗位不存在或已被删除');
+    }
+    const disabled = posts.filter((post) => post.status !== 1);
+    if (disabled.length > 0) {
+      throw new BadRequestException(
+        `岗位「${disabled.map((post) => post.name).join('、')}」已停用，请重新选择`,
+      );
+    }
+    return unique;
+  }
+
+  /**
    * 转换为列表返回结构，过滤掉密码等敏感字段。
    *
    * @param user 用户实体
@@ -1220,8 +1272,10 @@ export class UsersService {
     user: UserEntity,
     deptMap?: Map<string, string>,
     roleMap?: Map<string, string>,
+    postMap?: Map<string, string>,
   ) {
     const roleCodes = user.roles ?? [];
+    const postIds = user.postIds ?? [];
     return {
       id: user.id,
       username: user.username,
@@ -1233,6 +1287,8 @@ export class UsersService {
       remark: user.remark,
       roles: roleCodes,
       roleNames: roleCodes.map((code) => roleMap?.get(code) ?? code),
+      postIds,
+      postNames: postIds.map((id) => postMap?.get(id) ?? id),
       homePath: user.homePath,
       mustChangePassword: user.mustChangePassword,
       createTime: user.createTime,

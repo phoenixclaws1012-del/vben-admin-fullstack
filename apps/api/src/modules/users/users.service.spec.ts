@@ -15,6 +15,7 @@ function createService() {
   };
   const deptRepo = { find: jest.fn() };
   const roleRepo = { find: jest.fn() };
+  const postRepo = { find: jest.fn() };
   const dataScope = {
     applyUserQuery: jest.fn().mockReturnValue(true),
     assertUserAccessible: jest.fn(),
@@ -30,10 +31,11 @@ function createService() {
     repo as any,
     deptRepo as any,
     roleRepo as any,
+    postRepo as any,
     dataScope as any,
     configs as any,
   );
-  return { dataScope, deptRepo, repo, roleRepo, service };
+  return { dataScope, deptRepo, postRepo, repo, roleRepo, service };
 }
 
 const operator = { id: 'u1', roles: ['super'] } as any;
@@ -195,7 +197,8 @@ describe('usersService import/export', () => {
       .trim()
       .split('\r\n');
     expect(dataScope.applyUserQuery).toHaveBeenCalled();
-    expect(lines[0].split(',')).toHaveLength(9);
+    expect(lines[0].split(',')).toHaveLength(10);
+    expect(lines[0]).toContain('岗位');
     expect(lines[1].split(',')).toEqual([
       'u1',
       'zhangsan',
@@ -204,6 +207,7 @@ describe('usersService import/export', () => {
       '启用',
       '研发中心',
       '普通用户',
+      '',
       '备注',
       '2026-12-07 10:00:00',
     ]);

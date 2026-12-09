@@ -8,6 +8,7 @@ import { JobEntity } from '../modules/job/job.entity';
 import { MenuEntity } from '../modules/menu/menu.entity';
 import { NoticeReadEntity } from '../modules/notice/notice-read.entity';
 import { NoticeEntity } from '../modules/notice/notice.entity';
+import { PostEntity } from '../modules/posts/post.entity';
 import { RoleEntity } from '../modules/roles/role.entity';
 import { TransferTaskEntity } from '../modules/transfer/transfer-task.entity';
 import { UserEntity } from '../modules/users/user.entity';
@@ -19,6 +20,7 @@ import { SeedService } from './seed.service';
       MenuEntity,
       UserEntity,
       RoleEntity,
+      PostEntity,
       DeptEntity,
       DictTypeEntity,
       DictDataEntity,

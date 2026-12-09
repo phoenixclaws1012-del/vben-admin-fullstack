@@ -25,6 +25,9 @@
     "passwordRequired": "请设置初始密码",
     "roles": "角色",
     "rolesPlaceholder": "请选择角色",
+    "posts": "岗位",
+    "postsPlaceholder": "请选择岗位",
+    "postsHelp": "岗位只做组织画像，不参与权限判断",
     "export": "导出",
     "exportSuccess": "导出成功",
     "import": "导入",
@@ -547,6 +550,23 @@
     "refresh": "刷新",
     "title": "在线用户",
     "username": "登录账号"
+  },
+  "post": {
+    "title": "岗位管理",
+    "list": "岗位列表",
+    "name": "岗位",
+    "postName": "岗位名称",
+    "code": "岗位编码",
+    "codeHelp": "全局唯一，创建后不可修改；建议使用英文小写",
+    "codeFormat": "岗位编码需以字母开头，可包含字母、数字、下划线和中划线",
+    "memberCount": "在岗人数",
+    "sort": "排序",
+    "sortHelp": "数字越小越靠前",
+    "status": "状态",
+    "remark": "备注",
+    "createTime": "创建时间",
+    "operation": "操作",
+    "deleteTip": "当前岗位有 {0} 人在岗，删除前需先在用户管理中调整；无人使用时可直接删除。"
   },
   "transfer": {
     "title": "导入导出中心",

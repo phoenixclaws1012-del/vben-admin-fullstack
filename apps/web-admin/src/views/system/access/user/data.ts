@@ -12,7 +12,7 @@ import { useDictStore, useUserStore } from '@vben/stores';
 import { Tag } from 'antdv-next';
 
 import { z } from '#/adapter/form';
-import { getDeptList } from '#/api';
+import { getDeptList, getPostOptions } from '#/api';
 import { getRoleAll } from '#/api/system/role';
 import { $t } from '#/locales';
 
@@ -46,6 +46,24 @@ export function useFormSchema(): VbenFormSchema[] {
     defaultValue: ['user'],
     fieldName: 'roles',
     label: $t('system.user.roles'),
+  };
+
+  const postsField: VbenFormSchema = {
+    component: 'ApiSelect',
+    componentProps: {
+      allowClear: true,
+      api: getPostOptions,
+      class: 'w-full',
+      labelField: 'name',
+      mode: 'multiple',
+      optionFilterProp: 'label',
+      placeholder: $t('system.user.postsPlaceholder'),
+      showSearch: true,
+      valueField: 'id',
+    },
+    fieldName: 'postIds',
+    help: $t('system.user.postsHelp'),
+    label: $t('system.user.posts'),
   };
 
   return [
@@ -101,6 +119,7 @@ export function useFormSchema(): VbenFormSchema[] {
       rules: 'required',
     },
     ...(canAssignRoles ? [rolesField] : []),
+    postsField,
     {
       component: 'RadioGroup',
       componentProps: () => ({
@@ -203,6 +222,10 @@ export function useDescriptionItems(
       content: (row?.roleNames ?? row?.roles ?? []).join('、'),
     },
     {
+      label: $t('system.user.posts'),
+      content: (row?.postNames ?? []).join('、'),
+    },
+    {
       label: $t('system.user.gender'),
       content: dictStore.getDictLabel(USER_GENDER_CODE, row?.gender ?? 0) ?? '',
     },
@@ -256,6 +279,12 @@ export function useColumns(
       field: 'roles',
       formatter: ({ row }) => (row.roleNames ?? row.roles ?? []).join('、'),
       title: $t('system.user.roles'),
+      width: 140,
+    },
+    {
+      field: 'postNames',
+      formatter: ({ row }) => (row.postNames ?? []).join('、'),
+      title: $t('system.user.posts'),
       width: 140,
     },
     {

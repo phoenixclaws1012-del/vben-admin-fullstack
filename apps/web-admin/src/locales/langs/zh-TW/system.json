@@ -25,6 +25,9 @@
     "passwordRequired": "請設定初始密碼",
     "roles": "角色",
     "rolesPlaceholder": "請選擇角色",
+    "posts": "崗位",
+    "postsPlaceholder": "請選擇崗位",
+    "postsHelp": "崗位僅作組織畫像，不參與權限判斷",
     "export": "匯出",
     "exportSuccess": "匯出成功",
     "import": "匯入",
@@ -547,6 +550,23 @@
     "refresh": "重新整理",
     "title": "線上使用者",
     "username": "登入帳號"
+  },
+  "post": {
+    "title": "崗位管理",
+    "list": "崗位列表",
+    "name": "崗位",
+    "postName": "崗位名稱",
+    "code": "崗位編碼",
+    "codeHelp": "全局唯一，建立後不可修改；建議使用英文小寫",
+    "codeFormat": "崗位編碼需以字母開頭，可包含字母、數字、下劃線和中劃線",
+    "memberCount": "在崗人數",
+    "sort": "排序",
+    "sortHelp": "數字越小越靠前",
+    "status": "狀態",
+    "remark": "備註",
+    "createTime": "建立時間",
+    "operation": "操作",
+    "deleteTip": "目前崗位有 {0} 人在崗，刪除前需先在用戶管理中調整；無人使用時可直接刪除。"
   },
   "transfer": {
     "title": "匯入匯出中心",

@@ -12,6 +12,7 @@ import { JobEntity } from '../modules/job/job.entity';
 import { MenuEntity } from '../modules/menu/menu.entity';
 import { NoticeReadEntity } from '../modules/notice/notice-read.entity';
 import { NoticeEntity } from '../modules/notice/notice.entity';
+import { PostEntity } from '../modules/posts/post.entity';
 import { RoleEntity } from '../modules/roles/role.entity';
 import { TransferTaskEntity } from '../modules/transfer/transfer-task.entity';
 import { UserEntity } from '../modules/users/user.entity';
@@ -25,6 +26,7 @@ import {
   MENU_SEED,
   NOTICE_READ_SEED,
   NOTICE_SEED,
+  POST_SEED,
   ROLE_SEED,
   TRANSFER_TASK_SEED,
   USER_SEED,
@@ -73,6 +75,8 @@ export class SeedService implements OnApplicationBootstrap {
     private readonly userRepo: Repository<UserEntity>,
     @InjectRepository(RoleEntity)
     private readonly roleRepo: Repository<RoleEntity>,
+    @InjectRepository(PostEntity)
+    private readonly postRepo: Repository<PostEntity>,
     @InjectRepository(DeptEntity)
     private readonly deptRepo: Repository<DeptEntity>,
     @InjectRepository(DictTypeEntity)
@@ -95,6 +99,7 @@ export class SeedService implements OnApplicationBootstrap {
     await this.seedMenus();
     await this.seedDepts();
     await this.seedRoles();
+    await this.seedPosts();
     await this.seedUsers();
     await this.bindDeptLeaders();
     await this.seedDicts();
@@ -210,6 +215,13 @@ export class SeedService implements OnApplicationBootstrap {
       }
     }
     this.logger.log(`Seeded ${NOTICE_SEED.length} notices`);
+  }
+
+  /** 岗位为空时写入岗位种子（需先于用户写入） */
+  private async seedPosts() {
+    if ((await this.postRepo.count()) > 0) return;
+    await this.postRepo.save(POST_SEED as unknown as PostEntity[]);
+    this.logger.log(`Seeded ${POST_SEED.length} posts`);
   }
 
   /** 角色为空时写入角色种子 */

@@ -6,6 +6,7 @@ import { DataScopeModule } from '../data-scope/data-scope.module';
 import { DeptEntity } from '../depts/dept.entity';
 import { LogModule } from '../log/log.module';
 import { MenuModule } from '../menu/menu.module';
+import { PostEntity } from '../posts/post.entity';
 import { RoleEntity } from '../roles/role.entity';
 import { TransferModule } from '../transfer/transfer.module';
 import { UserEntity } from './user.entity';
@@ -14,7 +15,7 @@ import { UsersService } from './users.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([UserEntity, DeptEntity, RoleEntity]),
+    TypeOrmModule.forFeature([UserEntity, DeptEntity, RoleEntity, PostEntity]),
     MenuModule,
     LogModule,
     DataScopeModule,

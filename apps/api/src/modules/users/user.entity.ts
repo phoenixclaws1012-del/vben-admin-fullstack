@@ -59,6 +59,14 @@ export class UserEntity {
   @Column({ type: 'varchar', length: 128, select: false })
   password!: string;
 
+  /** 岗位 ID 列表，仅做组织画像，不参与权限判断 */
+  @Column({
+    name: 'post_ids',
+    type: 'jsonb',
+    default: () => "'[]'::jsonb",
+  })
+  postIds!: string[];
+
   /** 备注 */
   @Column({ type: 'varchar', length: 255, nullable: true })
   remark!: null | string;

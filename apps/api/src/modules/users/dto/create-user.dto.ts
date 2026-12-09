@@ -53,6 +53,14 @@ export class CreateUserDto implements CreateUserInput {
   @MaxLength(64)
   password?: string;
 
+  /** 岗位 ID 列表 */
+  @ApiPropertyOptional({ type: [String], example: [] })
+  @IsArray()
+  @IsOptional()
+  @IsString({ each: true })
+  @IsUUID('all', { each: true })
+  postIds?: string[];
+
   /** 备注 */
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()

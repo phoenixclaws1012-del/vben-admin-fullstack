@@ -26,6 +26,10 @@ export interface SystemUser {
   roles: string[];
   /** 角色名称列表，列表接口回填 */
   roleNames?: string[];
+  /** 岗位 ID 列表 */
+  postIds?: string[];
+  /** 岗位名称列表，列表接口回填 */
+  postNames?: string[];
   /** 登录后的默认首页 */
   homePath: string;
   /** 是否必须先修改初始密码 */
@@ -52,6 +56,8 @@ export interface CreateUserInput {
   remark?: null | string;
   /** 角色编码列表 */
   roles?: string[];
+  /** 岗位 ID 列表 */
+  postIds?: string[];
   /** 默认首页 */
   homePath?: string;
 }

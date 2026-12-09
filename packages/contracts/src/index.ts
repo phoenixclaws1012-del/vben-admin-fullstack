@@ -12,6 +12,7 @@ export { BADGE_TYPES, BADGE_VARIANTS, MENU_TYPES } from './menu';
 export type * from './monitor';
 export type * from './notice';
 export type * from './online';
+export type * from './post';
 export type * from './role';
 export type * from './timezone';
 export type * from './transfer';

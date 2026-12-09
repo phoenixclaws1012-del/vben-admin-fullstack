@@ -104,7 +104,7 @@ test('用户导出任务完成后可下载 CSV', async ({ request }) => {
   expect(file.ok()).toBeTruthy();
   const text = await file.text();
   expect(text.replace(/^\uFEFF/, '').split('\r\n')[0]).toBe(
-    '用户ID,登录账号,姓名,性别,状态,部门,角色,备注,创建时间',
+    '用户ID,登录账号,姓名,性别,状态,部门,角色,岗位,备注,创建时间',
   );
 });
 
@@ -343,6 +343,7 @@ test('系统管理菜单按四个目录分组且子菜单路径不变', async ({
     '/system/role',
     '/system/menu',
     '/system/dept',
+    '/system/post',
   ]);
   expect(notify?.children.map((node: any) => node.id)).toContain('214');
   expect(ops?.children.map((node: any) => node.id)).toContain('207');
@@ -1141,4 +1142,78 @@ test('普通参数变更记录保留前后值', async ({ request }) => {
   expect(update.newValue).toBe('after-value');
   expect(update.operatorName).toBeTruthy();
   await request.delete(`/api/system/config/${id}`, { headers });
+});
+
+test('岗位：编码唯一、创建后不可改编码、占用岗位禁止删除', async ({
+  request,
+}) => {
+  const headers = { Authorization: `Bearer ${token}` };
+  const code = `e2e${Date.now()}`;
+  const created = await request.post('/api/system/post', {
+    data: { code, name: 'E2E岗位', remark: '接口用例', sort: 99 },
+    headers,
+  });
+  expect(created.ok()).toBeTruthy();
+  const createdBody = await created.json();
+  const id = createdBody.data.id;
+  expect(id).toBeTruthy();
+
+  try {
+    const duplicate = await request.post('/api/system/post', {
+      data: { code, name: '重复编码' },
+      headers,
+    });
+    expect(duplicate.status()).toBe(400);
+
+    const changeCode = await request.put(`/api/system/post/${id}`, {
+      data: { code: `${code}x` },
+      headers,
+    });
+    expect(changeCode.status()).toBe(400);
+
+    const renamed = await request.put(`/api/system/post/${id}`, {
+      data: { name: 'E2E岗位改', status: 0 },
+      headers,
+    });
+    expect(renamed.ok()).toBeTruthy();
+    const renamedBody = await renamed.json();
+    expect(renamedBody.data.name).toBe('E2E岗位改');
+    expect(renamedBody.data.status).toBe(0);
+    expect(renamedBody.data.memberCount).toBe(0);
+
+    const list = await request.get(
+      `/api/system/post/list?page=1&pageSize=50&code=${code}`,
+      { headers },
+    );
+    const listBody = await list.json();
+    expect(listBody.data.total).toBe(1);
+    expect(listBody.data.items[0].code).toBe(code);
+
+    // 停用的岗位不能再分配给用户
+    const users = await request.get(
+      '/api/system/user/list?page=1&pageSize=10&username=jack',
+      { headers },
+    );
+    const usersBody = await users.json();
+    const jack = usersBody.data.items[0];
+    expect(jack?.id).toBeTruthy();
+    const disabledAssign = await request.put(`/api/system/user/${jack.id}`, {
+      data: { postIds: [id] },
+      headers,
+    });
+    expect(disabledAssign.status()).toBe(400);
+    const disabledBody = await disabledAssign.json();
+    expect(disabledBody.message).toContain('已停用');
+
+    // 演示数据里架构师有 2 个在岗用户，删除必须被拦截
+    const blocked = await request.delete(
+      '/api/system/post/22222222-2222-4222-8222-222222222201',
+      { headers },
+    );
+    expect(blocked.status()).toBe(400);
+    const blockedBody = await blocked.json();
+    expect(blockedBody.message).toContain('用户在使用');
+  } finally {
+    await request.delete(`/api/system/post/${id}`, { headers });
+  }
 });

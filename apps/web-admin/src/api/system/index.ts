@@ -9,6 +9,7 @@ export * from './menu';
 export * from './monitor';
 export * from './notice';
 export * from './online';
+export * from './post';
 export * from './role';
 export * from './transfer';
 export * from './user';

@@ -202,6 +202,26 @@ export const MENU_SEED: MenuSeedNode[] = [
               'System:Dept:Delete',
             ]),
           },
+          {
+            id: '215',
+            pid: '220',
+            name: 'SystemPost',
+            path: '/system/post',
+            component: '/system/access/post/list',
+            type: 'menu',
+            authCode: 'System:Post:List',
+            status: 1,
+            meta: {
+              icon: 'mdi:badge-account-horizontal-outline',
+              order: 50,
+              title: 'system.post.title',
+            },
+            children: buttons('215', 'SystemPost', [
+              'System:Post:Create',
+              'System:Post:Edit',
+              'System:Post:Delete',
+            ]),
+          },
         ],
       },
       {
@@ -611,6 +631,42 @@ export const DEPT_SEED = [
   },
 ];
 
+/** 岗位种子：固定 UUID，迁移与旧库对齐使用同一批 ID */
+export const POST_SEED = [
+  {
+    id: '22222222-2222-4222-8222-222222222201',
+    code: 'architect',
+    name: '架构师',
+    sort: 1,
+    status: 1,
+    remark: '负责系统架构与技术选型',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222202',
+    code: 'frontend',
+    name: '前端开发',
+    sort: 2,
+    status: 1,
+    remark: '负责 Web 端页面与交互',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222203',
+    code: 'product',
+    name: '产品经理',
+    sort: 3,
+    status: 1,
+    remark: '负责需求与产品设计',
+  },
+  {
+    id: '22222222-2222-4222-8222-222222222204',
+    code: 'consultant',
+    name: '实施顾问',
+    sort: 4,
+    status: 1,
+    remark: '负责交付实施与客户培训',
+  },
+];
+
 /**
  * 部门负责人种子：部门 ID → 负责人登录账号。
  *
@@ -639,6 +695,7 @@ const LIST_IDS = [
   '203',
   '204',
   '205',
+  '215',
   '206',
   '207',
   '208',
@@ -672,6 +729,7 @@ export const ROLE_SEED = [
       '20402',
       '20404',
       '20502',
+      '21502',
       '20802',
       '21201',
       '21202',
@@ -712,6 +770,7 @@ export const USER_SEED = [
     username: 'vben',
     name: 'Vben',
     roles: ['super'],
+    postIds: ['22222222-2222-4222-8222-222222222201'],
     homePath: '/dashboard/workspace',
     deptId: '11111111-1111-4111-8111-111111111101',
     gender: 1,
@@ -722,6 +781,7 @@ export const USER_SEED = [
     username: 'admin',
     name: 'Admin',
     roles: ['admin'],
+    postIds: ['22222222-2222-4222-8222-222222222201'],
     homePath: '/dashboard/workspace',
     deptId: '11111111-1111-4111-8111-111111111102',
     gender: 1,
@@ -732,6 +792,7 @@ export const USER_SEED = [
     username: 'jack',
     name: 'Jack',
     roles: ['user'],
+    postIds: ['22222222-2222-4222-8222-222222222202'],
     homePath: '/dashboard/analytics',
     deptId: '11111111-1111-4111-8111-111111111106',
     gender: 1,
@@ -749,6 +810,7 @@ export const DEMO_USER_SEED = [
     name: '何欣',
     gender: 0,
     roles: ['user'],
+    postIds: ['22222222-2222-4222-8222-222222222203'],
     homePath: '/dashboard/workspace',
     deptId: '11111111-1111-4111-8111-111111111103',
     status: 1,
@@ -759,6 +821,7 @@ export const DEMO_USER_SEED = [
     name: '刘洋',
     gender: 1,
     roles: ['user'],
+    postIds: ['22222222-2222-4222-8222-222222222204'],
     homePath: '/dashboard/workspace',
     deptId: '11111111-1111-4111-8111-111111111107',
     status: 0,
