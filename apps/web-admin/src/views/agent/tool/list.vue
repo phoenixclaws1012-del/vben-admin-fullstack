@@ -2,11 +2,11 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
 
-import { Page } from '@vben/common-ui';
+import { Page, useVbenForm, useVbenModal } from '@vben/common-ui';
 
-import { Button, Input, message, Modal, Switch, Tag } from 'antdv-next';
+import { Button, message, Tag } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -20,11 +20,13 @@ import { exportCsv } from '../shared/export-csv';
  *
  * 只允许改说明与启用状态；工具行为在代码里，配置页改不了。
  */
+interface ToolFormValues {
+  description: string;
+  enabled: boolean;
+}
+
 const rows = ref<AgentApi.Tool[]>([]);
 const editing = ref<AgentApi.Tool | null>(null);
-const form = ref({ description: '', enabled: true });
-const saving = ref(false);
-const modalOpen = computed(() => !!editing.value);
 
 const columns = [
   { field: 'key', minWidth: 150, title: 'Key' },
@@ -70,22 +72,69 @@ const [Grid, gridApi] = useVbenVxeGrid({
   } as VxeTableGridOptions<AgentApi.Tool>,
 });
 
-function onEdit(row: AgentApi.Tool) {
-  editing.value = row;
-  form.value = { description: row.description, enabled: row.enabled };
-}
+const schema = [
+  {
+    component: 'Textarea',
+    componentProps: { rows: 5 },
+    fieldName: 'description',
+    help: '写清什么时候用、什么时候不要用',
+    label: '工具说明',
+    rules: 'required',
+  },
+  {
+    component: 'Switch',
+    fieldName: 'enabled',
+    label: '启用',
+  },
+];
 
-async function onSave() {
-  if (!editing.value) return;
-  saving.value = true;
-  try {
-    await updateTool(editing.value.id, form.value);
-    message.success('已保存');
-    editing.value = null;
-    gridApi.query();
-  } finally {
-    saving.value = false;
-  }
+const [Form, formApi] = useVbenForm({
+  commonConfig: {
+    formItemClass: 'col-span-1',
+    labelWidth: 'auto',
+  },
+  schema,
+  showDefaultActions: false,
+  wrapperClass: 'grid-cols-1',
+});
+
+const [Modal, modalApi] = useVbenModal<AgentApi.Tool>({
+  async onConfirm() {
+    const { valid } = await formApi.validate();
+    if (!valid) {
+      message.warning('请检查表单中标红的必填项');
+      return;
+    }
+    const data = modalApi.getData();
+    if (!data) return;
+    const values = (await formApi.getValues()) as ToolFormValues;
+    modalApi.lock();
+    try {
+      await updateTool(data.id, {
+        description: values.description.trim(),
+        enabled: values.enabled,
+      });
+      message.success('已保存');
+      modalApi.close();
+      gridApi.query();
+    } finally {
+      modalApi.lock(false);
+    }
+  },
+  onOpenChange(isOpen) {
+    if (!isOpen) return;
+    const data = modalApi.getData();
+    if (!data) return;
+    editing.value = data;
+    formApi.setValues({
+      description: data.description,
+      enabled: data.enabled,
+    });
+  },
+});
+
+function onEdit(row: AgentApi.Tool) {
+  modalApi.setData(row).open();
 }
 
 function onExport() {
@@ -140,22 +189,8 @@ function onExport() {
       </template>
     </Grid>
 
-    <Modal
-      v-model:open="modalOpen"
-      :confirm-loading="saving"
-      title="编辑工具"
-      @ok="onSave"
-    >
-      <div class="space-y-3">
-        <label class="space-y-1 text-sm">
-          <span class="text-gray-500">工具说明</span>
-          <Input.TextArea v-model:value="form.description" :rows="5" />
-        </label>
-        <label class="flex items-center gap-3 text-sm">
-          <span class="text-gray-500">启用</span>
-          <Switch v-model:checked="form.enabled" />
-        </label>
-      </div>
+    <Modal class="w-[560px]" :title="editing ? '编辑工具' : '工具详情'">
+      <Form class="mx-4" />
     </Modal>
   </Page>
 </template>

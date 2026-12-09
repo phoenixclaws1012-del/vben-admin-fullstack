@@ -2,12 +2,12 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
-import { computed, reactive, ref } from 'vue';
+import { ref } from 'vue';
 
-import { Page } from '@vben/common-ui';
+import { Page, useVbenForm, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
-import { Button, Input, InputNumber, message, Modal, Tag } from 'antdv-next';
+import { Button, message, Tag } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -25,22 +25,21 @@ import { exportCsv } from '../shared/export-csv';
  *
  * 定义是配置记录：可改提示词、模型、工具白名单与预算，发布后生效。
  */
+interface DefinitionFormValues {
+  description: string;
+  fallbackModel?: string;
+  maxSteps: number;
+  model: string;
+  name: string;
+  permissionScope?: string;
+  routingKeywords?: string;
+  systemPrompt: string;
+  timeoutMs: number;
+  tokenBudget: number;
+  tools?: string;
+}
+
 const rows = ref<AgentApi.Definition[]>([]);
-const editing = ref<AgentApi.Definition | null>(null);
-const saving = ref(false);
-const modalOpen = computed(() => !!editing.value);
-const form = reactive({
-  description: '',
-  fallbackModel: '',
-  maxSteps: 5,
-  model: '',
-  name: '',
-  routingKeywords: '',
-  systemPrompt: '',
-  timeoutMs: 30_000,
-  tokenBudget: 8000,
-  tools: '',
-});
 
 const columns = [
   { field: 'key', minWidth: 120, title: 'Key' },
@@ -88,52 +87,156 @@ const [Grid, gridApi] = useVbenVxeGrid({
   } as VxeTableGridOptions<AgentApi.Definition>,
 });
 
-function onExport() {
-  exportCsv(
-    'agent-definitions',
-    exportColumns,
-    rows.value as unknown as Record<string, unknown>[],
-  );
-}
+const schema = [
+  {
+    component: 'Input',
+    fieldName: 'name',
+    label: '名称',
+    rules: 'required',
+  },
+  {
+    component: 'Input',
+    componentProps: {
+      placeholder: '模型 key，例如 zai-org-glm-5.3-flash',
+    },
+    fieldName: 'model',
+    label: '主模型 key',
+    rules: 'required',
+  },
+  {
+    component: 'Input',
+    componentProps: {
+      placeholder: '可留空',
+    },
+    fieldName: 'fallbackModel',
+    label: '兜底模型 key',
+  },
+  {
+    component: 'Input',
+    componentProps: {
+      disabled: true,
+    },
+    fieldName: 'permissionScope',
+    label: '可见范围',
+  },
+  {
+    component: 'InputNumber',
+    componentProps: { class: 'w-full', max: 10, min: 1 },
+    fieldName: 'maxSteps',
+    label: '步数上限',
+    rules: 'required',
+  },
+  {
+    component: 'InputNumber',
+    componentProps: { class: 'w-full', max: 120_000, min: 1000, step: 1000 },
+    fieldName: 'timeoutMs',
+    label: '超时（毫秒）',
+    rules: 'required',
+  },
+  {
+    component: 'InputNumber',
+    componentProps: { class: 'w-full', max: 16_000, min: 2000, step: 1000 },
+    fieldName: 'tokenBudget',
+    label: '上下文预算（token）',
+    rules: 'required',
+  },
+  {
+    component: 'Input',
+    componentProps: {
+      placeholder: '逗号分隔',
+    },
+    fieldName: 'routingKeywords',
+    label: '路由关键词',
+  },
+  {
+    component: 'Input',
+    componentProps: {
+      placeholder: '逗号分隔，例如 search_metrics,query_metric',
+    },
+    fieldName: 'tools',
+    formItemClass: 'col-span-2 md:col-span-2',
+    label: '工具白名单',
+  },
+  {
+    component: 'Input',
+    fieldName: 'description',
+    formItemClass: 'col-span-2 md:col-span-2',
+    label: '描述',
+    rules: 'required',
+  },
+  {
+    component: 'Textarea',
+    componentProps: { rows: 8 },
+    fieldName: 'systemPrompt',
+    formItemClass: 'col-span-2 md:col-span-2',
+    label: '系统提示词',
+    rules: 'required',
+  },
+];
+
+const [Form, formApi] = useVbenForm({
+  commonConfig: {
+    formItemClass: 'col-span-2 md:col-span-1',
+    labelWidth: 'auto',
+  },
+  schema,
+  showDefaultActions: false,
+  wrapperClass: 'grid-cols-2 gap-x-4',
+});
+
+const [Modal, modalApi] = useVbenModal<AgentApi.Definition>({
+  async onConfirm() {
+    const { valid } = await formApi.validate();
+    if (!valid) {
+      message.warning('请检查表单中标红的必填项');
+      return;
+    }
+    const data = modalApi.getData();
+    if (!data) return;
+    const values = (await formApi.getValues()) as DefinitionFormValues;
+    modalApi.lock();
+    try {
+      await updateDefinition(data.id, {
+        description: values.description,
+        fallbackModel: values.fallbackModel?.trim() || null,
+        maxSteps: values.maxSteps,
+        model: values.model.trim(),
+        name: values.name.trim(),
+        routingKeywords: splitList(values.routingKeywords ?? ''),
+        systemPrompt: values.systemPrompt,
+        timeoutMs: values.timeoutMs,
+        tokenBudget: values.tokenBudget,
+        tools: splitList(values.tools ?? ''),
+      });
+      message.success('已保存');
+      modalApi.close();
+      gridApi.query();
+    } finally {
+      modalApi.lock(false);
+    }
+  },
+  onOpenChange(isOpen) {
+    if (!isOpen) return;
+    const data = modalApi.getData();
+    if (!data) return;
+    formApi.setValues({
+      description: data.description,
+      fallbackModel: data.fallbackModel ?? '',
+      maxSteps: data.maxSteps,
+      model: data.model,
+      name: data.name,
+      permissionScope: data.permissionScope,
+      routingKeywords: data.routingKeywords.join(','),
+      systemPrompt: data.systemPrompt,
+      timeoutMs: data.timeoutMs,
+      tokenBudget: data.tokenBudget,
+      tools: data.tools.join(','),
+    });
+  },
+});
 
 function onEdit(row: AgentApi.Definition) {
-  editing.value = row;
-  Object.assign(form, {
-    description: row.description,
-    fallbackModel: row.fallbackModel ?? '',
-    maxSteps: row.maxSteps,
-    model: row.model,
-    name: row.name,
-    routingKeywords: row.routingKeywords.join(','),
-    systemPrompt: row.systemPrompt,
-    timeoutMs: row.timeoutMs,
-    tokenBudget: row.tokenBudget,
-    tools: row.tools.join(','),
-  });
-}
-
-async function onSave() {
-  if (!editing.value) return;
-  saving.value = true;
-  try {
-    await updateDefinition(editing.value.id, {
-      description: form.description,
-      fallbackModel: form.fallbackModel || null,
-      maxSteps: form.maxSteps,
-      model: form.model,
-      name: form.name,
-      routingKeywords: splitList(form.routingKeywords),
-      systemPrompt: form.systemPrompt,
-      timeoutMs: form.timeoutMs,
-      tokenBudget: form.tokenBudget,
-      tools: splitList(form.tools),
-    });
-    message.success('已保存');
-    editing.value = null;
-    gridApi.query();
-  } finally {
-    saving.value = false;
-  }
+  modalApi.setData(row).open();
 }
 
 async function onPublish(row: AgentApi.Definition) {
@@ -148,6 +251,14 @@ function splitList(text: string) {
     .map((item) => item.trim())
     .filter(Boolean);
 }
+
+function onExport() {
+  exportCsv(
+    'agent-definitions',
+    exportColumns,
+    rows.value as unknown as Record<string, unknown>[],
+  );
+}
 </script>
 
 <template>
@@ -157,6 +268,7 @@ function splitList(text: string) {
         <TableToolbar>
           <template #buttons>
             <Button
+              v-access:code="'Agent:Definition:Edit'"
               type="primary"
               @click="onEdit(rows[0]!)"
               :disabled="!rows.length"
@@ -181,9 +293,17 @@ function splitList(text: string) {
         </Tag>
       </template>
       <template #action="{ row }">
-        <Button size="small" type="link" @click="onEdit(row)">编辑</Button>
+        <Button
+          v-access:code="'Agent:Definition:Edit'"
+          size="small"
+          type="link"
+          @click="onEdit(row)"
+        >
+          编辑
+        </Button>
         <Button
           v-if="row.status !== 'published'"
+          v-access:code="'Agent:Definition:Publish'"
           size="small"
           type="link"
           @click="onPublish(row)"
@@ -193,76 +313,8 @@ function splitList(text: string) {
       </template>
     </Grid>
 
-    <Modal
-      v-model:open="modalOpen"
-      :confirm-loading="saving"
-      title="编辑 Agent 定义"
-      width="720px"
-      @ok="onSave"
-    >
-      <div class="space-y-3">
-        <div class="grid grid-cols-2 gap-3">
-          <label class="space-y-1 text-sm">
-            <span class="text-gray-500">名称</span>
-            <Input v-model:value="form.name" />
-          </label>
-          <label class="space-y-1 text-sm">
-            <span class="text-gray-500">主模型 key</span>
-            <Input v-model:value="form.model" />
-          </label>
-          <label class="space-y-1 text-sm">
-            <span class="text-gray-500">兜底模型 key</span>
-            <Input v-model:value="form.fallbackModel" />
-          </label>
-          <label class="space-y-1 text-sm">
-            <span class="text-gray-500">可见范围</span>
-            <Input :value="editing?.permissionScope" disabled />
-          </label>
-          <label class="space-y-1 text-sm">
-            <span class="text-gray-500">步数上限</span>
-            <InputNumber
-              v-model:value="form.maxSteps"
-              class="w-full"
-              :max="10"
-              :min="1"
-            />
-          </label>
-          <label class="space-y-1 text-sm">
-            <span class="text-gray-500">超时（毫秒）</span>
-            <InputNumber
-              v-model:value="form.timeoutMs"
-              class="w-full"
-              :max="120_000"
-              :min="1000"
-            />
-          </label>
-          <label class="space-y-1 text-sm">
-            <span class="text-gray-500">上下文预算（token）</span>
-            <InputNumber
-              v-model:value="form.tokenBudget"
-              class="w-full"
-              :max="16_000"
-              :min="2000"
-            />
-          </label>
-          <label class="space-y-1 text-sm">
-            <span class="text-gray-500">路由关键词（逗号分隔）</span>
-            <Input v-model:value="form.routingKeywords" />
-          </label>
-        </div>
-        <label class="space-y-1 text-sm">
-          <span class="text-gray-500">工具白名单（逗号分隔）</span>
-          <Input v-model:value="form.tools" />
-        </label>
-        <label class="space-y-1 text-sm">
-          <span class="text-gray-500">描述</span>
-          <Input v-model:value="form.description" />
-        </label>
-        <label class="space-y-1 text-sm">
-          <span class="text-gray-500">系统提示词</span>
-          <Input.TextArea v-model:value="form.systemPrompt" :rows="10" />
-        </label>
-      </div>
+    <Modal class="w-[760px]" title="编辑 Agent 定义">
+      <Form class="mx-4" />
     </Modal>
   </Page>
 </template>
