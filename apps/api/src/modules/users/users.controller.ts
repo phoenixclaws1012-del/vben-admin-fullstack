@@ -158,6 +158,7 @@ export class UsersController {
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @Header('Content-Disposition', 'attachment; filename="user-history.csv"')
   @Permissions('System:User:List')
+  @SkipWrap()
   async historyExport(
     @Param('id') id: string,
     @Query() query: LogListQueryDto,
