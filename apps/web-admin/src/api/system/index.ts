@@ -1,5 +1,6 @@
 export * from './cache';
 export * from './config';
+export * from './dashboard';
 export * from './dept';
 export * from './dict';
 export * from './job';

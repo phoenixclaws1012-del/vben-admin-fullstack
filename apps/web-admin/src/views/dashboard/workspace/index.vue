@@ -1,266 +1,225 @@
 <script lang="ts" setup>
-import type {
-  WorkbenchProjectItem,
-  WorkbenchQuickNavItem,
-  WorkbenchTodoItem,
-  WorkbenchTrendItem,
-} from '@vben/common-ui';
+import type { WorkbenchQuickNavItem } from '@vben/common-ui';
+import type { DashboardMine } from '@vben/contracts';
+import type { MenuRecordRaw } from '@vben/types';
 
-import { ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
-import {
-  AnalysisChartCard,
-  WorkbenchHeader,
-  WorkbenchProject,
-  WorkbenchQuickNav,
-  WorkbenchTodo,
-  WorkbenchTrends,
-} from '@vben/common-ui';
-import { preferences } from '@vben/preferences';
-import { useUserStore } from '@vben/stores';
-import { openWindow } from '@vben/utils';
+import { WorkbenchHeader, WorkbenchQuickNav } from '@vben/common-ui';
+import { VbenTiptapPreview } from '@vben/plugins/tiptap';
+import { useAccessStore, useUserStore } from '@vben/stores';
 
-import AnalyticsVisitsSource from '../analytics/analytics-visits-source.vue';
+import { Button, Card, Empty, Modal, Tag } from 'antdv-next';
 
+import { getDashboardMine, markNoticeRead } from '#/api';
+import { $t } from '#/locales';
+import { message } from '#/utils/message';
+
+import AnalyticsTrend from '../analytics/analytics-trend.vue';
+
+/** 快捷入口配色，按顺序循环使用 */
+const NAV_COLORS = [
+  '#1fdaca',
+  '#bf0c2c',
+  '#e18525',
+  '#3fb27f',
+  '#4daf1b',
+  '#00d8ff',
+];
+
+const accessStore = useAccessStore();
 const userStore = useUserStore();
-
-// 这是一个示例数据，实际项目中需要根据实际情况进行调整
-// url 也可以是内部路由，在 navTo 方法中识别处理，进行内部跳转
-// 例如：url: /dashboard/workspace
-const projectItems: WorkbenchProjectItem[] = [
-  {
-    color: '',
-    content: '不要等待机会，而要创造机会。',
-    date: '2021-04-01',
-    group: '开源组',
-    icon: 'carbon:logo-github',
-    title: 'Github',
-    url: 'https://github.com',
-  },
-  {
-    color: '#3fb27f',
-    content: '现在的你决定将来的你。',
-    date: '2021-04-01',
-    group: '算法组',
-    icon: 'ion:logo-vue',
-    title: 'Vue',
-    url: 'https://vuejs.org',
-  },
-  {
-    color: '#e18525',
-    content: '没有什么才能比努力更重要。',
-    date: '2021-04-01',
-    group: '上班摸鱼',
-    icon: 'ion:logo-html5',
-    title: 'Html5',
-    url: 'https://developer.mozilla.org/zh-CN/docs/Web/HTML',
-  },
-  {
-    color: '#bf0c2c',
-    content: '热情和欲望可以突破一切难关。',
-    date: '2021-04-01',
-    group: 'UI',
-    icon: 'ion:logo-angular',
-    title: 'Angular',
-    url: 'https://angular.io',
-  },
-  {
-    color: '#00d8ff',
-    content: '健康的身体是实现目标的基石。',
-    date: '2021-04-01',
-    group: '技术牛',
-    icon: 'bx:bxl-react',
-    title: 'React',
-    url: 'https://reactjs.org',
-  },
-  {
-    color: '#EBD94E',
-    content: '路是走出来的，而不是空想出来的。',
-    date: '2021-04-01',
-    group: '架构组',
-    icon: 'ion:logo-javascript',
-    title: 'Js',
-    url: 'https://developer.mozilla.org/zh-CN/docs/Web/JavaScript',
-  },
-];
-
-// 同样，这里的 url 也可以使用以 http 开头的外部链接
-const quickNavItems: WorkbenchQuickNavItem[] = [
-  {
-    color: '#1fdaca',
-    icon: 'ion:home-outline',
-    title: '首页',
-    url: '/',
-  },
-  {
-    color: '#bf0c2c',
-    icon: 'ion:grid-outline',
-    title: '仪表盘',
-    url: '/dashboard',
-  },
-  {
-    color: '#e18525',
-    icon: 'ion:people-outline',
-    title: '用户管理',
-    url: '/system/user',
-  },
-  {
-    color: '#3fb27f',
-    icon: 'ion:layers-outline',
-    title: '菜单管理',
-    url: '/system/menu',
-  },
-  {
-    color: '#4daf1bc9',
-    icon: 'ion:key-outline',
-    title: '角色权限',
-    url: '/system/role',
-  },
-  {
-    color: '#00d8ff',
-    icon: 'ion:bar-chart-outline',
-    title: '分析页',
-    url: '/dashboard/analytics',
-  },
-];
-
-const todoItems = ref<WorkbenchTodoItem[]>([
-  {
-    completed: false,
-    content: `审查最近提交到Git仓库的前端代码，确保代码质量和规范。`,
-    date: '2024-07-30 11:00:00',
-    title: '审查前端代码提交',
-  },
-  {
-    completed: true,
-    content: `检查并优化系统性能，降低CPU使用率。`,
-    date: '2024-07-30 11:00:00',
-    title: '系统性能优化',
-  },
-  {
-    completed: false,
-    content: `进行系统安全检查，确保没有安全漏洞或未授权的访问。 `,
-    date: '2024-07-30 11:00:00',
-    title: '安全检查',
-  },
-  {
-    completed: false,
-    content: `更新项目中的所有npm依赖包，确保使用最新版本。`,
-    date: '2024-07-30 11:00:00',
-    title: '更新项目依赖',
-  },
-  {
-    completed: false,
-    content: `修复用户报告的页面UI显示问题，确保在不同浏览器中显示一致。 `,
-    date: '2024-07-30 11:00:00',
-    title: '修复UI显示问题',
-  },
-]);
-const trendItems: WorkbenchTrendItem[] = [
-  {
-    avatar: 'svg:avatar-1',
-    content: `在 <a>开源组</a> 创建了项目 <a>Vue</a>`,
-    date: '刚刚',
-    title: '威廉',
-  },
-  {
-    avatar: 'svg:avatar-2',
-    content: `关注了 <a>威廉</a> `,
-    date: '1个小时前',
-    title: '艾文',
-  },
-  {
-    avatar: 'svg:avatar-3',
-    content: `发布了 <a>个人动态</a> `,
-    date: '1天前',
-    title: '克里斯',
-  },
-  {
-    avatar: 'svg:avatar-4',
-    content: `发表文章 <a>如何编写一个Vite插件</a> `,
-    date: '2天前',
-    title: 'Vben',
-  },
-  {
-    avatar: 'svg:avatar-1',
-    content: `回复了 <a>杰克</a> 的问题 <a>如何进行项目优化？</a>`,
-    date: '3天前',
-    title: '皮特',
-  },
-  {
-    avatar: 'svg:avatar-2',
-    content: `关闭了问题 <a>如何运行项目</a> `,
-    date: '1周前',
-    title: '杰克',
-  },
-  {
-    avatar: 'svg:avatar-3',
-    content: `发布了 <a>个人动态</a> `,
-    date: '1周前',
-    title: '威廉',
-  },
-  {
-    avatar: 'svg:avatar-4',
-    content: `推送了代码到 <a>Github</a>`,
-    date: '2021-04-01 20:00',
-    title: '威廉',
-  },
-  {
-    avatar: 'svg:avatar-4',
-    content: `发表文章 <a>如何编写使用 Admin Vben</a> `,
-    date: '2021-03-01 20:00',
-    title: 'Vben',
-  },
-];
-
 const router = useRouter();
 
-// 这是一个示例方法，实际项目中需要根据实际情况进行调整
-// This is a sample method, adjust according to the actual project requirements
-function navTo(nav: WorkbenchProjectItem | WorkbenchQuickNavItem) {
-  if (nav.url?.startsWith('http')) {
-    openWindow(nav.url);
-    return;
-  }
-  if (nav.url?.startsWith('/')) {
-    router.push(nav.url).catch((error) => {
-      console.error('Navigation failed:', error);
-    });
-  } else {
-    console.warn(`Unknown URL for navigation item: ${nav.title} -> ${nav.url}`);
+const data = ref<DashboardMine | null>(null);
+const loading = ref(false);
+const noticeOpen = ref(false);
+const activeNotice = ref<DashboardMine['notices'][number] | null>(null);
+
+const userInfo = computed(() => userStore.userInfo);
+const displayName = computed(
+  () => userInfo.value?.realName || userInfo.value?.username || '访客',
+);
+
+/** 按当前时段生成问候语 */
+const greeting = computed(() => {
+  const hour = new Date().getHours();
+  if (hour < 6) return '夜深了';
+  if (hour < 12) return '上午好';
+  if (hour < 14) return '中午好';
+  if (hour < 18) return '下午好';
+  return '晚上好';
+});
+
+/** 快捷入口只取当前角色可访问的叶子菜单 */
+const quickNavItems = computed<WorkbenchQuickNavItem[]>(() => {
+  const items: WorkbenchQuickNavItem[] = [];
+  const currentPath = router.currentRoute.value.path;
+
+  const walk = (menus: MenuRecordRaw[]) => {
+    for (const menu of menus) {
+      if (items.length >= 6) return;
+      if (menu.children && menu.children.length > 0) {
+        walk(menu.children);
+        continue;
+      }
+      if (
+        !menu.name ||
+        !menu.path ||
+        menu.path === currentPath ||
+        menu.path.startsWith('http')
+      ) {
+        continue;
+      }
+      items.push({
+        color: NAV_COLORS[items.length % NAV_COLORS.length],
+        icon: menu.icon ?? 'lucide:circle',
+        title: $t(menu.name),
+        url: menu.path,
+      });
+      if (items.length >= 6) return;
+    }
+  };
+
+  walk(accessStore.accessMenus);
+  return items;
+});
+
+/** 加载工作台数据 */
+async function load() {
+  loading.value = true;
+  try {
+    data.value = await getDashboardMine();
+  } catch (error) {
+    message.error((error as Error).message || '工作台数据加载失败');
+  } finally {
+    loading.value = false;
   }
 }
+
+/** 打开公告详情 */
+function openNotice(notice: DashboardMine['notices'][number]) {
+  activeNotice.value = notice;
+  noticeOpen.value = true;
+}
+
+/** 标记当前公告已读并刷新 */
+async function markActiveRead() {
+  if (!activeNotice.value) return;
+  await markNoticeRead(activeNotice.value.id);
+  message.success('已标记为已读');
+  noticeOpen.value = false;
+  await load();
+}
+
+/** 跳转到快捷入口 */
+function navTo(item: WorkbenchQuickNavItem) {
+  if (item.url) router.push(item.url);
+}
+
+onMounted(load);
 </script>
 
 <template>
   <div class="p-5">
-    <WorkbenchHeader
-      :avatar="userStore.userInfo?.avatar || preferences.app.defaultAvatar"
-    >
-      <template #title>
-        早安, {{ userStore.userInfo?.realName }}, 开始您一天的工作吧！
+    <WorkbenchHeader :avatar="userInfo?.avatar">
+      <template #title>{{ greeting }}，{{ displayName }}</template>
+      <template #description>
+        今日登录 {{ data?.kpi.loginsToday ?? 0 }} 次 · 今日操作
+        {{ data?.kpi.operationsToday ?? 0 }} 条 · 统计截至
+        {{ data?.collectedAt?.slice(11, 16) ?? '-' }}
       </template>
-      <template #description> 今日晴，20℃ - 32℃！ </template>
+      <template #actions>
+        <div class="mr-2 flex items-center gap-8">
+          <div class="flex flex-col justify-center text-right">
+            <span class="text-foreground/60">未读公告</span>
+            <span class="text-2xl">{{ data?.kpi.unreadNotices ?? 0 }}</span>
+          </div>
+          <div class="flex flex-col justify-center text-right">
+            <span class="text-foreground/60">我的会话</span>
+            <span class="text-2xl">{{ data?.kpi.sessions ?? 0 }}</span>
+          </div>
+          <Button :loading="loading" size="small" @click="load">刷新</Button>
+        </div>
+      </template>
     </WorkbenchHeader>
 
-    <div class="mt-5 flex flex-col lg:flex-row">
-      <div class="mr-4 w-full lg:w-3/5">
-        <WorkbenchProject :items="projectItems" title="项目" @click="navTo" />
-        <WorkbenchTrends :items="trendItems" class="mt-5" title="最新动态" />
-      </div>
-      <div class="w-full lg:w-2/5">
+    <div class="mt-5 grid gap-4 lg:grid-cols-3">
+      <Card class="lg:col-span-2" title="最近登录">
+        <Empty v-if="!data?.recentLogins.length" description="暂无记录" />
+        <ul v-else class="w-full" role="list">
+          <li
+            v-for="item in data.recentLogins"
+            :key="item.id"
+            class="flex items-center justify-between gap-4 border-b border-border py-3 last:border-b-0"
+          >
+            <div class="min-w-0">
+              <p class="text-sm font-medium">{{ item.loginTime }}</p>
+              <p class="mt-0.5 truncate text-xs text-foreground/60">
+                {{ item.ip || '未知 IP' }} ·
+                {{ item.browser || '未知浏览器' }} ·
+                {{ item.os || '未知系统' }}
+              </p>
+            </div>
+            <Tag :color="item.status === 1 ? 'success' : 'error'">
+              {{ item.status === 1 ? '成功' : '失败' }}
+            </Tag>
+          </li>
+        </ul>
+      </Card>
+
+      <div class="flex flex-col gap-4">
         <WorkbenchQuickNav
           :items="quickNavItems"
-          class="lg:mt-0"
-          title="快捷导航"
+          title="快捷入口"
           @click="navTo"
         />
-        <WorkbenchTodo :items="todoItems" class="mt-5" title="待办事项" />
-        <AnalysisChartCard class="mt-5" title="访问来源">
-          <AnalyticsVisitsSource />
-        </AnalysisChartCard>
+
+        <Card class="flex-1" title="未读公告">
+          <Empty v-if="!data?.notices.length" description="暂无未读公告" />
+          <ul v-else class="w-full" role="list">
+            <li
+              v-for="item in data.notices"
+              :key="item.id"
+              class="cursor-pointer border-b border-border py-3 last:border-b-0"
+              @click="openNotice(item)"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <p class="truncate text-sm font-medium">{{ item.title }}</p>
+                <Tag :color="item.type === 1 ? 'blue' : 'orange'">
+                  {{ item.type === 1 ? '通知' : '公告' }}
+                </Tag>
+              </div>
+              <p class="mt-1 truncate text-xs text-foreground/60">
+                {{ item.publishedAt }}
+              </p>
+            </li>
+          </ul>
+        </Card>
       </div>
     </div>
+
+    <Card class="mt-4" title="我的近 14 天登录与操作趋势">
+      <AnalyticsTrend :items="data?.trend ?? []" />
+    </Card>
+
+    <Modal
+      v-model:open="noticeOpen"
+      :footer="null"
+      :title="activeNotice?.title"
+      width="560px"
+    >
+      <div class="max-h-96 overflow-y-auto leading-7">
+        <VbenTiptapPreview
+          :content="activeNotice?.content ?? ''"
+          :min-height="80"
+        />
+      </div>
+      <div class="mt-4 flex justify-end gap-2">
+        <Button @click="noticeOpen = false">关闭</Button>
+        <Button type="primary" @click="markActiveRead">标记已读</Button>
+      </div>
+    </Modal>
   </div>
 </template>

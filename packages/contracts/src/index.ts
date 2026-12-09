@@ -2,6 +2,7 @@ export type * from './auth';
 export type * from './cache';
 export type * from './common';
 export type * from './config';
+export type * from './dashboard';
 export type * from './dept';
 export type * from './dict';
 export type * from './job';

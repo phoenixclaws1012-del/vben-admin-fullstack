@@ -11,7 +11,7 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "analytics": "Analytics",
-    "workspace": "Workspace"
+    "analytics": "Operations",
+    "workspace": "My Workspace"
   }
 }

@@ -6,6 +6,7 @@ import { envValidationSchema } from './config/env.validation';
 import { AuthModule } from './modules/auth/auth.module';
 import { CacheModule } from './modules/cache/cache.module';
 import { SystemConfigModule } from './modules/config/config.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DeptsModule } from './modules/depts/depts.module';
 import { DictModule } from './modules/dict/dict.module';
 import { HealthModule } from './modules/health/health.module';
@@ -58,6 +59,7 @@ import { SeedModule } from './seed/seed.module';
     HealthModule,
     AuthModule,
     UsersModule,
+    DashboardModule,
     RolesModule,
     MenuModule,
     DeptsModule,
