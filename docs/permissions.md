@@ -20,34 +20,61 @@ System:<模块>:<动作>
 
 系统管理下的菜单 ID 与权限码（数据库中真实对应关系）：
 
-| 权限码               | 菜单 ID | 作用                                  |
-| -------------------- | ------- | ------------------------------------- |
-| （无，靠菜单分配）   | 1       | 概览目录                              |
-| （无，靠菜单分配）   | 101     | 分析页                                |
-| （无，靠菜单分配）   | 102     | 工作台                                |
-| `System:Menu:List`   | 201     | 菜单管理页面与列表                    |
-| `System:Menu:Create` | 20101   | 新增菜单/按钮                         |
-| `System:Menu:Edit`   | 20102   | 修改菜单                              |
-| `System:Menu:Delete` | 20103   | 删除菜单                              |
-| `System:Dept:List`   | 202     | 部门管理页面与列表                    |
-| `System:Dept:Create` | 20201   | 新增部门                              |
-| `System:Dept:Edit`   | 20202   | 修改部门                              |
-| `System:Dept:Delete` | 20203   | 删除部门                              |
-| `System:Dict:List`   | 203     | 字典管理页面、类型列表、导出、模板    |
-| `System:Dict:Create` | 20301   | 新增字典类型/数据、导入               |
-| `System:Dict:Edit`   | 20302   | 修改字典、刷新缓存                    |
-| `System:Dict:Delete` | 20303   | 删除字典类型/数据                     |
-| `System:User:List`   | 204     | 用户管理页面、列表/详情/历史/导出     |
-| `System:User:Create` | 20401   | 新增用户、导入用户                    |
-| `System:User:Edit`   | 20402   | 修改用户、批量启停、重置密码          |
-| `System:User:Delete` | 20403   | 删除用户、批量删除                    |
-| `System:Role:List`   | 205     | 角色管理页面、列表/对比/成员          |
-| `System:Role:Create` | 20501   | 新增角色、复制角色                    |
-| `System:Role:Edit`   | 20502   | 修改角色与权限                        |
-| `System:Role:Delete` | 20503   | 删除角色                              |
-| `System:Dict:Data`   | 206     | 字典数据页（隐藏在字典页内打开）      |
-| `System:Log:List`    | 207     | 日志管理页面、操作/登录日志列表与导出 |
-| `System:Log:Delete`  | 20701   | 清空操作日志、登录日志                |
+| 权限码 | 菜单 ID | 作用 |
+| --- | --- | --- |
+| （无，靠菜单分配） | 1 | 概览目录 |
+| （无，靠菜单分配） | 101 | 分析页 |
+| （无，靠菜单分配） | 102 | 工作台 |
+| `System:Menu:List` | 201 | 菜单管理页面与列表 |
+| `System:Menu:Create` | 20101 | 新增菜单/按钮 |
+| `System:Menu:Edit` | 20102 | 修改菜单 |
+| `System:Menu:Delete` | 20103 | 删除菜单 |
+| `System:Dept:List` | 202 | 部门管理页面与列表 |
+| `System:Dept:Create` | 20201 | 新增部门 |
+| `System:Dept:Edit` | 20202 | 修改部门 |
+| `System:Dept:Delete` | 20203 | 删除部门 |
+| `System:Dict:List` | 203 | 字典管理页面、类型列表、导出、模板 |
+| `System:Dict:Create` | 20301 | 新增字典类型/数据、导入 |
+| `System:Dict:Edit` | 20302 | 修改字典、刷新缓存 |
+| `System:Dict:Delete` | 20303 | 删除字典类型/数据 |
+| `System:User:List` | 204 | 用户管理页面、列表/详情/历史/导出 |
+| `System:User:Create` | 20401 | 新增用户、导入用户 |
+| `System:User:Edit` | 20402 | 修改用户、批量启停、重置密码 |
+| `System:User:Delete` | 20403 | 删除用户、批量删除 |
+| `System:User:ResetPwd` | 20404 | 重置用户密码 |
+| `System:Role:List` | 205 | 角色管理页面、列表/对比/成员 |
+| `System:Role:Create` | 20501 | 新增角色、复制角色 |
+| `System:Role:Edit` | 20502 | 修改角色与权限 |
+| `System:Role:Delete` | 20503 | 删除角色 |
+| `System:Dict:Data` | 206 | 字典数据页（隐藏在字典页内打开） |
+| `System:Log:List` | 207 | 日志管理页面、操作/登录日志列表与导出 |
+| `System:Log:Delete` | 20701 | 清空操作日志、登录日志 |
+| `System:Config:List` | 208 | 参数配置页面与列表、公开参数 |
+| `System:Config:Create` | 20801 | 新增参数 |
+| `System:Config:Edit` | 20802 | 修改参数、恢复默认值 |
+| `System:Config:Delete` | 20803 | 删除自定义参数 |
+| `System:Config:Secret` | 20804 | 查看敏感参数明文 |
+| `System:Online:List` | 209 | 在线用户列表 |
+| `System:Online:ForceLogout` | 20901 | 强制下线 |
+| `System:Monitor:Server` | 210 | 服务监控大盘 |
+| `System:Cache:List` | 211 | 缓存分组列表 |
+| `System:Cache:Clear` | 21101 | 按组清理缓存 |
+| `System:Notice:List` | 212 | 公告列表、我的通知 |
+| `System:Notice:Create` | 21201 | 新建公告 |
+| `System:Notice:Edit` | 21202 | 修改公告 |
+| `System:Notice:Delete` | 21203 | 删除公告 |
+| `System:Notice:Publish` | 21204 | 发布/撤回公告 |
+| `System:Job:List` | 213 | 定时任务列表与执行日志 |
+| `System:Job:Create` | 21301 | 新建任务 |
+| `System:Job:Edit` | 21302 | 修改任务、启停 |
+| `System:Job:Delete` | 21303 | 删除任务 |
+| `System:Job:Run` | 21304 | 立即执行一次 |
+| `System:Transfer:List` | 214 | 导入导出中心列表与下载 |
+| `System:Transfer:Create` | 21401 | 提交导入导出、重试失败行 |
+| `System:Post:List` | 215 | 岗位管理页面与列表、用户表单下拉 |
+| `System:Post:Create` | 21501 | 新增岗位 |
+| `System:Post:Edit` | 21502 | 修改岗位 |
+| `System:Post:Delete` | 21503 | 删除岗位 |
 
 ## 种子角色默认权限
 

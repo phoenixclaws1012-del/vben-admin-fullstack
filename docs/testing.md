@@ -4,13 +4,13 @@
 
 ## 1. 测试分层
 
-| 层级 | 位置 | 数量（2026-12-07） | 覆盖内容 |
+| 层级 | 位置 | 数量（2026-12-09） | 覆盖内容 |
 | --- | --- | --- | --- |
-| 后端单测 | `apps/api/src/**/*.spec.ts` | 13 个套件 / 55 个用例 | 登录、改密、权限、数据范围、用户、角色、菜单、部门、字典、日志、导入导出 |
-| API E2E | `tests/e2e/api.spec.ts` | 9 个用例 | 健康检查、登录日志、用户列表、CSV 导出、角色对比、用户历史、角色复制、退出/刷新日志 |
-| 浏览器 E2E | `tests/e2e-ui/ui.spec.ts` | 1 个主用例 | 真实登录 → 用户新增/修改 → 操作历史 → 登录日志 → 删除 |
+| 后端单测 | `apps/api/src/**/*.spec.ts` | 31 个套件 / 180 个用例 | 登录、验证码、权限、数据范围、用户、角色、菜单、部门、岗位、字典、参数、日志、公告、任务、缓存、监控、导入导出、CSV、工作台、富文本 |
+| API E2E | `tests/e2e/api.spec.ts`、`tests/e2e/data-scope.spec.ts` | 35 个用例 | 健康检查、登录日志、用户 CRUD 与导入导出、角色、菜单分组、数据权限矩阵、参数加密、任务与失败重导、岗位约束 |
+| 浏览器 E2E | `tests/e2e-ui/*.spec.ts`（4 个文件） | 12 个用例 | 登录→用户 CRUD→操作历史、部门/字典/菜单/公告/任务/导入导出/参数、工作台与运营概况、岗位 CRUD |
 
-浏览器 E2E 的 1 个用例是一条完整业务链路，内部包含 6 个阶段，不是只验证页面能打开。
+浏览器 E2E 里 `ui.spec.ts` 是一条完整业务链路，其余按模块拆分；共同覆盖真实登录页、真实 API 与真实前端。
 
 ## 2. 前置条件
 
@@ -30,7 +30,7 @@ pnpm --filter @vben/api migration:run
 pnpm -F @vben/api exec jest --runInBand
 ```
 
-预期：13 个套件、55 个用例全部通过。单测不依赖正在运行的 API，但部分用例需要测试数据库配置。
+预期：31 个套件、180 个用例全部通过。单测不依赖正在运行的 API，但部分用例需要测试数据库配置。
 
 ## 4. API E2E
 
@@ -48,7 +48,7 @@ pnpm -F @vben/api build && node apps/api/dist/main.js
 pnpm exec playwright test --config=playwright.e2e.config.ts
 ```
 
-预期：9/9 通过。可通过环境变量覆盖地址与账号：
+预期：35/35 通过。可通过环境变量覆盖地址与账号：
 
 ```bash
 API_BASE_URL=http://127.0.0.1:5320 \
@@ -104,7 +104,7 @@ pnpm exec playwright test --config=playwright.ui.config.ts
 3. Jest 单测。
 4. 构建 API 与 Web。
 5. 启动 API，等待 `/api/health` 返回 200。
-6. 运行 9 个 API E2E。
+6. 运行 35 个 API E2E。
 7. 安装 Chromium 及其系统依赖。
 8. 运行浏览器 E2E；`CI=true` 时由 Playwright 自动启动 Vite，端口 5777。
 9. 失败时上传 `test-results/` 和 API 日志。
@@ -131,12 +131,12 @@ curl -s 'http://127.0.0.1:5320/api/system/user/list?page=1&pageSize=50&username=
 
 ## 8. 当前结果
 
-2026-12-07 本地复跑：
+2026-12-09 本地复跑：
 
 ```text
-Jest：13 suites / 55 tests passed
-API E2E：9/9 passed
-浏览器 E2E：1/1 passed（约 19 秒）
+Jest：31 suites / 180 tests passed
+API E2E：35/35 passed
+浏览器 E2E：12/12 passed（约 1.5 分钟）
 ```
 
 浏览器 E2E 同时用 `CI=1`、独立端口 5778 验证过自动启动 Web 的路径，用户已启动的 5777/5320 服务未被停止。

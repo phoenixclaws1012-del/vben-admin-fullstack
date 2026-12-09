@@ -36,6 +36,7 @@
 | `1796556600000-AdminPermissionAlign.ts` | 管理员权限对齐 | 按当前种子快照给 `admin` 补齐缺失的菜单与按钮 ID（不含超管专属 210/211），幂等合并、不删已有授权 |
 | `1796556700000-ViewGroupingPaths.ts` | 页面目录与分组对齐 | 14 个系统管理页面的 `component` 改为 `views/system/<分组>/<模块>`，访问路径 `/system/xxx` 不变 |
 | `1796556800000-SanitizeNoticeContent.ts` | 历史公告正文清洗 | 按富文本白名单重写 `sys_notice.content`，去掉脚本、事件属性与危险链接；纯文本正文保持不变 |
+| `1796556900000-SysPost.ts` | 岗位管理 | 新增 `sys_post`、`sys_user.post_ids`；写入菜单 215/21501–21503、`admin` 的 List+Edit 权限与 4 个演示岗位，并按用户名给演示账号补岗位 |
 
 ## 2. 新库初始化
 
@@ -94,6 +95,11 @@ pnpm --filter @vben/api migration:run
 - `FixUserGenderDict` 已是幂等迁移：如果字典 0 已经是“未知”，不会再次交换用户性别。
 - 旧库如果手工执行过性别数据修正，但 `migrations` 表没有记录，执行本迁移会先检查字典状态，避免二次翻转。
 - 生产执行前必须在备份库演练一次，并核对 `sys_user.gender` 的数量分布。
+
+岗位（`SysPost`）：
+
+- 属于**有数据变更的迁移**：建表、加 `post_ids` 列、写菜单/权限/演示岗位。
+- 菜单与岗位使用 `ON CONFLICT DO NOTHING`，`admin` 权限用 jsonb 合并判断，重复执行幂等；用户岗位只补 `post_ids='[]'` 的演示账号，不覆盖人工调整。
 
 富文本正文（公告）：
 
