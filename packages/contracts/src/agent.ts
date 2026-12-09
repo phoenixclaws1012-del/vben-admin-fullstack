@@ -1,0 +1,394 @@
+/**
+ * Agent 契约。
+ *
+ * 这里只放前后端共用的类型：UI 消息流里的 data part、artifact、
+ * 配置与运行记录的列表 DTO。工具入参的 Zod schema 留在后端，
+ * 前端不复制一份，避免两处定义漂移。
+ */
+
+/** Agent 发布状态 */
+export type AgentStatus = 'draft' | 'published';
+
+/** 工具类型：只读、写入、交互（反问） */
+export type AgentToolKind = 'interactive' | 'read' | 'write';
+
+/** 运行状态 */
+export type AgentRunStatus = 'failed' | 'running' | 'stopped' | 'succeeded';
+
+/** 链路节点类型，与文档第 10 章的 span 命名一致 */
+export type AgentSpanType = 'agent' | 'llm' | 'route' | 'tool';
+
+/** 图表类型，前端据此映射 ECharts，不接受模型直接产出 option */
+export type AgentChartMarkType = 'bar' | 'line' | 'pie';
+
+/** 图表序列 */
+export interface AgentChartSeries {
+  /** 序列名，通常是指标名 */
+  name: string;
+  /** 与维度对齐的数值 */
+  data: number[];
+}
+
+/** 极简图表描述 */
+export interface AgentChartSpec {
+  /** 图形类型 */
+  markType: AgentChartMarkType;
+  /** 维度字段名，例如 dept */
+  dimension: string;
+  /** 维度取值，例如各部门名称 */
+  categories: string[];
+  /** 度量字段名，例如 gmv */
+  measures: string[];
+  /** 序列数据 */
+  series: AgentChartSeries[];
+}
+
+/** 表格 artifact 的摘要，超过 100 行时只传 artifactId 与行数 */
+export interface AgentTableArtifact {
+  /** artifact ID，用于分页拉全量 */
+  artifactId: string;
+  /** 列名 */
+  columns: string[];
+  /** 总行数 */
+  rowCount: number;
+  /** 前 5 行预览 */
+  preview: Record<string, unknown>[];
+}
+
+/** 引用 artifact，P2 知识库使用，P1 只定义结构 */
+export interface AgentCitationArtifact {
+  /** 切片 ID */
+  chunkId: string;
+  /** 文档标题 */
+  docTitle: string;
+  /** 原文偏移 */
+  offset: number;
+}
+
+/** 文件 artifact */
+export interface AgentFileArtifact {
+  /** 文件名 */
+  name: string;
+  /** 下载地址 */
+  url: string;
+  /** 字节数 */
+  size: number;
+}
+
+/** 统一 artifact，每个 Agent 不再自定义输出格式 */
+export type AgentArtifact =
+  | (AgentChartSpec & { type: 'chart' })
+  | (AgentCitationArtifact & { type: 'citation' })
+  | (AgentFileArtifact & { type: 'file' })
+  | (AgentTableArtifact & { type: 'table' });
+
+/** 阶段提示，替代干等 */
+export interface AgentStageData {
+  /** 阶段标识 */
+  stage: 'context' | 'degrade' | 'route' | 'summarize' | 'tool';
+  /** 展示文案，例如「正在查询数据」 */
+  label: string;
+  /** 当前工具 key，非工具阶段为空 */
+  toolKey?: string;
+}
+
+/** 对外错误语义，只有这两种（外加权限拒绝） */
+export type AgentErrorCode = 'NO_DATA' | 'PERMISSION_DENIED' | 'UNAVAILABLE';
+
+/** 错误 data part */
+export interface AgentErrorData {
+  /** 稳定错误码 */
+  code: AgentErrorCode;
+  /** 可读文案，不含原始错误 */
+  message: string;
+}
+
+/** 消息流里使用的自定义 data part */
+// 用 type 而不是 interface：AI SDK 的 UIDataTypes 是 Record<string, unknown>，
+// 只有类型别名才具备隐式索引签名兼容。
+export type AgentDataParts = {
+  /** 阶段提示 */
+  stage: AgentStageData;
+  /** 渲染用 artifact */
+  artifact: AgentArtifact;
+  /** 可读错误 */
+  error: AgentErrorData;
+};
+
+/** 消息元信息，随 start/finish chunk 下发 */
+export interface AgentMessageMetadata {
+  /** 会话 ID */
+  sessionId: string;
+  /** 链路 ID，与 run.id 一致 */
+  traceId: string;
+  /** 命中的 Agent key */
+  agentKey?: string;
+  /** 命中的 Agent 版本 */
+  agentVersion?: number;
+  /** 是否降级 */
+  degraded?: boolean;
+  /** 用量与成本，仅 finish 有值 */
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    cost: number;
+  };
+}
+
+/** Agent 定义（列表/详情） */
+export interface AgentDefinition {
+  /** 主键 */
+  id: string;
+  /** 全局唯一 key */
+  key: string;
+  /** 展示名 */
+  name: string;
+  /** 给路由模型看的描述 */
+  description: string;
+  /** 只写角色、边界、输出约束 */
+  systemPrompt: string;
+  /** 主模型 key */
+  model: string;
+  /** 兜底模型 key */
+  fallbackModel: null | string;
+  /** 工具白名单 */
+  tools: string[];
+  /** 路由关键词，规则路由用 */
+  routingKeywords: string[];
+  /** 可见范围：all / role:xxx / dept:xxx */
+  permissionScope: string;
+  /** 步数上限 */
+  maxSteps: number;
+  /** 单次超时（毫秒） */
+  timeoutMs: number;
+  /** 上下文预算（token） */
+  tokenBudget: number;
+  /** 版本号 */
+  version: number;
+  /** 草稿 / 发布 */
+  status: AgentStatus;
+  /** 创建时间 */
+  createTime: string;
+  /** 更新时间 */
+  updateTime: string;
+}
+
+/** 工具注册表条目 */
+export interface AgentToolItem {
+  /** 主键 */
+  id: string;
+  /** 工具 key，snake_case 动词开头 */
+  key: string;
+  /** 展示名 */
+  name: string;
+  /** 工具说明，写清什么时候用、什么时候不要用 */
+  description: string;
+  /** 只读 / 写入 / 交互 */
+  kind: AgentToolKind;
+  /** 需要的额外权限码，只读工具为空 */
+  permissionCode: null | string;
+  /** 是否启用 */
+  enabled: boolean;
+  /** 入参 schema（只读展示） */
+  inputSchema: Record<string, unknown>;
+  /** 出参 schema（只读展示） */
+  outputSchema: Record<string, unknown>;
+}
+
+/** 模型供应商（密钥只返回掩码） */
+export interface AgentModelProvider {
+  /** 主键 */
+  id: string;
+  /** 供应商编码 */
+  code: string;
+  /** 展示名 */
+  name: string;
+  /** 兼容 OpenAI 协议的地址 */
+  baseUrl: string;
+  /** 密钥掩码，例如 sk-****abcd */
+  apiKeyMask: string;
+  /** 单次超时（毫秒） */
+  timeoutMs: number;
+  /** 最大重试次数 */
+  maxRetries: number;
+  /** 是否启用 */
+  enabled: boolean;
+}
+
+/** 模型 */
+export interface AgentModel {
+  /** 主键 */
+  id: string;
+  /** 模型 key，定义表引用这一列 */
+  key: string;
+  /** 供应商 ID */
+  providerId: string;
+  /** 供应商编码，列表回填 */
+  providerCode: string;
+  /** 供应商原始模型名 */
+  modelId: string;
+  /** 上下文窗口 */
+  contextWindow: number;
+  /** 最大输出 */
+  maxOutput: number;
+  /** 输入单价（每 1M token） */
+  priceIn: number;
+  /** 输出单价（每 1M token） */
+  priceOut: number;
+  /** 能力标记，如 toolCall / vision */
+  capabilities: Record<string, boolean>;
+  /** 状态：1 启用、0 停用 */
+  status: number;
+}
+
+/** 指标目录条目 */
+export interface MetricDefinition {
+  /** 主键 */
+  id: string;
+  /** 指标 key，如 new_users */
+  key: string;
+  /** 指标名 */
+  name: string;
+  /** 同义词，用于检索与选指标 */
+  synonyms: string[];
+  /** 聚合表达式，只允许白名单函数 */
+  expression: string;
+  /** 取数表 */
+  sourceTable: string;
+  /** 可用维度 */
+  dimensions: string[];
+  /** 时间字段 */
+  timeField: string;
+  /** 单位，如 人 / 次 / 元 */
+  unit: string;
+  /** 数据范围注入方式：user / log / none */
+  scopeTag: 'log' | 'none' | 'user';
+  /** 状态：1 启用、0 停用 */
+  status: number;
+}
+
+/** 会话 */
+export interface AgentSession {
+  /** 会话 ID */
+  id: string;
+  /** 标题，首轮问题截断 */
+  title: string;
+  /** 命中的 Agent key */
+  agentKey: string;
+  /** 命中的 Agent 版本 */
+  agentVersion: number;
+  /** 最近活跃时间 */
+  lastActiveAt: string;
+  /** 创建时间 */
+  createTime: string;
+}
+
+/** 消息（parts 原样回放） */
+export interface AgentMessage {
+  /** 消息 ID */
+  id: string;
+  /** 角色 */
+  role: 'assistant' | 'system' | 'user';
+  /** AI SDK UIMessage.parts 原样结构 */
+  parts: Record<string, unknown>[];
+  /** 实际使用的模型 key */
+  model: null | string;
+  /** 输入 token */
+  inputTokens: null | number;
+  /** 输出 token */
+  outputTokens: null | number;
+  /** 创建时间 */
+  createTime: string;
+}
+
+/** 大结果 artifact */
+export interface AgentArtifactRecord {
+  /** artifact ID */
+  id: string;
+  /** 类型 */
+  type: AgentArtifact['type'];
+  /** 行数 */
+  rowCount: null | number;
+  /** 小结果直接带 payload，大结果为空 */
+  payload: null | Record<string, unknown>;
+  /** 过期时间 */
+  expiresAt: null | string;
+  /** 创建时间 */
+  createTime: string;
+}
+
+/** 运行记录 */
+export interface AgentRun {
+  /** run ID，同时是 traceId */
+  id: string;
+  /** 会话 ID */
+  sessionId: string;
+  /** Agent key */
+  agentKey: string;
+  /** Agent 版本 */
+  agentVersion: number;
+  /** 状态 */
+  status: AgentRunStatus;
+  /** 是否降级 */
+  degraded: boolean;
+  /** 端到端耗时 */
+  latencyMs: null | number;
+  /** 成本（元） */
+  cost: number;
+  /** 实际使用的模型 key */
+  model: null | string;
+  /** 输入 token */
+  inputTokens: number;
+  /** 输出 token */
+  outputTokens: number;
+  /** 稳定错误码，不对外展示原始错误 */
+  errorCode: null | string;
+  /** 创建时间 */
+  createTime: string;
+}
+
+/** 链路节点 */
+export interface AgentSpan {
+  /** 主键 */
+  id: string;
+  /** 上级节点 */
+  parentId: null | string;
+  /** 节点类型 */
+  type: AgentSpanType;
+  /** 固定命名：route / agent:key / llm / tool:name */
+  name: string;
+  /** 开始时间 */
+  startedAt: string;
+  /** 结束时间 */
+  endedAt: null | string;
+  /** 用量、模型、降级原因等 */
+  payload: Record<string, unknown>;
+  /** 子节点，接口按树返回 */
+  children: AgentSpan[];
+}
+
+/** 对话请求体 */
+export interface AgentChatRequest {
+  /** 会话 ID，省略则新建 */
+  sessionId?: string;
+  /** AI SDK UIMessage 数组，原样回传 */
+  messages: Record<string, unknown>[];
+  /** 触发方式 */
+  trigger?: 'regenerate-message' | 'submit-message';
+  /** 重新生成时的消息 ID */
+  messageId?: string;
+}
+
+/** 停止请求体 */
+export interface AgentStopRequest {
+  /** 指定要停止的 run，省略则停当前会话的活跃 run */
+  runId?: string;
+}
+
+/** 停止结果 */
+export interface AgentStopResult {
+  /** 被停止的 run */
+  runId: string;
+  /** 是否已停止 */
+  stopped: boolean;
+}

@@ -1,3 +1,4 @@
+export type * from './agent';
 export type * from './auth';
 export type * from './cache';
 export type * from './common';
