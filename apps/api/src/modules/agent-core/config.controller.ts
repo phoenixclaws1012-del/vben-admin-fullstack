@@ -1,0 +1,175 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { GlobalList, Permissions } from '../../common/decorators';
+import { MetricCatalogService } from '../agent-tools/metric-catalog.service';
+import { DataScopeGuard } from '../data-scope/data-scope.guard';
+import { AgentConfigService } from './agent-config.service';
+import { AgentDefinitionService } from './agent-definition.service';
+import {
+  UpdateAgentDefinitionDto,
+  UpdateAgentModelDto,
+  UpdateAgentToolDto,
+  UpsertMetricDto,
+} from './dto/config.dto';
+
+/**
+ * Agent 配置接口：定义、工具、指标、模型。
+ *
+ * 都是全局配置，列表标 `@GlobalList()`；写入按按钮权限码控制。
+ */
+@ApiBearerAuth()
+@ApiTags('Agent-配置')
+@Controller('agent')
+@UseGuards(DataScopeGuard)
+export class AgentConfigController {
+  constructor(
+    private readonly definitions: AgentDefinitionService,
+    private readonly configService: AgentConfigService,
+    private readonly metrics: MetricCatalogService,
+  ) {}
+
+  /** 新增指标 */
+  @ApiOperation({ summary: '新增指标' })
+  @Permissions('Agent:Metric:Create')
+  @Post('metric')
+  async createMetric(@Body() body: UpsertMetricDto) {
+    return this.metrics.upsert({
+      ...body,
+      dimensions: body.dimensions ?? [],
+      scopeTag: body.scopeTag ?? 'user',
+      status: body.status ?? 1,
+      synonyms: body.synonyms ?? [],
+      unit: body.unit ?? '',
+    });
+  }
+
+  /** 定义列表 */
+  @ApiOperation({ summary: 'Agent 定义列表' })
+  @Get('definition/list')
+  @GlobalList()
+  @Permissions('Agent:Definition:List')
+  async listDefinitions() {
+    const rows = await this.definitions.listAll();
+    return rows.map((row) => this.definitions.toDto(row));
+  }
+
+  /** 指标列表 */
+  @ApiOperation({ summary: '指标列表' })
+  @Get('metric/list')
+  @GlobalList()
+  @Permissions('Agent:Metric:List')
+  async listMetrics() {
+    return this.metrics.listAll();
+  }
+
+  /** 模型列表 */
+  @ApiOperation({ summary: '模型列表' })
+  @Get('model/list')
+  @GlobalList()
+  @Permissions('Agent:Model:List')
+  async listModels() {
+    return this.configService.listModels();
+  }
+
+  /** 供应商列表 */
+  @ApiOperation({ summary: '模型供应商列表' })
+  @Get('model/provider/list')
+  @GlobalList()
+  @Permissions('Agent:Model:List')
+  async listProviders() {
+    return this.configService.listProviders();
+  }
+
+  /** 工具列表 */
+  @ApiOperation({ summary: '工具列表' })
+  @Get('tool/list')
+  @GlobalList()
+  @Permissions('Agent:Tool:List')
+  async listTools() {
+    return this.configService.listTools();
+  }
+
+  /** 发布指定版本 */
+  @ApiOperation({ summary: '发布 Agent 定义' })
+  @Permissions('Agent:Definition:Publish')
+  @Post('definition/:id/publish')
+  async publishDefinition(@Param('id') id: string) {
+    const published = await this.definitions.publish(id);
+    return this.definitions.toDto(published);
+  }
+
+  /** 删除指标 */
+  @ApiOperation({ summary: '删除指标' })
+  @Delete('metric/:id')
+  @Permissions('Agent:Metric:Delete')
+  async removeMetric(@Param('id') id: string) {
+    await this.metrics.remove(id);
+    return { id };
+  }
+
+  /** 更新定义 */
+  @ApiOperation({ summary: '更新 Agent 定义' })
+  @Permissions('Agent:Definition:Edit')
+  @Put('definition/:id')
+  async updateDefinition(
+    @Param('id') id: string,
+    @Body() body: UpdateAgentDefinitionDto,
+  ) {
+    const patch = Object.fromEntries(
+      Object.entries({
+        description: body.description,
+        fallbackModel: body.fallbackModel,
+        maxSteps: body.maxSteps,
+        model: body.model,
+        name: body.name,
+        permissionScope: body.permissionScope,
+        routingKeywords: body.routingKeywords,
+        systemPrompt: body.systemPrompt,
+        timeoutMs: body.timeoutMs,
+        tokenBudget: body.tokenBudget,
+        toolKeys: body.tools,
+      }).filter(([, value]) => value !== undefined),
+    ) as Parameters<AgentDefinitionService['update']>[1];
+    const updated = await this.definitions.update(id, patch);
+    return this.definitions.toDto(updated);
+  }
+
+  /** 更新指标 */
+  @ApiOperation({ summary: '更新指标' })
+  @Permissions('Agent:Metric:Edit')
+  @Put('metric/:id')
+  async updateMetric(@Param('id') id: string, @Body() body: UpsertMetricDto) {
+    return this.metrics.upsert(body);
+  }
+
+  /** 更新模型 */
+  @ApiOperation({ summary: '更新模型' })
+  @Permissions('Agent:Model:Edit')
+  @Put('model/:id')
+  async updateModel(
+    @Param('id') id: string,
+    @Body() body: UpdateAgentModelDto,
+  ) {
+    await this.configService.updateModel(id, body);
+    return { id };
+  }
+
+  /** 更新工具 */
+  @ApiOperation({ summary: '更新工具' })
+  @Permissions('Agent:Tool:Edit')
+  @Put('tool/:id')
+  async updateTool(@Param('id') id: string, @Body() body: UpdateAgentToolDto) {
+    await this.configService.updateTool(id, body);
+    return { id };
+  }
+}

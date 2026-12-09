@@ -42,6 +42,21 @@ export class RedisService implements OnModuleDestroy {
   }
 
   /**
+   * 执行 Lua 脚本，用于需要原子的多步操作。
+   *
+   * @param script Lua 脚本
+   * @param keys 键列表
+   * @param args 参数列表
+   */
+  async eval(
+    script: string,
+    keys: string[],
+    args: (number | string)[],
+  ): Promise<unknown> {
+    return this.client.eval(script, keys.length, ...keys, ...args);
+  }
+
+  /**
    * 判断键是否存在。
    *
    * @param key 缓存键
@@ -144,6 +159,28 @@ export class RedisService implements OnModuleDestroy {
     return result;
   }
 
+  /**
+   * 读取列表区间，`stop` 传 -1 表示到末尾。
+   *
+   * @param key 缓存键
+   * @param start 起始下标
+   * @param stop 结束下标
+   */
+  async lrange(key: string, start: number, stop: number): Promise<string[]> {
+    return this.client.lrange(key, start, stop);
+  }
+
+  /**
+   * 裁剪列表，只保留区间内的元素。
+   *
+   * @param key 缓存键
+   * @param start 起始下标
+   * @param stop 结束下标
+   */
+  async ltrim(key: string, start: number, stop: number): Promise<void> {
+    await this.client.ltrim(key, start, stop);
+  }
+
   /** 应用关闭时释放 Redis 连接 */
   async onModuleDestroy() {
     await this.client.quit().catch(() => undefined);
@@ -154,6 +191,17 @@ export class RedisService implements OnModuleDestroy {
     const startedAt = Date.now();
     await this.client.ping();
     return Date.now() - startedAt;
+  }
+
+  /**
+   * 向列表尾部追加元素，用于消息流 chunk 日志。
+   *
+   * @param key 缓存键
+   * @param values 追加值
+   */
+  async rpush(key: string, ...values: string[]): Promise<number> {
+    if (values.length === 0) return 0;
+    return this.client.rpush(key, ...values);
   }
 
   /**
@@ -205,6 +253,23 @@ export class RedisService implements OnModuleDestroy {
     await (ttlSeconds
       ? this.client.set(key, value, 'EX', ttlSeconds)
       : this.client.set(key, value));
+  }
+
+  /**
+   * 仅当键不存在时写入，用于会话串行锁。
+   *
+   * @param key 缓存键
+   * @param value 写入值
+   * @param ttlSeconds 过期时间（秒）
+   * @returns 是否抢到锁
+   */
+  async setIfAbsent(
+    key: string,
+    value: string,
+    ttlSeconds = 60,
+  ): Promise<boolean> {
+    const result = await this.client.set(key, value, 'EX', ttlSeconds, 'NX');
+    return result === 'OK';
   }
 
   /**

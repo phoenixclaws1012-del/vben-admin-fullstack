@@ -83,6 +83,23 @@ export const envValidationSchema = Joi.object({
   /** refresh token 有效期 */
   JWT_REFRESH_EXPIRES: Joi.string().default('30d'),
 
+  /** Agent 模型网关密钥；库内未配置密文时回落到这里 */
+  AGENT_MODEL_API_KEY: Joi.string().allow('').default(''),
+  /** Agent 路由用小模型 key */
+  AGENT_ROUTER_MODEL: Joi.string().default('router-mini'),
+  /** 统计查询超时（毫秒） */
+  AGENT_SQL_TIMEOUT_MS: Joi.number().integer().min(500).default(5000),
+  /** 统计查询最多返回行数 */
+  AGENT_SQL_MAX_ROWS: Joi.number().integer().min(1).max(1000).default(200),
+  /** 只读库连接，未配置时复用 DB_* */
+  AGENT_DB_HOST: Joi.string().allow('').optional(),
+  AGENT_DB_PORT: Joi.number().port().optional(),
+  AGENT_DB_USER: Joi.string().allow('').optional(),
+  AGENT_DB_PASSWORD: Joi.string().allow('').optional(),
+  AGENT_DB_NAME: Joi.string().allow('').optional(),
+  /** artifact 落盘目录 */
+  AGENT_ARTIFACT_DIR: Joi.string().default('storage/agent-artifacts'),
+
   /** 操作日志保留天数，0 表示不自动清理 */
   LOG_RETENTION_DAYS: Joi.number().integer().min(0).default(180),
 });

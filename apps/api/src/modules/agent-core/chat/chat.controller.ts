@@ -1,0 +1,142 @@
+import type { UIMessageChunk } from 'ai';
+import type { Request, Response } from 'express';
+
+import type { AuthUser } from '../../../common/current-user.decorator';
+import type { AgentChatDto } from './dto/agent-chat.dto';
+
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { pipeUIMessageStreamToResponse } from 'ai';
+
+import { CurrentUser } from '../../../common/current-user.decorator';
+import { Permissions, ScopedList, SkipWrap } from '../../../common/decorators';
+import { DataScopeGuard } from '../../data-scope/data-scope.guard';
+import { AgentSessionService } from '../session/agent-session.service';
+import { AgentChatService } from './chat.service';
+import { AgentSessionListQueryDto, AgentStopDto } from './dto/agent-chat.dto';
+
+/**
+ * 对话接口。
+ *
+ * `chat` 与 `resume` 直接写 SSE，不套统一响应包装；
+ * `stop` 是独立接口，调用后由 runtime 中止模型调用，而不是靠断连接。
+ */
+@ApiBearerAuth()
+@ApiTags('Agent-对话')
+@Controller('agent')
+@UseGuards(DataScopeGuard)
+export class AgentChatController {
+  constructor(
+    private readonly chat: AgentChatService,
+    private readonly sessions: AgentSessionService,
+  ) {}
+
+  /** artifact 全量数据 */
+  @ApiOperation({ summary: '读取 artifact' })
+  @Get('artifact/:id')
+  @Permissions('Agent:Workspace:Use')
+  async artifact(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.chat.artifact(user, id);
+  }
+
+  /** 我的会话列表 */
+  @ApiOperation({ summary: '会话列表' })
+  @Get('session/list')
+  @Permissions('Agent:Workspace:Use')
+  @ScopedList()
+  async listSessions(
+    @CurrentUser() user: AuthUser,
+    @Query() query: AgentSessionListQueryDto,
+  ) {
+    const page = query.page ?? 1;
+    const pageSize = query.pageSize ?? 20;
+    const { items, total } = await this.sessions.list(
+      user.id,
+      page,
+      pageSize,
+      query.keyword,
+    );
+    return {
+      items: items.map((item) => ({
+        agentKey: item.agentKey,
+        agentVersion: item.agentVersion,
+        createTime: item.createdAt.toISOString(),
+        id: item.id,
+        lastActiveAt: item.lastActiveAt.toISOString(),
+        title: item.title,
+      })),
+      total,
+    };
+  }
+
+  /** 会话消息，刷新后回放 */
+  @ApiOperation({ summary: '会话消息' })
+  @Get('session/:id/messages')
+  @Permissions('Agent:Workspace:Use')
+  async messages(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.chat.messages(user, id);
+  }
+
+  /** 续流：回放已产出 chunk 后接实时 */
+  @ApiOperation({ summary: '续流（SSE）' })
+  @Get('chat/:sessionId/stream')
+  @Permissions('Agent:Workspace:Use')
+  @SkipWrap()
+  async resume(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId') sessionId: string,
+    @Query('runId') runId: string,
+    @Res() response: Response,
+  ): Promise<void> {
+    const stream = await this.chat.resume(user, sessionId, runId);
+    response.setHeader('x-agent-run-id', runId);
+    await pipeUIMessageStreamToResponse({
+      response,
+      stream: stream as ReadableStream<UIMessageChunk>,
+    });
+  }
+
+  /** 停止当前 run */
+  @ApiOperation({ summary: '停止生成' })
+  @Permissions('Agent:Workspace:Use')
+  @Post('chat/:sessionId/stop')
+  async stop(
+    @CurrentUser() user: AuthUser,
+    @Param('sessionId') sessionId: string,
+    @Body() body: AgentStopDto,
+  ) {
+    return this.chat.stop(user, sessionId, body.runId);
+  }
+
+  /** 发起对话，返回 UIMessageStream */
+  @ApiOperation({ summary: 'Agent 对话（SSE）' })
+  @Permissions('Agent:Workspace:Use')
+  @Post('chat')
+  @SkipWrap()
+  async stream(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: AgentChatDto,
+    @Req() request: Request,
+    @Res() response: Response,
+  ): Promise<void> {
+    const abort = new AbortController();
+    request.on('close', () => abort.abort());
+    const result = await this.chat.stream(user, dto, abort.signal);
+    response.setHeader('x-agent-run-id', result.runId);
+    response.setHeader('x-agent-session-id', result.sessionId);
+    await pipeUIMessageStreamToResponse({
+      response,
+      stream: result.stream as ReadableStream<UIMessageChunk>,
+    });
+  }
+}
