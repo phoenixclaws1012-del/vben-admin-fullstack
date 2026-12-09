@@ -78,6 +78,19 @@ System:<模块>:<动作>
 | `System:File:List` | 216 | 文件管理页面与列表、下载 |
 | `System:File:Upload` | 21601 | 上传文件、调整引用计数 |
 | `System:File:Delete` | 21602 | 删除文件、清理临时文件 |
+| `Agent:Workspace:Use` | 217 | Agent 工作台、对话、续流与停止 |
+| `Agent:Definition:List` | 21801 | Agent 定义列表 |
+| `Agent:Definition:Edit` | 2180101 | 修改定义（提示词、模型、预算、工具） |
+| `Agent:Definition:Publish` | 2180102 | 发布定义版本 |
+| `Agent:Tool:List` | 21802 | 工具列表 |
+| `Agent:Tool:Edit` | 2180201 | 启停工具、调整超时与审批策略 |
+| `Agent:Metric:List` | 21803 | 指标列表 |
+| `Agent:Metric:Create` | 2180301 | 新增指标 |
+| `Agent:Metric:Edit` | 2180302 | 修改指标 |
+| `Agent:Metric:Delete` | 2180303 | 删除指标 |
+| `Agent:Model:List` | 21804 | 模型与供应商列表 |
+| `Agent:Model:Edit` | 2180401 | 修改模型参数、启用/停用 |
+| `Agent:Run:List` | 219 | 运行记录、span 树与用量 |
 
 ## 种子角色默认权限
 
