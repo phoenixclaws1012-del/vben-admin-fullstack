@@ -98,6 +98,7 @@ export class SeedService implements OnApplicationBootstrap {
   /** 应用启动后按顺序初始化菜单、部门、角色、用户和字典 */
   async onApplicationBootstrap() {
     await this.seedMenus();
+    await this.alignAgentMenuLayout();
     await this.seedDepts();
     await this.seedRoles();
     await this.grantAdminAgentMenus();
@@ -114,6 +115,30 @@ export class SeedService implements OnApplicationBootstrap {
       await this.redis.set('dict:version', '1');
     }
     this.logger.log('Seed check finished');
+  }
+
+  /**
+   * 把 Agent 菜单固定到自己的顶级目录，不再挂在「系统管理」下。
+   *
+   * 老库的菜单是按 ID 增量补齐的，结构变更不会自动生效；
+   * 这里只重写 Agent 的几个目录/入口节点，避免覆盖人工改过的其他菜单。
+   */
+  private async alignAgentMenuLayout() {
+    const targetIds = new Set(['217', '218', '219', '21701']);
+    const rows = flattenMenus(MENU_SEED).filter((item) =>
+      targetIds.has(item.id),
+    );
+    for (const row of rows) {
+      await this.menuRepo.update(row.id, {
+        authCode: row.authCode ?? null,
+        component: row.component ?? null,
+        meta: row.meta,
+        path: row.path ?? null,
+        pid: row.pid ?? null,
+        sort: row.sort,
+        type: row.type,
+      });
+    }
   }
 
   /**

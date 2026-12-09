@@ -3,8 +3,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 /**
  * Agent 菜单与权限。
  *
- * 215/216 已被岗位、文件占用，这里用 217（工作台）、218（配置目录，
- * 子菜单 21801–21804）、219（运行与链路），挂在「系统管理」(2) 下。
+ * 215/216 已被岗位、文件占用，Agent 使用独立顶级目录 217，
+ * 下挂 21701（工作台）、218（配置目录，子菜单 21801–21804）、219（运行与链路）。
  * 权限码统一 `Agent:<模块>:<动作>`，发布与删除只给超管。
  */
 export class AgentMenu1796644000000 implements MigrationInterface {
@@ -13,6 +13,7 @@ export class AgentMenu1796644000000 implements MigrationInterface {
   /** 管理员默认拿到的菜单与按钮：列表 + 编辑，不含发布、删除 */
   private readonly adminIds = [
     '217',
+    '21701',
     '218',
     '21801',
     '2180101',
@@ -27,6 +28,7 @@ export class AgentMenu1796644000000 implements MigrationInterface {
 
   private readonly menuIds = [
     '217',
+    '21701',
     '218',
     '21801',
     '2180101',
@@ -69,12 +71,15 @@ export class AgentMenu1796644000000 implements MigrationInterface {
         ("id", "pid", "name", "path", "component", "redirect", "type",
          "auth_code", "status", "sort", "meta")
       VALUES
-        ('217', '2', 'AgentWorkspace', '/agent/workspace',
-         '/agent/workspace/index', NULL, 'menu', 'Agent:Workspace:Use', 1, 5,
-         '{"icon":"mdi:robot-outline","order":5,"title":"agent.workspace.title"}'::jsonb),
-        ('218', '2', 'AgentSettings', '/agent/settings', NULL, NULL, 'catalog',
-         NULL, 1, 6,
-         '{"icon":"mdi:robot-happy-outline","order":6,"title":"agent.settings.title"}'::jsonb),
+        ('217', NULL, 'Agent', '/agent', NULL, NULL, 'catalog',
+         NULL, 1, 15,
+         '{"icon":"mdi:robot-outline","order":15,"title":"agent.title"}'::jsonb),
+        ('21701', '217', 'AgentWorkspace', '/agent/workspace',
+         '/agent/workspace/index', NULL, 'menu', 'Agent:Workspace:Use', 1, 1,
+         '{"icon":"mdi:robot-outline","order":1,"title":"agent.workspace.title"}'::jsonb),
+        ('218', '217', 'AgentSettings', '/agent/settings', NULL, NULL, 'catalog',
+         NULL, 1, 2,
+         '{"icon":"mdi:robot-happy-outline","order":2,"title":"agent.settings.title"}'::jsonb),
         ('21801', '218', 'AgentDefinition', '/agent/definition',
          '/agent/definition/list', NULL, 'menu', 'Agent:Definition:List', 1, 1,
          '{"icon":"mdi:file-document-outline","order":1,"title":"agent.definition.title"}'::jsonb),
@@ -101,9 +106,9 @@ export class AgentMenu1796644000000 implements MigrationInterface {
          '{"icon":"mdi:brain","order":4,"title":"agent.model.title"}'::jsonb),
         ('2180401', '21804', 'AgentModelEdit', NULL, NULL, NULL, 'button',
          'Agent:Model:Edit', 1, 1, '{"title":"agent.model.edit"}'::jsonb),
-        ('219', '2', 'AgentRun', '/agent/run', '/agent/run/list', NULL, 'menu',
-         'Agent:Run:List', 1, 7,
-         '{"icon":"mdi:transit-connection-variant","order":7,"title":"agent.run.title"}'::jsonb)
+        ('219', '217', 'AgentRun', '/agent/run', '/agent/run/list', NULL, 'menu',
+         'Agent:Run:List', 1, 3,
+         '{"icon":"mdi:transit-connection-variant","order":3,"title":"agent.run.title"}'::jsonb)
       ON CONFLICT ("id") DO NOTHING
     `);
 
