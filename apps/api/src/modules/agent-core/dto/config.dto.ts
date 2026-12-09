@@ -235,14 +235,17 @@ export class CreateAgentModelDto {
   @Min(1024)
   contextWindow?: number;
 
-  /** 模型 key，供 Agent 定义引用 */
-  @ApiProperty()
+  /** 模型 key，供 Agent 定义引用；留空按模型名生成 */
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  @Matches(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/, {
-    message: 'key 只能由字母、数字、下划线和连字符组成，保存时统一转小写',
+  @Matches(/^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,63}$/, {
+    message: 'key 只能由字母、数字、点、下划线、斜杠和连字符组成',
   })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
-  key!: string;
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() || undefined : value,
+  )
+  key?: string;
 
   /** 最大输出 */
   @ApiPropertyOptional({ minimum: 64 })

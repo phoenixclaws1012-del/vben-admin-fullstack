@@ -41,7 +41,7 @@ export namespace AgentApi {
   export type ModelInput = {
     capabilities?: Record<string, boolean>;
     contextWindow?: number;
-    key: string;
+    key?: string;
     maxOutput?: number;
     modelId: string;
     priceIn?: number;

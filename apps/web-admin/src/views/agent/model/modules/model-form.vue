@@ -24,16 +24,16 @@ const schema: VbenFormSchema[] = [
     component: 'Input',
     componentProps: {
       maxlength: 64,
-      placeholder: '例如 standard-chat',
+      placeholder: '留空自动生成，例如 zai-org-glm-5.3-flash',
     },
     fieldName: 'key',
-    help: '保存时统一转为小写，可填字母、数字、下划线和连字符',
+    help: '内部引用名，留空会按供应商模型名自动生成',
     label: '模型 Key',
     rules: z
       .string()
-      .regex(
-        /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/,
-        '只能由字母、数字、下划线和连字符组成',
+      .refine(
+        (value) => !value || /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,63}$/.test(value),
+        '只能由字母、数字、点、下划线、斜杠和连字符组成',
       ),
   },
   {
@@ -126,9 +126,10 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
     }
     modalApi.lock();
     try {
+      const key = values.key?.trim();
       const payload = {
         ...values,
-        key: values.key.trim(),
+        ...(key ? { key } : {}),
         modelId: values.modelId.trim(),
       };
       await (formData.value

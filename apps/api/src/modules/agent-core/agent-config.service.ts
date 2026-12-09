@@ -18,6 +18,24 @@ import { AgentModelProviderEntity } from './entities/agent-model-provider.entity
 import { AgentModelEntity } from './entities/agent-model.entity';
 import { AgentToolEntity } from './entities/agent-tool.entity';
 
+/** 模型名转内部 key：`zai-org/GLM-5.3-Flash` → `zai-org-glm-5.3-flash` */
+function toModelKey(modelId: string): string {
+  return modelId
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9._-]+/g, '-')
+    .replaceAll(/^[^a-z0-9]+|[^a-z0-9]+$/g, '')
+    .slice(0, 64);
+}
+
+/** 只保留 OpenAI 兼容根地址，避免用户把 `/chat/completions` 也填进来 */
+function normalizeBaseUrl(baseUrl: string): string {
+  return baseUrl
+    .trim()
+    .replace(/\/chat\/completions\/?$/i, '')
+    .replace(/\/+$/, '');
+}
+
 /**
  * 配置目录服务：工具、模型、供应商的只读列表与少量可编辑字段。
  *
@@ -42,7 +60,7 @@ export class AgentConfigService {
   async createModel(input: {
     capabilities?: Record<string, boolean>;
     contextWindow?: number;
-    key: string;
+    key?: string;
     maxOutput?: number;
     modelId: string;
     priceIn?: number;
@@ -50,9 +68,15 @@ export class AgentConfigService {
     providerId: string;
     status?: number;
   }): Promise<string> {
-    const key = input.key.trim().toLowerCase();
-    const exists = await this.models.findOne({ where: { key } });
-    if (exists) throw new ConflictException(`模型 key ${key} 已存在`);
+    const baseKey =
+      input.key?.trim().toLowerCase() || toModelKey(input.modelId);
+    const normalizedKey = baseKey || 'model';
+    let key = normalizedKey;
+    let suffix = 2;
+    while (await this.models.findOne({ where: { key } })) {
+      key = `${normalizedKey.slice(0, 60)}-${suffix}`;
+      suffix += 1;
+    }
     const provider = await this.providers.findOne({
       where: { id: input.providerId },
     });
@@ -95,7 +119,7 @@ export class AgentConfigService {
         apiKeyCipher: input.apiKey?.trim()
           ? encryptSecret(input.apiKey.trim())
           : null,
-        baseUrl: input.baseUrl.trim(),
+        baseUrl: normalizeBaseUrl(input.baseUrl),
         code,
         enabled: input.enabled ?? true,
         maxRetries: input.maxRetries ?? 1,
@@ -211,7 +235,9 @@ export class AgentConfigService {
   ): Promise<void> {
     const update: Partial<AgentModelProviderEntity> = {};
     if (patch.name !== undefined) update.name = patch.name.trim();
-    if (patch.baseUrl !== undefined) update.baseUrl = patch.baseUrl.trim();
+    if (patch.baseUrl !== undefined) {
+      update.baseUrl = normalizeBaseUrl(patch.baseUrl);
+    }
     if (patch.enabled !== undefined) update.enabled = patch.enabled;
     if (patch.maxRetries !== undefined) update.maxRetries = patch.maxRetries;
     if (patch.timeoutMs !== undefined) update.timeoutMs = patch.timeoutMs;
