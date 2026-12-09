@@ -5,15 +5,16 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Tag } from 'antdv-next';
+import { Button, Card, Table, Tag } from 'antdv-next';
 
-import { getServerMonitor } from '#/api';
+import { getMonitorHistory, getServerMonitor } from '#/api';
 import { $t } from '#/locales';
 import { message } from '#/utils/message';
 
 const REFRESH_INTERVAL = 10_000;
 
 const data = ref<null | SystemMonitorApi.ServerMonitor>(null);
+const history = ref<SystemMonitorApi.MonitorSample[]>([]);
 const loading = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -26,6 +27,7 @@ async function load(silent = true) {
   if (!silent) loading.value = true;
   try {
     data.value = await getServerMonitor();
+    history.value = await getMonitorHistory();
   } catch (error) {
     if (!silent) {
       message.error(
@@ -70,6 +72,49 @@ function formatDuration(seconds?: number) {
 
 function percentOf(value?: number) {
   return Math.min(100, Math.max(0, value ?? 0));
+}
+
+const historyColumns = [
+  {
+    dataIndex: 'collectedAt',
+    key: 'collectedAt',
+    title: $t('system.monitor.collectedAt'),
+    width: 170,
+  },
+  {
+    dataIndex: 'cpuPercent',
+    key: 'cpuPercent',
+    title: $t('system.monitor.cpuPercent'),
+    width: 90,
+  },
+  {
+    dataIndex: 'memoryPercent',
+    key: 'memoryPercent',
+    title: $t('system.monitor.memoryPercent'),
+    width: 90,
+  },
+  {
+    dataIndex: 'diskPercent',
+    key: 'diskPercent',
+    title: $t('system.monitor.diskPercent'),
+    width: 90,
+  },
+  {
+    dataIndex: 'databaseLatencyMs',
+    key: 'databaseLatencyMs',
+    title: $t('system.monitor.databaseLatency'),
+    width: 100,
+  },
+  {
+    dataIndex: 'redisLatencyMs',
+    key: 'redisLatencyMs',
+    title: $t('system.monitor.redisLatency'),
+    width: 110,
+  },
+];
+
+function formatPercent(value?: number) {
+  return `${(value ?? 0).toFixed(1)}%`;
 }
 
 function barColor(value?: number) {
@@ -371,6 +416,46 @@ function barColor(value?: number) {
           </div>
         </Card>
       </div>
+
+      <Card :styles="{ body: { padding: '16px' } }">
+        <div class="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-medium">{{ $t('system.monitor.history') }}</div>
+            <div class="text-xs text-foreground/60">
+              {{ $t('system.monitor.historyHint') }}
+            </div>
+          </div>
+          <Tag>{{ $t('system.monitor.historyCount', [history.length]) }}</Tag>
+        </div>
+        <Table
+          :columns="historyColumns"
+          :data-source="history"
+          :pagination="false"
+          :scroll="{ x: 750, y: 260 }"
+          size="small"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'collectedAt'">
+              {{ record.collectedAt }}
+            </template>
+            <template v-else-if="column.key === 'cpuPercent'">
+              {{ formatPercent(record.cpuPercent) }}
+            </template>
+            <template v-else-if="column.key === 'memoryPercent'">
+              {{ formatPercent(record.memoryPercent) }}
+            </template>
+            <template v-else-if="column.key === 'diskPercent'">
+              {{ formatPercent(record.diskPercent) }}
+            </template>
+            <template v-else-if="column.key === 'databaseLatencyMs'">
+              {{ record.databaseLatencyMs }} ms
+            </template>
+            <template v-else-if="column.key === 'redisLatencyMs'">
+              {{ record.redisLatencyMs }} ms
+            </template>
+          </template>
+        </Table>
+      </Card>
     </div>
   </Page>
 </template>

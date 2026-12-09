@@ -2,7 +2,7 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { SystemOnlineApi } from '#/api';
 
-import { Page } from '@vben/common-ui';
+import { Page, useVbenDrawer } from '@vben/common-ui';
 
 import { Button, Modal } from 'antdv-next';
 
@@ -12,6 +12,12 @@ import { $t } from '#/locales';
 import { message } from '#/utils/message';
 
 import { useOnlineColumns, useOnlineGridFormSchema } from './data';
+import Detail from './modules/detail.vue';
+
+const [DetailDrawer, detailApi] = useVbenDrawer({
+  connectedComponent: Detail,
+  destroyOnClose: true,
+});
 
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
@@ -50,6 +56,10 @@ function refreshGrid() {
   gridApi.query();
 }
 
+function onDetail(row: SystemOnlineApi.OnlineSession) {
+  detailApi.setData(row).open();
+}
+
 function onForceLogout(row: SystemOnlineApi.OnlineSession) {
   Modal.confirm({
     content: $t('system.online.forceLogoutConfirm', [row.username, row.ip]),
@@ -68,6 +78,9 @@ function onForceLogout(row: SystemOnlineApi.OnlineSession) {
   <Page auto-content-height>
     <Grid :table-title="$t('system.online.list')">
       <template #action="{ row }">
+        <Button size="small" type="link" @click="onDetail(row)">
+          {{ $t('system.online.detail') }}
+        </Button>
         <Button
           v-access:code="'System:Online:ForceLogout'"
           danger
@@ -79,5 +92,6 @@ function onForceLogout(row: SystemOnlineApi.OnlineSession) {
         </Button>
       </template>
     </Grid>
+    <DetailDrawer />
   </Page>
 </template>

@@ -1,8 +1,12 @@
-import type { ServerMonitor as ServerMonitorContract } from '@vben/contracts';
+import type {
+  MonitorSample as MonitorSampleContract,
+  ServerMonitor as ServerMonitorContract,
+} from '@vben/contracts';
 
 import { requestClient } from '#/api/request';
 
 export namespace SystemMonitorApi {
+  export type MonitorSample = MonitorSampleContract;
   export type ServerMonitor = ServerMonitorContract;
 }
 
@@ -15,4 +19,13 @@ async function getServerMonitor() {
   );
 }
 
-export { getServerMonitor };
+/**
+ * 获取最近监控采样历史
+ */
+async function getMonitorHistory() {
+  return requestClient.get<SystemMonitorApi.MonitorSample[]>(
+    '/system/monitor/history',
+  );
+}
+
+export { getMonitorHistory, getServerMonitor };

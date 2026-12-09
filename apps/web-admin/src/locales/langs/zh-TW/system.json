@@ -498,6 +498,15 @@
     "title": "快取管理"
   },
   "monitor": {
+    "history": "最近取樣",
+    "historyHint": "保留最近 60 個取樣點，約 10 分鐘；每次重新整理或自動輪詢時記錄",
+    "historyCount": "{0} 筆",
+    "collectedAt": "取樣時間",
+    "cpuPercent": "CPU",
+    "memoryPercent": "記憶體",
+    "diskPercent": "磁碟",
+    "databaseLatency": "PG 延遲",
+    "redisLatency": "Redis 延遲",
     "autoRefreshHint": "每 {0} 秒自動重新整理",
     "clients": "用戶端",
     "connected": "正常",
@@ -539,6 +548,10 @@
     "version": "版本"
   },
   "online": {
+    "detail": "工作階段詳情",
+    "status": "狀態",
+    "active": "線上",
+    "userAgent": "User-Agent",
     "browser": "瀏覽器",
     "dept": "部門",
     "forceLogout": "強制登出",

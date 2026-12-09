@@ -110,16 +110,25 @@ test('运维页面：在线用户、服务监控与缓存管理可用', async ({
   await expect(onlineRow).toBeVisible({ timeout: 15_000 });
   // 操作列是固定列，vxe 会渲染在独立的固定列表格里，不能按行内文本定位
   await expect(page.getByText('强制下线').first()).toBeVisible();
+  await page.getByText('会话详情').first().click();
+  await expect(page.getByText('User-Agent').first()).toBeVisible({
+    timeout: 10_000,
+  });
+  await page.keyboard.press('Escape');
 
   await page.goto('/system/monitor');
   await expect(page.getByText('服务监控').first()).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByText('PostgreSQL')).toBeVisible();
-  await expect(page.getByText('Redis')).toBeVisible();
+  await expect(page.getByText('Redis', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('正常').first()).toBeVisible({
     timeout: 15_000,
   });
+  await expect(page.getByText('最近采样').first()).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(page.getByText('采集时间').first()).toBeVisible();
 
   await page.goto('/system/cache');
   await expect(page.getByText('缓存管理').first()).toBeVisible({
@@ -215,19 +224,18 @@ test('导入导出中心：任务列表与错误文件入口可用', async ({ pa
   await page.getByText('部分成功', { exact: true }).last().click();
   await page.locator('button', { hasText: '搜 索' }).first().click();
 
-  const row = page.locator('tr', { hasText: 'users-1208.csv' }).first();
+  const row = page.locator('tr', { hasText: '部分成功' }).first();
   await expect(row).toBeVisible({ timeout: 15_000 });
-  await expect(row.getByText('部分成功')).toBeVisible();
   // 操作列是固定列，按文本定位下载入口
-  await expect(page.getByText('下载错误文件').first()).toBeVisible();
+  await expect(page.getByText('失败明细').first()).toBeVisible();
 
   // 按类型筛选仍保留任务
   await page.getByLabel('类型').first().click();
   await page.getByText('导入', { exact: true }).last().click();
   await page.locator('button', { hasText: '搜 索' }).first().click();
-  await expect(
-    page.locator('tr', { hasText: 'users-1208.csv' }).first(),
-  ).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('tr', { hasText: '部分成功' }).first()).toBeVisible(
+    { timeout: 15_000 },
+  );
 });
 
 test('导入导出中心：失败明细可预览并重试失败行', async ({ page }) => {

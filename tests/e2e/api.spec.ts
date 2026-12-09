@@ -578,6 +578,18 @@ test('在线用户可见，强制下线后旧 token 立即失效', async ({ requ
   expect(sessions[0].username).toBe('jack');
   expect(sessions[0].deptName).toBeTruthy();
 
+  const byDept = await request.get(
+    `/api/system/online/list?deptId=${sessions[0].deptId}&page=1&pageSize=20`,
+    { headers },
+  );
+  const byDeptBody = await byDept.json();
+  expect(byDeptBody.data.items.length).toBeGreaterThan(0);
+  expect(
+    byDeptBody.data.items.every(
+      (item: { deptId: string }) => item.deptId === sessions[0].deptId,
+    ),
+  ).toBe(true);
+
   const kick = await request.delete(`/api/system/online/${sessions[0].sid}`, {
     headers,
   });
@@ -631,6 +643,17 @@ test('服务监控返回 CPU、内存与依赖连通性', async ({ request }) =>
   expect(body.redis.connected).toBe(true);
   expect(body.csvWorker.enabled).toBe(true);
   expect(body.csvWorker.poolSize).toBeGreaterThan(0);
+
+  const historyResponse = await request.get('/api/system/monitor/history', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(historyResponse.ok()).toBeTruthy();
+  const historyBody = await historyResponse.json();
+  expect(Array.isArray(historyBody.data)).toBe(true);
+  expect(historyBody.data.length).toBeGreaterThan(0);
+  expect(historyBody.data[0].collectedAt).toBeTruthy();
+  expect(historyBody.data[0].cpuPercent).toBeGreaterThanOrEqual(0);
+  expect(historyBody.data[0].memoryPercent).toBeGreaterThan(0);
 });
 
 test('通知可创建、发布、已读、撤回并删除', async ({ request }) => {

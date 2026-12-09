@@ -2,6 +2,7 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridColumns } from '#/adapter/vxe-table';
 import type { SystemOnlineApi } from '#/api';
 
+import { getDeptList } from '#/api/system/dept';
 import { $t } from '#/locales';
 
 /**
@@ -13,6 +14,19 @@ export function useOnlineGridFormSchema(): VbenFormSchema[] {
       component: 'Input',
       fieldName: 'username',
       label: $t('system.online.username'),
+    },
+    {
+      component: 'ApiTreeSelect',
+      componentProps: {
+        allowClear: true,
+        api: getDeptList,
+        class: 'w-full',
+        childrenField: 'children',
+        labelField: 'name',
+        valueField: 'id',
+      },
+      fieldName: 'deptId',
+      label: $t('system.online.dept'),
     },
     {
       component: 'Input',
@@ -73,7 +87,7 @@ export function useOnlineColumns(): VxeTableGridColumns<SystemOnlineApi.OnlineSe
       fixed: 'right',
       slots: { default: 'action' },
       title: $t('system.online.operation'),
-      width: 140,
+      width: 180,
     },
   ];
 }

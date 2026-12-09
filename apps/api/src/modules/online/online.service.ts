@@ -55,12 +55,14 @@ export class OnlineService {
   async list(query: OnlineListQueryDto): Promise<OnlineListResult> {
     const username = firstString(query?.username).toLowerCase();
     const ip = firstString(query?.ip);
+    const deptId = firstString(query?.deptId);
     const start = parseTime(query?.startTime, 0);
     const end = parseTime(query?.endTime, Number.MAX_SAFE_INTEGER);
     const page = Math.max(1, firstInt(query?.page, 1));
     const pageSize = Math.min(200, Math.max(1, firstInt(query?.pageSize, 20)));
 
     const all = await this.sessions.list();
+    const deptScope = await this.deptScope(deptId);
     // 空闲判定不依赖巡检：巡检未运行或已被停用时，列表仍然不能把闲置会话算作在线
     const idleMs = await this.sessions.idleTimeoutMs();
     const now = Date.now();
@@ -70,6 +72,7 @@ export class OnlineService {
         return false;
       }
       if (ip && !item.ip.includes(ip)) return false;
+      if (deptScope && !deptScope.has(item.deptId)) return false;
       return item.loginTime >= start && item.loginTime <= end;
     });
 
@@ -91,6 +94,28 @@ export class OnlineService {
       where: { id: In(ids) },
     });
     return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
+  /** 解析部门及其全部下级，空值表示不限制 */
+  private async deptScope(deptId: string) {
+    if (!deptId) return null;
+    const rows = await this.depts.find({ select: ['id', 'pid'] });
+    const children = new Map<string, string[]>();
+    for (const row of rows) {
+      if (!row.pid) continue;
+      const list = children.get(row.pid) ?? [];
+      list.push(row.id);
+      children.set(row.pid, list);
+    }
+    const scope = new Set<string>();
+    const queue = [deptId];
+    while (queue.length > 0) {
+      const current = queue.shift() as string;
+      if (scope.has(current)) continue;
+      scope.add(current);
+      queue.push(...(children.get(current) ?? []));
+    }
+    return scope;
   }
 
   /** 会话快照转前端视图 */

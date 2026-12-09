@@ -8,6 +8,12 @@ import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
  * 在线用户查询。
  */
 export class OnlineListQueryDto implements OnlineListQuery {
+  /** 部门 ID，包含下级部门 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  deptId?: string;
+
   /** 登录时间上界 */
   @ApiPropertyOptional()
   @IsOptional()

@@ -498,6 +498,15 @@
     "title": "缓存管理"
   },
   "monitor": {
+    "history": "最近采样",
+    "historyHint": "保留最近 60 个采样点，约 10 分钟；每次刷新或自动轮询时记录",
+    "historyCount": "{0} 条",
+    "collectedAt": "采集时间",
+    "cpuPercent": "CPU",
+    "memoryPercent": "内存",
+    "diskPercent": "磁盘",
+    "databaseLatency": "PG 延迟",
+    "redisLatency": "Redis 延迟",
     "autoRefreshHint": "每 {0} 秒自动刷新",
     "clients": "客户端",
     "connected": "正常",
@@ -539,6 +548,10 @@
     "version": "版本"
   },
   "online": {
+    "detail": "会话详情",
+    "status": "状态",
+    "active": "在线",
+    "userAgent": "User-Agent",
     "browser": "浏览器",
     "dept": "部门",
     "forceLogout": "强制下线",

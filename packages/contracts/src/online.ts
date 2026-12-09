@@ -30,6 +30,8 @@ export interface OnlineSession {
 export interface OnlineListQuery {
   /** 登录账号，模糊匹配 */
   username?: string;
+  /** 部门 ID，包含下级部门 */
+  deptId?: string;
   /** IP，模糊匹配 */
   ip?: string;
   /** 登录时间下界 */

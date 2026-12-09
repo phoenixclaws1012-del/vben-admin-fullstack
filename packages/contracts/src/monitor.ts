@@ -134,3 +134,25 @@ export interface ServerMonitor {
   /** 采集时间 */
   collectedAt: string;
 }
+
+/** 监控采样点，用于最近趋势展示 */
+export interface MonitorSample {
+  /** 采集时间 */
+  collectedAt: string;
+  /** 数据库连通 */
+  databaseConnected: boolean;
+  /** 数据库查询延迟毫秒 */
+  databaseLatencyMs: number;
+  /** 磁盘使用率（0-100） */
+  diskPercent: number;
+  /** 内存使用率（0-100） */
+  memoryPercent: number;
+  /** 进程 CPU 使用率（0-100） */
+  processPercent: number;
+  /** Redis 连通 */
+  redisConnected: boolean;
+  /** Redis PING 延迟毫秒 */
+  redisLatencyMs: number;
+  /** CPU 使用率（0-100） */
+  cpuPercent: number;
+}

@@ -5,6 +5,7 @@ import type {
   MonitorMemory,
   MonitorNode,
   MonitorRedis,
+  MonitorSample,
   ServerMonitor,
 } from '@vben/contracts';
 
@@ -31,6 +32,12 @@ interface ProcessSample {
   user: number;
 }
 
+/** 历史采样在 Redis 中的键 */
+const HISTORY_KEY = 'cache:monitor:samples';
+
+/** 保留的采样点数，10 秒一次约 10 分钟 */
+const HISTORY_SIZE = 60;
+
 /**
  * 服务监控服务。
  *
@@ -52,13 +59,33 @@ export class MonitorService {
     private readonly redis: RedisService,
   ) {}
 
+  /** 读取最近采样点，按时间倒序返回 */
+  async history(): Promise<MonitorSample[]> {
+    try {
+      const rows = await this.redis.raw.lrange(HISTORY_KEY, 0, -1);
+      return rows
+        .map((row) => {
+          try {
+            return JSON.parse(row) as MonitorSample;
+          } catch {
+            return null;
+          }
+        })
+        .filter((item): item is MonitorSample => item !== null)
+        .toReversed();
+    } catch (error) {
+      this.logger.warn(`读取监控采样失败：${(error as Error).message}`);
+      return [];
+    }
+  }
+
   /** 采集一次服务监控快照 */
   async snapshot(): Promise<ServerMonitor> {
     const [database, redis] = await Promise.all([
       this.databaseStatus(),
       this.redisStatus(),
     ]);
-    return {
+    const snapshot: ServerMonitor = {
       collectedAt: formatDateTime(new Date()),
       cpu: this.cpuStatus(),
       csvWorker: getCsvWorkerStats(),
@@ -68,6 +95,10 @@ export class MonitorService {
       node: this.nodeStatus(),
       redis,
     };
+    await this.recordSample(snapshot).catch((error) => {
+      this.logger.warn(`写入监控采样失败：${(error as Error).message}`);
+    });
+    return snapshot;
   }
 
   /** CPU 使用率：优先用两次采样差值，首次请求用负载估算 */
@@ -199,6 +230,27 @@ export class MonitorService {
       uptime: Math.round(os.uptime()),
       version: process.version,
     };
+  }
+
+  /** 追加采样点并裁剪到固定长度，保留 1 小时 */
+  private async recordSample(snapshot: ServerMonitor) {
+    const sample: MonitorSample = {
+      collectedAt: snapshot.collectedAt,
+      cpuPercent: snapshot.cpu.usagePercent,
+      databaseConnected: snapshot.database.connected,
+      databaseLatencyMs: snapshot.database.latencyMs,
+      diskPercent: snapshot.disk.usagePercent,
+      memoryPercent: snapshot.memory.usagePercent,
+      processPercent: snapshot.cpu.processPercent,
+      redisConnected: snapshot.redis.connected,
+      redisLatencyMs: snapshot.redis.latencyMs,
+    };
+    await this.redis.raw
+      .multi()
+      .rpush(HISTORY_KEY, JSON.stringify(sample))
+      .ltrim(HISTORY_KEY, -HISTORY_SIZE, -1)
+      .expire(HISTORY_KEY, 3600)
+      .exec();
   }
 
   /** Redis 连通性、内存与命中率 */

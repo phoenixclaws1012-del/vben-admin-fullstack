@@ -496,6 +496,15 @@
     "title": "Cache Management"
   },
   "monitor": {
+    "history": "Recent Samples",
+    "historyHint": "Keeps the latest 60 samples (about 10 minutes); recorded on every refresh or auto poll",
+    "historyCount": "{0} samples",
+    "collectedAt": "Collected At",
+    "cpuPercent": "CPU",
+    "memoryPercent": "Memory",
+    "diskPercent": "Disk",
+    "databaseLatency": "PG Latency",
+    "redisLatency": "Redis Latency",
     "autoRefreshHint": "Auto refresh every {0}s",
     "clients": "Clients",
     "connected": "Healthy",
@@ -537,6 +546,10 @@
     "version": "Version"
   },
   "online": {
+    "detail": "Session Detail",
+    "status": "Status",
+    "active": "Online",
+    "userAgent": "User-Agent",
     "browser": "Browser",
     "dept": "Department",
     "forceLogout": "Force logout",
