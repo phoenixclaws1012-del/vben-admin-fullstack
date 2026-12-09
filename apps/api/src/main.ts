@@ -10,6 +10,8 @@ import helmet from 'helmet';
 
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { DataScopeService } from './modules/data-scope/data-scope.service';
+import { ScopedListInterceptor } from './modules/data-scope/scoped-list.interceptor';
 import { ResponseInterceptor } from './common/response';
 
 import 'reflect-metadata';
@@ -92,7 +94,10 @@ async function bootstrap() {
       transformOptions: { enableImplicitConversion: true },
     }),
   );
-  app.useGlobalInterceptors(new ResponseInterceptor(app.get(Reflector)));
+  app.useGlobalInterceptors(
+    new ResponseInterceptor(app.get(Reflector)),
+    new ScopedListInterceptor(app.get(Reflector), app.get(DataScopeService)),
+  );
   app.useGlobalFilters(new AllExceptionsFilter());
   app.enableShutdownHooks();
 
