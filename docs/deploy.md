@@ -43,6 +43,8 @@ openssl rand -base64 48
 - 目标只开放 22/80；5320、5432、6379 不应公网开放。数据库和 Redis 已确认仅监听 `127.0.0.1`；API 新版本默认也只监听 `127.0.0.1`，旧版本仍是 `0.0.0.0:5320`；
 - 环境变量使用 `deploy/demo-api.env.example`，其中 `COOKIE_SECURE=false` 仅适用于 HTTP 演示。
 
+> **范围决策（2026-12-09）**：本期明确不做 HTTPS、不绑域名，继续使用 `http://106.53.104.246/`。由此 refresh token 会以明文 HTTP 传输，只按内部演示环境使用，不对外推广；后续转正式环境时再按第 4 节补 TLS 与 `COOKIE_SECURE=true`。
+
 ```bash
 # 本地/CI
 pnpm package:2c2g
@@ -174,8 +176,8 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 | PostgreSQL | 14，本机 5432 |
 | Redis | 6.0.16，本机 6379，`maxmemory 128mb` |
 | Node.js | 22，API 单进程 |
-| 发布包 | 当前运行 `vben-2c2g-20261206-234323.tar.gz`；`20261207-001441` 已生成未部署 |
-| 发布目录 | `/opt/vben/releases/vben-2c2g-20261206-234323` |
+| 发布包 | 当前运行 `vben-2c2g-20261209-monitor-online.tar.gz`；上一版 `vben-2c2g-20261209-session-idle` 保留回滚 |
+| 发布目录 | `/opt/vben/releases/vben-2c2g-20261209-monitor-online` |
 | 当前软链 | `/opt/vben/current` |
 | 共享目录 | `/opt/vben/shared/uploads`、`/opt/vben/shared/api.env` |
 
@@ -204,10 +206,10 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 ### 9.4 仍需处理
 
 - [ ] 腾讯云安全组只放行 22/80。数据库和 Redis 已确认仅监听 `127.0.0.1`，无需对外。
-- [ ] API 监听已改为 `HOST` 可配、默认 `127.0.0.1`（提交见生产加固记录）；用新发布包替换后执行 `ss -tlnp | grep 5320` 确认。
+- [x] API 已用新发布包替换，`/api/health` 返回 200；`ss -tlnp | grep 5320` 确认仅监听 `127.0.0.1`。
 - [ ] 数据库、Redis、JWT 均为演示凭据；默认账号 `vben/admin/jack` 密码仍为 `123456`，公开演示前必须轮换或禁用。
 - [ ] `apps/web-admin/.env.production` 被 gitignore，新环境依赖打包脚本的 `/api` 默认值和 `VITE_GLOB_API_URL` 兜底。
-- [ ] 如需长期使用，补 HTTPS、域名、数据库备份和日志容量监控；仓库已提供 `scripts/deploy/production/` 下的脚本和 Nginx 示例。
+- [ ] 如需长期使用，再补 HTTPS、域名、数据库备份和日志容量监控；本期已明确不做 HTTPS。仓库保留 `scripts/deploy/production/` 下的脚本和 Nginx 示例。
 
 ### 9.5 正式环境还需确认
 
@@ -216,3 +218,17 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 - 操作日志保留天数是否按 180 天执行
 - 是否保留 Swagger，以及访问控制方式
 - 种子账号是首次登录强制改密，还是直接禁用
+
+### 9.6 2026-12-09 监控与在线增强上线记录
+
+- **发布包**：`vben-2c2g-20261209-monitor-online.tar.gz`，大小 28 MB，上传后压缩包 SHA256 校验通过，包内 `SHA256SUMS` 全量校验通过。
+- **备份**：上线前备份 `/opt/vben/shared/backup/vben_admin-20261209-213812-pre-monitor-online.dump`，`pg_restore -l` 校验可读。
+- **部署**：停止 `vben-api` → 切换 `/opt/vben/current` → 对真实 release 目录 `chown vben:vben` → 挂载 `/opt/vben/shared/uploads` → 执行 `vben-api-migrate`（本次执行 5 个迁移）→ 启动 `vben-api`。
+- **验证**：
+  - `http://127.0.0.1:5320/api/health` 返回 200，`database` 为 `up`；
+  - 登录 `vben` 返回 201，`mustChangePassword=false`；
+  - `/api/system/monitor/server` 返回 200，`/api/system/monitor/history` 返回采样点；
+  - `/api/system/online/list` 返回 200；
+  - 公网 `http://106.53.104.246/` 返回 200，浏览器登录后监控页可见“最近采样”表格，在线用户页可打开“会话详情”抽屉。
+- **回滚点**：上一版 `/opt/vben/releases/vben-2c2g-20261209-session-idle`，回滚时改软链并重启 `vben-api`；数据库迁移为向前兼容变更，本次不做回滚。
+- **HTTPS**：按范围决策不做，继续 HTTP 演示；`COOKIE_SECURE=false`，风险已记录。
