@@ -1,0 +1,122 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+import { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+
+/** 候选指标 */
+export interface MetricCandidate {
+  /** 指标条目 */
+  metric: MetricDefinitionEntity;
+  /** 命中分数 */
+  score: number;
+}
+
+/**
+ * 指标目录。
+ *
+ * `search_metrics` 只做同义词与名称匹配，不调用模型：
+ * 目录规模在几十条时规则足够准，也避免再引入一次模型调用。
+ */
+@Injectable()
+export class MetricCatalogService {
+  constructor(
+    @InjectRepository(MetricDefinitionEntity)
+    private readonly repo: Repository<MetricDefinitionEntity>,
+  ) {}
+
+  /**
+   * 按 key 取指标，停用的不返回。
+   *
+   * @param key 指标 key
+   */
+  async findByKey(key: string): Promise<MetricDefinitionEntity> {
+    const found = await this.repo.findOne({ where: { key, status: 1 } });
+    if (!found) throw new Error(`指标 ${key} 不存在或已停用`);
+    return found;
+  }
+
+  /** 全部指标，配置页用 */
+  async listAll(): Promise<MetricDefinitionEntity[]> {
+    return this.repo.find({ order: { key: 'ASC' } });
+  }
+
+  /** 启用中的指标 */
+  async listEnabled(): Promise<MetricDefinitionEntity[]> {
+    return this.repo.find({ order: { key: 'ASC' }, where: { status: 1 } });
+  }
+
+  /**
+   * 删除指标。
+   *
+   * @param id 主键
+   */
+  async remove(id: string): Promise<void> {
+    await this.repo.delete(id);
+  }
+
+  /**
+   * 按问题文本找候选指标，取 top N。
+   *
+   * @param question 自包含问题
+   * @param limit 最多返回条数
+   */
+  async search(question: string, limit = 5): Promise<MetricCandidate[]> {
+    const text = String(question ?? '');
+    const metrics = await this.listEnabled();
+    const scored = metrics
+      .map((metric) => ({ metric, score: scoreMetric(metric, text) }))
+      .filter((item) => item.score > 0)
+      .toSorted((a, b) => b.score - a.score);
+    return scored.slice(0, limit);
+  }
+
+  /**
+   * 目录摘要，放进静态层给模型一个全局视图。
+   */
+  async summary(): Promise<string> {
+    const metrics = await this.listEnabled();
+    return metrics
+      .map((item) => `${item.key}（${item.name}，单位 ${item.unit || '无'}）`)
+      .join('；');
+  }
+
+  /**
+   * 新增或更新指标。
+   *
+   * @param input 指标字段
+   */
+  async upsert(
+    input: Partial<MetricDefinitionEntity> & { key: string },
+  ): Promise<MetricDefinitionEntity> {
+    const existing = await this.repo.findOne({ where: { key: input.key } });
+    if (existing) {
+      Object.assign(existing, input);
+      return this.repo.save(existing);
+    }
+    return this.repo.save(this.repo.create(input));
+  }
+}
+
+/**
+ * 给指标打分：名称命中权重最高，其次同义词，最后 key。
+ *
+ * @param metric 指标
+ * @param question 问题文本
+ */
+export function scoreMetric(
+  metric: MetricDefinitionEntity,
+  question: string,
+): number {
+  if (!question) return 0;
+  let score = 0;
+  if (question.includes(metric.name)) score += 3;
+  for (const synonym of metric.synonyms ?? []) {
+    // 长同义词更具体：「登录失败」应压过「登录」
+    if (synonym && question.includes(synonym)) {
+      score += 2 + (synonym.length >= 4 ? 1 : 0);
+    }
+  }
+  if (question.toLowerCase().includes(metric.key)) score += 1;
+  return score;
+}

@@ -1,0 +1,67 @@
+import type { Tool } from 'ai';
+
+import type { AgentArtifact } from '@vben/contracts';
+
+import type { ToolRunContext } from '../tool-context';
+import type { ToolImplementation } from './search-metrics.tool';
+
+import { Injectable } from '@nestjs/common';
+import { tool } from 'ai';
+import { z } from 'zod';
+
+/**
+ * 维度值转文本，非标量一律显示「未知」，避免 [object Object]。
+ *
+ * @param value 原始值
+ */
+function toText(value: unknown): string {
+  return typeof value === 'string' || typeof value === 'number'
+    ? String(value)
+    : '未知';
+}
+
+/**
+ * 生成图表描述。
+ *
+ * 输入是 `query_metric` 返回的 artifactId，图表数据从落库结果读，
+ * 不让模型复述数字；输出只到极简 spec，ECharts option 由前端映射。
+ */
+@Injectable()
+export class RenderChartTool implements ToolImplementation {
+  key = 'render_chart';
+
+  build(context: ToolRunContext, description: string): Tool {
+    return tool({
+      description,
+      execute: async ({ artifactId, dimension, markType, measure }) => {
+        const artifact = await context.loadArtifact(artifactId);
+        if (!artifact) return { error: '查询结果已过期，请重新取数' };
+
+        const categories = artifact.rows.map((row) =>
+          toText(row[dimension] ?? row.dimension),
+        );
+        const data = artifact.rows.map((row) =>
+          Number(row[measure] ?? row.value ?? 0),
+        );
+        const spec = {
+          categories,
+          dimension,
+          markType,
+          measures: [measure],
+          series: [{ data, name: measure }],
+        };
+        const chart: AgentArtifact = { ...spec, type: 'chart' };
+        context.emitArtifact(chart);
+        return { artifactId, spec };
+      },
+      inputSchema: z.object({
+        artifactId: z.string().describe('query_metric 返回的 artifactId'),
+        dimension: z.string().default('dimension').describe('维度字段名'),
+        markType: z
+          .enum(['bar', 'line', 'pie'])
+          .describe('对比用 bar、趋势用 line、占比用 pie'),
+        measure: z.string().default('value').describe('度量字段名'),
+      }),
+    });
+  }
+}

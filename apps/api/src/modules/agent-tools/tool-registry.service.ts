@@ -1,0 +1,100 @@
+import type { Tool } from 'ai';
+
+import type { ToolRunContext } from './tool-context';
+import type { ToolImplementation } from './tools/search-metrics.tool';
+
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { In, Repository } from 'typeorm';
+
+import { AgentToolEntity } from '../agent-core/entities/agent-tool.entity';
+import { ClarifyTool } from './tools/clarify.tool';
+import { DescribeMetricTool } from './tools/describe-metric.tool';
+import { QueryMetricTool } from './tools/query-metric.tool';
+import { RenderChartTool } from './tools/render-chart.tool';
+import { SearchMetricsTool } from './tools/search-metrics.tool';
+
+/**
+ * 工具注册表。
+ *
+ * 库里存的是「登记信息」，代码里存的是「实现」：
+ * 只有两边都有、且 `enabled=true` 的工具才会交给模型，
+ * 这样运营可以关工具，但改不了工具行为。
+ */
+@Injectable()
+export class ToolRegistryService {
+  private readonly implementations = new Map<string, ToolImplementation>();
+
+  private readonly logger = new Logger(ToolRegistryService.name);
+
+  constructor(
+    @InjectRepository(AgentToolEntity)
+    private readonly repo: Repository<AgentToolEntity>,
+    searchMetrics: SearchMetricsTool,
+    describeMetric: DescribeMetricTool,
+    queryMetric: QueryMetricTool,
+    renderChart: RenderChartTool,
+    clarify: ClarifyTool,
+  ) {
+    for (const implementation of [
+      searchMetrics,
+      describeMetric,
+      queryMetric,
+      renderChart,
+      clarify,
+    ]) {
+      this.implementations.set(implementation.key, implementation);
+    }
+  }
+
+  /**
+   * 按 Agent 的工具白名单构造 tools。
+   *
+   * 每个工具的 execute 已经闭包了本次运行的用户、数据范围与 trace，
+   * 模型拿到的只有工具名和入参 schema。
+   *
+   * @param keys 白名单
+   * @param context 运行上下文
+   */
+  async build(
+    keys: string[],
+    context: ToolRunContext,
+  ): Promise<Record<string, Tool>> {
+    if (keys.length === 0) return {};
+    const rows = await this.repo.find({
+      where: { enabled: true, key: In(keys) },
+    });
+    const tools: Record<string, Tool> = {};
+    for (const row of rows) {
+      if (
+        row.permissionCode &&
+        !context.user.roles.includes(row.permissionCode)
+      ) {
+        continue;
+      }
+      const implementation = this.implementations.get(row.key);
+      if (!implementation) {
+        this.logger.warn(`工具 ${row.key} 已登记但没有实现，跳过`);
+        continue;
+      }
+      tools[row.key] = implementation.build(context, row.description);
+    }
+    return tools;
+  }
+
+  /**
+   * 取工具说明，拼进上下文静态层。
+   *
+   * @param keys 白名单
+   */
+  async describe(
+    keys: string[],
+  ): Promise<{ description: string; key: string }[]> {
+    if (keys.length === 0) return [];
+    const rows = await this.repo.find({
+      order: { key: 'ASC' },
+      where: { enabled: true, key: In(keys) },
+    });
+    return rows.map((row) => ({ description: row.description, key: row.key }));
+  }
+}
