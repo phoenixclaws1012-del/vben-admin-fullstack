@@ -19,6 +19,7 @@
 | `REDIS_PASSWORD` | 至少 8 位，不能是 `vben123456` | 不要把 Redis 暴露公网 |
 | `JWT_ACCESS_SECRET` | 至少 32 位，不能是默认值 | 与 refresh 密钥不同 |
 | `JWT_REFRESH_SECRET` | 至少 32 位，不能是默认值 | 与 access 密钥不同 |
+| `CONFIG_ENCRYPTION_KEY` | 至少 32 位，不能是默认值 | 参数敏感值加解密，部署后不要再改，否则已加密参数无法解密 |
 | `LOG_RETENTION_DAYS` | 建议 180，`0` 表示不清理 | 定时清理操作日志 |
 
 生成密钥示例：
