@@ -16,8 +16,11 @@ import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { AgentConfigService } from './agent-config.service';
 import { AgentDefinitionService } from './agent-definition.service';
 import {
+  CreateAgentModelDto,
+  CreateAgentModelProviderDto,
   UpdateAgentDefinitionDto,
   UpdateAgentModelDto,
+  UpdateAgentModelProviderDto,
   UpdateAgentToolDto,
   UpsertMetricDto,
 } from './dto/config.dto';
@@ -51,6 +54,24 @@ export class AgentConfigController {
       synonyms: body.synonyms ?? [],
       unit: body.unit ?? '',
     });
+  }
+
+  /** 新增模型 */
+  @ApiOperation({ summary: '新增模型' })
+  @Permissions('Agent:Model:Create')
+  @Post('model')
+  async createModel(@Body() body: CreateAgentModelDto) {
+    const id = await this.configService.createModel(body);
+    return { id };
+  }
+
+  /** 新增供应商 */
+  @ApiOperation({ summary: '新增模型供应商' })
+  @Permissions('Agent:Model:Create')
+  @Post('model/provider')
+  async createProvider(@Body() body: CreateAgentModelProviderDto) {
+    const id = await this.configService.createProvider(body);
+    return { id };
   }
 
   /** 定义列表 */
@@ -161,6 +182,18 @@ export class AgentConfigController {
     @Body() body: UpdateAgentModelDto,
   ) {
     await this.configService.updateModel(id, body);
+    return { id };
+  }
+
+  /** 更新供应商 */
+  @ApiOperation({ summary: '更新模型供应商' })
+  @Permissions('Agent:Model:Edit')
+  @Put('model/provider/:id')
+  async updateProvider(
+    @Param('id') id: string,
+    @Body() body: UpdateAgentModelProviderDto,
+  ) {
+    await this.configService.updateProvider(id, body);
     return { id };
   }
 

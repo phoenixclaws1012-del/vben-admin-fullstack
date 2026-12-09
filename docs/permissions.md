@@ -90,7 +90,8 @@ System:<模块>:<动作>
 | `Agent:Metric:Edit` | 2180302 | 修改指标 |
 | `Agent:Metric:Delete` | 2180303 | 删除指标 |
 | `Agent:Model:List` | 21804 | 模型与供应商列表 |
-| `Agent:Model:Edit` | 2180401 | 修改模型参数、启用/停用 |
+| `Agent:Model:Edit` | 2180401 | 修改模型参数、启用/停用、维护供应商 |
+| `Agent:Model:Create` | 2180402 | 新增模型、新增供应商 |
 | `Agent:Run:List` | 219 | 运行记录、span 树与用量 |
 
 ## 种子角色默认权限

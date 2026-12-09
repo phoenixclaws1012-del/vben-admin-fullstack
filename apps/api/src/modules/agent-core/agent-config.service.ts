@@ -4,10 +4,16 @@ import type {
   AgentToolItem,
 } from '@vben/contracts';
 
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { encryptSecret } from '../config/config-crypto.util';
 import { AgentModelProviderEntity } from './entities/agent-model-provider.entity';
 import { AgentModelEntity } from './entities/agent-model.entity';
 import { AgentToolEntity } from './entities/agent-tool.entity';
@@ -27,6 +33,78 @@ export class AgentConfigService {
     @InjectRepository(AgentModelProviderEntity)
     private readonly providers: Repository<AgentModelProviderEntity>,
   ) {}
+
+  /**
+   * 新增模型。
+   *
+   * @param input 模型配置
+   */
+  async createModel(input: {
+    capabilities?: Record<string, boolean>;
+    contextWindow?: number;
+    key: string;
+    maxOutput?: number;
+    modelId: string;
+    priceIn?: number;
+    priceOut?: number;
+    providerId: string;
+    status?: number;
+  }): Promise<string> {
+    const key = input.key.trim().toLowerCase();
+    const exists = await this.models.findOne({ where: { key } });
+    if (exists) throw new ConflictException(`模型 key ${key} 已存在`);
+    const provider = await this.providers.findOne({
+      where: { id: input.providerId },
+    });
+    if (!provider) throw new BadRequestException('供应商不存在');
+    const saved = await this.models.save(
+      this.models.create({
+        capabilities: input.capabilities ?? {},
+        contextWindow: input.contextWindow ?? 32_768,
+        key,
+        maxOutput: input.maxOutput ?? 2048,
+        modelId: input.modelId.trim(),
+        priceIn: input.priceIn ?? 0,
+        priceOut: input.priceOut ?? 0,
+        providerId: input.providerId,
+        status: input.status ?? 1,
+      }),
+    );
+    return saved.id;
+  }
+
+  /**
+   * 新增供应商。
+   *
+   * @param input 供应商配置，apiKey 明文现加密
+   */
+  async createProvider(input: {
+    apiKey?: string;
+    baseUrl: string;
+    code: string;
+    enabled?: boolean;
+    maxRetries?: number;
+    name: string;
+    timeoutMs?: number;
+  }): Promise<string> {
+    const code = input.code.trim().toLowerCase();
+    const exists = await this.providers.findOne({ where: { code } });
+    if (exists) throw new ConflictException(`供应商 ${code} 已存在`);
+    const saved = await this.providers.save(
+      this.providers.create({
+        apiKeyCipher: input.apiKey?.trim()
+          ? encryptSecret(input.apiKey.trim())
+          : null,
+        baseUrl: input.baseUrl.trim(),
+        code,
+        enabled: input.enabled ?? true,
+        maxRetries: input.maxRetries ?? 1,
+        name: input.name.trim(),
+        timeoutMs: input.timeoutMs ?? 20_000,
+      }),
+    );
+    return saved.id;
+  }
 
   /** 模型列表 */
   async listModels(): Promise<AgentModel[]> {
@@ -94,11 +172,55 @@ export class AgentConfigService {
     patch: Partial<
       Pick<
         AgentModelEntity,
-        'contextWindow' | 'maxOutput' | 'priceIn' | 'priceOut' | 'status'
+        | 'contextWindow'
+        | 'maxOutput'
+        | 'modelId'
+        | 'priceIn'
+        | 'priceOut'
+        | 'providerId'
+        | 'status'
       >
     >,
   ): Promise<void> {
-    await this.models.update(id, patch);
+    if (patch.providerId) {
+      const provider = await this.providers.findOne({
+        where: { id: patch.providerId },
+      });
+      if (!provider) throw new BadRequestException('供应商不存在');
+    }
+    const result = await this.models.update(id, patch);
+    if (!result.affected) throw new NotFoundException('模型不存在');
+  }
+
+  /**
+   * 更新供应商。
+   *
+   * @param id 主键
+   * @param patch 补丁，apiKey 留空不修改
+   */
+  async updateProvider(
+    id: string,
+    patch: {
+      apiKey?: string;
+      baseUrl?: string;
+      enabled?: boolean;
+      maxRetries?: number;
+      name?: string;
+      timeoutMs?: number;
+    },
+  ): Promise<void> {
+    const update: Partial<AgentModelProviderEntity> = {};
+    if (patch.name !== undefined) update.name = patch.name.trim();
+    if (patch.baseUrl !== undefined) update.baseUrl = patch.baseUrl.trim();
+    if (patch.enabled !== undefined) update.enabled = patch.enabled;
+    if (patch.maxRetries !== undefined) update.maxRetries = patch.maxRetries;
+    if (patch.timeoutMs !== undefined) update.timeoutMs = patch.timeoutMs;
+    if (patch.apiKey?.trim()) {
+      update.apiKeyCipher = encryptSecret(patch.apiKey.trim());
+    }
+    if (Object.keys(update).length === 0) return;
+    const result = await this.providers.update(id, update);
+    if (!result.affected) throw new NotFoundException('供应商不存在');
   }
 
   /**

@@ -23,6 +23,7 @@ export class AgentMenu1796644000000 implements MigrationInterface {
     '2180302',
     '21804',
     '2180401',
+    '2180402',
     '219',
   ];
 
@@ -41,6 +42,7 @@ export class AgentMenu1796644000000 implements MigrationInterface {
     '2180303',
     '21804',
     '2180401',
+    '2180402',
     '219',
   ];
 
@@ -106,6 +108,8 @@ export class AgentMenu1796644000000 implements MigrationInterface {
          '{"icon":"mdi:brain","order":4,"title":"agent.model.title"}'::jsonb),
         ('2180401', '21804', 'AgentModelEdit', NULL, NULL, NULL, 'button',
          'Agent:Model:Edit', 1, 1, '{"title":"agent.model.edit"}'::jsonb),
+        ('2180402', '21804', 'AgentModelCreate', NULL, NULL, NULL, 'button',
+         'Agent:Model:Create', 1, 2, '{"title":"agent.model.create"}'::jsonb),
         ('219', '217', 'AgentRun', '/agent/run', '/agent/run/list', NULL, 'menu',
          'Agent:Run:List', 1, 3,
          '{"icon":"mdi:transit-connection-variant","order":3,"title":"agent.run.title"}'::jsonb)

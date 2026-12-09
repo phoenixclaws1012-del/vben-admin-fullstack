@@ -5,8 +5,11 @@ import {
   IsIn,
   IsInt,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
+  IsUUID,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
@@ -181,6 +184,12 @@ export class UpdateAgentModelDto {
   @Min(64)
   maxOutput?: number;
 
+  /** 供应商原始模型名 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  modelId?: string;
+
   /** 输入单价 */
   @ApiPropertyOptional()
   @IsNumber()
@@ -195,6 +204,12 @@ export class UpdateAgentModelDto {
   @Min(0)
   priceOut?: number;
 
+  /** 所属供应商 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  providerId?: string;
+
   /** 状态 */
   @ApiPropertyOptional({ maximum: 1, minimum: 0 })
   @IsInt()
@@ -202,4 +217,155 @@ export class UpdateAgentModelDto {
   @Max(1)
   @Min(0)
   status?: number;
+}
+
+/** 新增模型 */
+export class CreateAgentModelDto {
+  /** 能力标记 */
+  @ApiPropertyOptional()
+  @IsObject()
+  @IsOptional()
+  capabilities?: Record<string, boolean>;
+
+  /** 上下文窗口 */
+  @ApiPropertyOptional({ minimum: 1024 })
+  @IsInt()
+  @IsOptional()
+  @Min(1024)
+  contextWindow?: number;
+
+  /** 模型 key，供 Agent 定义引用 */
+  @ApiProperty()
+  @IsString()
+  @Matches(/^[a-z0-9][a-z0-9-]{0,63}$/, {
+    message: 'key 只能用小写字母、数字和连字符',
+  })
+  key!: string;
+
+  /** 最大输出 */
+  @ApiPropertyOptional({ minimum: 64 })
+  @IsInt()
+  @IsOptional()
+  @Min(64)
+  maxOutput?: number;
+
+  /** 供应商原始模型名 */
+  @ApiProperty()
+  @IsString()
+  modelId!: string;
+
+  /** 输入单价 */
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  priceIn?: number;
+
+  /** 输出单价 */
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  priceOut?: number;
+
+  /** 所属供应商 */
+  @ApiProperty()
+  @IsUUID()
+  providerId!: string;
+
+  /** 状态 */
+  @ApiPropertyOptional({ maximum: 1, minimum: 0 })
+  @IsInt()
+  @IsOptional()
+  @Max(1)
+  @Min(0)
+  status?: number;
+}
+
+/** 新增供应商 */
+export class CreateAgentModelProviderDto {
+  /** 密钥，明文只在提交时出现 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  apiKey?: string;
+
+  /** 兼容 OpenAI 协议的地址 */
+  @ApiProperty()
+  @IsString()
+  baseUrl!: string;
+
+  /** 供应商编码 */
+  @ApiProperty()
+  @IsString()
+  @Matches(/^[a-z0-9][a-z0-9-]{0,63}$/, {
+    message: 'code 只能用小写字母、数字和连字符',
+  })
+  code!: string;
+
+  /** 是否启用 */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  enabled?: boolean;
+
+  /** 最大重试次数 */
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsInt()
+  @IsOptional()
+  @Min(0)
+  maxRetries?: number;
+
+  /** 展示名 */
+  @ApiProperty()
+  @IsString()
+  name!: string;
+
+  /** 单次调用超时（毫秒） */
+  @ApiPropertyOptional({ minimum: 1000 })
+  @IsInt()
+  @IsOptional()
+  @Min(1000)
+  timeoutMs?: number;
+}
+
+/** 更新供应商 */
+export class UpdateAgentModelProviderDto {
+  /** 新密钥；留空表示不修改 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  apiKey?: string;
+
+  /** 兼容 OpenAI 协议的地址 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  baseUrl?: string;
+
+  /** 是否启用 */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  enabled?: boolean;
+
+  /** 最大重试次数 */
+  @ApiPropertyOptional({ minimum: 0 })
+  @IsInt()
+  @IsOptional()
+  @Min(0)
+  maxRetries?: number;
+
+  /** 展示名 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  /** 单次调用超时（毫秒） */
+  @ApiPropertyOptional({ minimum: 1000 })
+  @IsInt()
+  @IsOptional()
+  @Min(1000)
+  timeoutMs?: number;
 }

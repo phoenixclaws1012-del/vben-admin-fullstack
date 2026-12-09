@@ -783,6 +783,15 @@ export const MENU_SEED: MenuSeedNode[] = [
                     status: 1,
                     meta: { title: 'agent.model.edit' },
                   },
+                  {
+                    id: '2180402',
+                    pid: '21804',
+                    name: 'AgentModelCreate',
+                    type: 'button',
+                    authCode: 'Agent:Model:Create',
+                    status: 1,
+                    meta: { title: 'agent.model.create' },
+                  },
                 ],
               },
             ],
@@ -920,6 +929,7 @@ export const AGENT_ADMIN_MENU_IDS = [
   '2180201',
   '2180302',
   '2180401',
+  '2180402',
 ];
 
 const LIST_IDS = [
