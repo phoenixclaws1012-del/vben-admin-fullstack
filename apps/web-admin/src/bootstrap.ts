@@ -4,12 +4,13 @@ import { registerAccessDirective } from '@vben/access';
 import { registerLoadingDirective } from '@vben/common-ui';
 import { providePluginsOptions } from '@vben/plugins';
 import { preferences } from '@vben/preferences';
-import { initStores } from '@vben/stores';
+import { initStores, useAccessStore } from '@vben/stores';
 import '@vben/styles';
 import '@vben/styles/antdv-next';
 
 import { useTitle } from '@vueuse/core';
 
+import { getAccessCodesApi } from '#/api';
 import { $t, setupI18n } from '#/locales';
 import { router } from '#/router';
 
@@ -54,6 +55,16 @@ async function bootstrap(namespace: string) {
 
   // 配置 pinia-tore
   await initStores(app, { namespace });
+
+  // 登录态可能早于最新权限配置，启动时刷新一次权限码，避免新按钮被旧缓存隐藏
+  const accessStore = useAccessStore();
+  if (accessStore.accessToken) {
+    try {
+      accessStore.setAccessCodes(await getAccessCodesApi());
+    } catch {
+      // 刷新失败不阻塞启动，后续接口仍会按 token 校验
+    }
+  }
 
   // 初始化时区HANDLER
   initTimezone();
