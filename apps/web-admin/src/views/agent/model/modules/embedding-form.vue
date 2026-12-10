@@ -127,7 +127,6 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
         contextK === Number((initialContext.value / 1024).toFixed(2))
           ? initialContext.value
           : Math.round(contextK * 1024),
-      maxOutput: 0,
       modelId: values.modelId.trim(),
       priceCachedIn: 0,
       priceIn: values.priceIn ?? 0,
