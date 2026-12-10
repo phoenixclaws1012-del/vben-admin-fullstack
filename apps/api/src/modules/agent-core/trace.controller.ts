@@ -5,8 +5,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions, ScopedList } from '../../common/decorators';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
+import { AgentRunQueryDto } from './dto/agent-run-query.dto';
 import { AgentTraceService } from './trace/trace.service';
 
 /**
@@ -27,13 +27,15 @@ export class AgentTraceController {
   @Get('run/list')
   @Permissions('Agent:Run:List')
   @ScopedList()
-  async list(
-    @CurrentUser() user: AuthUser,
-    @Query() query: PaginationQueryDto,
-  ) {
+  async list(@CurrentUser() user: AuthUser, @Query() query: AgentRunQueryDto) {
     const page = query.page ?? 1;
     const pageSize = query.pageSize ?? 20;
-    return this.trace.listRuns(user.id, page, pageSize);
+    return this.trace.listRuns(user.id, page, pageSize, {
+      agentKey: query.agentKey,
+      endTime: query.endTime,
+      startTime: query.startTime,
+      status: query.status,
+    });
   }
 
   /** 链路树 */
@@ -42,5 +44,22 @@ export class AgentTraceController {
   @Permissions('Agent:Run:List')
   async spans(@Param('id') id: string) {
     return this.trace.tree(id);
+  }
+
+  /** 运行记录汇总（与列表同一组筛选条件） */
+  @ApiOperation({ summary: '运行记录汇总' })
+  @Get('run/summary')
+  @Permissions('Agent:Run:List')
+  @ScopedList()
+  async summary(
+    @CurrentUser() user: AuthUser,
+    @Query() query: AgentRunQueryDto,
+  ) {
+    return this.trace.summarizeRuns(user.id, {
+      agentKey: query.agentKey,
+      endTime: query.endTime,
+      startTime: query.startTime,
+      status: query.status,
+    });
   }
 }
