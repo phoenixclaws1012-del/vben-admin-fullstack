@@ -1,0 +1,55 @@
+{
+  "gate": 800,
+  "generatedAt": "2026-12-10T12:03:56.347Z",
+  "passed": true,
+  "stages": [
+    {
+      "concurrency": 5,
+      "errors": 0,
+      "failures": [],
+      "p50": 83.6,
+      "p95": 103.8,
+      "p99": 181.7,
+      "qps": 57.5,
+      "samples": 300,
+      "slowest": 265.9,
+      "wallSeconds": 5.2
+    },
+    {
+      "concurrency": 10,
+      "errors": 0,
+      "failures": [],
+      "p50": 90.4,
+      "p95": 198.2,
+      "p99": 332.6,
+      "qps": 95.6,
+      "samples": 300,
+      "slowest": 341.8,
+      "wallSeconds": 3.1
+    },
+    {
+      "concurrency": 20,
+      "errors": 0,
+      "failures": [],
+      "p50": 88,
+      "p95": 222.5,
+      "p99": 250,
+      "qps": 195.6,
+      "samples": 300,
+      "slowest": 255.3,
+      "wallSeconds": 1.5
+    },
+    {
+      "concurrency": 50,
+      "errors": 0,
+      "failures": [],
+      "p50": 134.1,
+      "p95": 347.5,
+      "p99": 370.4,
+      "qps": 293.6,
+      "samples": 300,
+      "slowest": 372.7,
+      "wallSeconds": 1
+    }
+  ]
+}

@@ -22,6 +22,8 @@
     "migration:run:prod": "node dist/database/run-migrations.js",
     "migration:revert": "pnpm typeorm migration:revert -d src/database/data-source.ts",
     "migration:show": "pnpm typeorm migration:show -d src/database/data-source.ts",
+    "knowledge:injection-eval": "tsx scripts/knowledge-injection-eval.ts",
+    "knowledge:load-test": "tsx scripts/knowledge-load-test.ts",
     "knowledge:recall-eval": "tsx scripts/knowledge-recall-eval.ts"
   },
   "jest": {

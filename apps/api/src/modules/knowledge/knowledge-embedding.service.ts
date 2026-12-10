@@ -17,6 +17,20 @@ import { decryptSecret, isEncryptedValue } from '../config/config-crypto.util';
 /** 知识库向量维度，必须与 `kb_chunk.embedding vector(1024)` 一致 */
 export const KNOWLEDGE_EMBEDDING_DIM = 1024;
 
+/** 失败重试的基准退避时长，按 2 的幂次放大 */
+const RETRY_BASE_MS = 200;
+
+/**
+ * 等一会儿再重试。
+ *
+ * @param ms 毫秒
+ */
+function sleep(ms: number) {
+  return new Promise((done) => {
+    setTimeout(done, ms);
+  });
+}
+
 interface EmbeddingResponse {
   data?: Array<{ embedding?: unknown; index?: number }>;
   error?: { message?: string };
@@ -74,13 +88,17 @@ export class KnowledgeEmbeddingService {
         if (!response.ok) {
           const body = await response.text();
           lastError = `HTTP ${response.status}: ${body.slice(0, 160)}`;
-          if (response.status < 500) break;
+          // 429 是并发打满时最常见的返回，跟 5xx 一样值得退避重试；
+          // 其余 4xx（鉴权、模型不存在）重试也不会变好。
+          if (response.status !== 429 && response.status < 500) break;
+          await sleep(RETRY_BASE_MS * 2 ** attempt);
           continue;
         }
         const body = (await response.json()) as EmbeddingResponse;
         return this.normalize(body, texts.length);
       } catch (error) {
         lastError = error instanceof Error ? error.message : String(error);
+        await sleep(RETRY_BASE_MS * 2 ** attempt);
       }
     }
     this.logger.warn(`向量模型调用失败：${lastError.slice(0, 240)}`);
