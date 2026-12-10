@@ -5,11 +5,15 @@ import { Alert, Tag } from 'antdv-next';
 
 const props = defineProps<{
   kind: 'model' | 'provider';
-  /** 被停用对象的展示名（模型名 / 供应商名称） */
+  /** 操作语义：停用（默认）还是物理删除 */
+  action?: 'delete' | 'stop';
+  /** 被操作对象的展示名（模型名 / 供应商名称） */
   name: string;
-  /** 引用该模型的 Agent key（模型停用场景） */
+  /** 模型 key，删除模型时在标题里展示 */
+  code?: string;
+  /** 引用该模型的 Agent key（模型停用 / 删除场景） */
   agentKeys?: string[];
-  /** 模型引用数据是否加载成功（模型停用场景） */
+  /** 模型引用数据是否加载成功（模型停用 / 删除场景） */
   loaded?: boolean;
   /** 供应商下挂模型数量（供应商停用场景） */
   modelCount?: number;
@@ -21,20 +25,29 @@ const agentKeys = computed(() => props.agentKeys ?? []);
 const loaded = computed(() => props.loaded ?? true);
 const modelCount = computed(() => props.modelCount ?? 0);
 const modelCountLoaded = computed(() => props.modelCountLoaded ?? true);
+const isDelete = computed(() => props.action === 'delete');
 </script>
 
 <template>
-  <Alert type="warning" show-icon>
+  <Alert :type="isDelete ? 'error' : 'warning'" show-icon>
     <template #message>
-      <span v-if="kind === 'model'">停用模型「{{ name }}」</span>
+      <span v-if="kind === 'model'">
+        <template v-if="isDelete">
+          删除模型「{{ name }}」（key：{{ code }}）——物理删除后不可恢复
+        </template>
+        <template v-else>停用模型「{{ name }}」</template>
+      </span>
       <span v-else>停用供应商「{{ name }}」</span>
     </template>
     <template #description>
       <div class="flex flex-col gap-2">
         <template v-if="kind === 'model'">
           <p v-if="!loaded" class="text-foreground/60">
-            当前账号无法获取 Agent 引用信息（权限不足或接口异常），请确认没有
-            Agent 正在使用该模型后再停用。
+            {{
+              isDelete
+                ? '当前账号无法获取 Agent 引用信息（权限不足或接口异常），无法确认引用情况，删除可能失败。请确认没有 Agent 正在使用该模型后再删除。'
+                : '当前账号无法获取 Agent 引用信息（权限不足或接口异常），请确认没有 Agent 正在使用该模型后再停用。'
+            }}
           </p>
           <template v-else-if="agentKeys.length > 0">
             <p>
@@ -44,9 +57,15 @@ const modelCountLoaded = computed(() => props.modelCountLoaded ?? true);
             <div class="flex flex-wrap gap-1">
               <Tag v-for="key in agentKeys" :key="key">{{ key }}</Tag>
             </div>
+            <p v-if="isDelete" class="text-foreground/60">
+              需先解除这些 Agent 的引用后才能删除。
+            </p>
           </template>
           <p v-else>当前没有 Agent 把该模型作为主模型或兜底模型。</p>
-          <p class="text-foreground/60">
+          <p v-if="isDelete" class="text-foreground/60">
+            物理删除后模型配置不可恢复；被引用的模型后端会拒绝删除。
+          </p>
+          <p v-else class="text-foreground/60">
             停用后，引用该模型的 Agent 调用会失败；已配置兜底模型的 Agent
             会走兜底模型。
           </p>

@@ -10,9 +10,10 @@ import { Button, Modal, Switch } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { getModelList, updateModel } from '#/api/agent';
+import { deleteModel, getModelList, updateModel } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { message } from '#/utils/message';
+import { isHandledHttpError } from '#/utils/request-error';
 
 import { exportCsv } from '../shared/export-csv';
 import CapabilityTags from './components/capability-tags.vue';
@@ -27,8 +28,8 @@ import ProviderList from './modules/provider-list.vue';
  *
  * 单价用于成本折算，改价只影响之后的新请求，不回算历史 run。
  * 供应商的地址与密钥在「供应商与密钥」里维护，密钥入库即加密。
- * 本轮只做启停（危险操作），不提供删除入口：仓库没有 Agent:Model:Delete
- * 权限码，加删除需要动数据库迁移与种子数据，超出最小改动范围。
+ * 删除为物理删除：被任一 Agent 定义（含草稿与已发布，主模型或兜底模型）
+ * 引用时后端返回 422，前端回填引用清单并保持弹窗打开。
  */
 const capabilityLabels: Record<string, string> = {
   reasoning: '推理',
@@ -42,6 +43,11 @@ const capabilityLabels: Record<string, string> = {
 const rows = ref<AgentApi.Model[]>([]);
 /** 正在启停的模型 id，防止重复提交与界面抖动 */
 const pendingId = ref<null | string>(null);
+
+/** 删除确认弹窗的目标模型与引用统计 */
+const deleteTarget = ref<AgentApi.Model | null>(null);
+const deleteAgentKeys = ref<string[]>([]);
+const deleteLoaded = ref(true);
 
 function formatTokenCount(tokens: number) {
   const value = Number(tokens ?? 0);
@@ -72,6 +78,37 @@ const [ProviderListModal, providerListModalApi] = useVbenModal({
   connectedComponent: ProviderList,
   destroyOnClose: true,
   footer: false,
+});
+
+const [DeleteModal, deleteModalApi] = useVbenModal<AgentApi.Model | null>({
+  async onConfirm() {
+    const row = deleteTarget.value;
+    if (!row) return;
+    deleteModalApi.lock();
+    try {
+      await deleteModel(row.id);
+      message.success('模型已删除');
+      deleteModalApi.close();
+      await gridApi.query();
+    } catch (error) {
+      const agents = extractReferenceAgents(error);
+      if (agents) {
+        // 422：回填服务端引用清单，保持弹窗打开、列表行不动
+        deleteAgentKeys.value = agents;
+        deleteLoaded.value = true;
+        deleteModalApi.setState({ confirmDisabled: true });
+      } else if (!isHandledHttpError(error)) {
+        message.error('操作失败，模型未删除');
+      }
+      // HTTP 错误由拦截器统一弹真实原因；失败不刷新列表
+    } finally {
+      deleteModalApi.lock(false);
+    }
+  },
+  onOpenChange(isOpen) {
+    if (!isOpen) return;
+    deleteTarget.value = deleteModalApi.getData() ?? null;
+  },
 });
 
 const columns = [
@@ -120,7 +157,7 @@ const columns = [
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 80,
+    width: 120,
   },
 ];
 
@@ -216,6 +253,35 @@ async function applyModelStatus(row: AgentApi.Model, status: 0 | 1) {
   }
 }
 
+/** 删除前统计引用方；有引用时禁用确认按钮，取不到定义列表时走降级提示 */
+async function onDelete(row: AgentApi.Model) {
+  const refs = await collectModelReferences(row.key);
+  deleteTarget.value = row;
+  deleteAgentKeys.value = refs.agentKeys;
+  deleteLoaded.value = refs.loaded;
+  deleteModalApi.setState({
+    confirmDisabled: refs.loaded && refs.agentKeys.length > 0,
+  });
+  deleteModalApi.setData(row).open();
+}
+
+/**
+ * 从 422 响应体提取引用该模型的 Agent key；非 422 或清单为空时返回 null。
+ */
+function extractReferenceAgents(error: unknown): null | string[] {
+  const response = (
+    error as {
+      response?: {
+        status?: number;
+        data?: { details?: { agents?: string[] } };
+      };
+    }
+  )?.response;
+  if (response?.status !== 422) return null;
+  const agents = response.data?.details?.agents;
+  return Array.isArray(agents) && agents.length > 0 ? [...agents] : null;
+}
+
 function onExport() {
   exportCsv(
     'agent-models',
@@ -234,6 +300,16 @@ function onProvidersChanged() {
     <ModelFormModal @success="gridApi.query()" />
     <EmbeddingFormModal @success="gridApi.query()" />
     <ProviderListModal @changed="onProvidersChanged" />
+    <DeleteModal class="w-[480px]" confirm-text="确认删除" title="删除模型">
+      <StopConfirmContent
+        action="delete"
+        :agent-keys="deleteAgentKeys"
+        :code="deleteTarget?.key"
+        :loaded="deleteLoaded"
+        :name="deleteTarget?.modelId ?? ''"
+        kind="model"
+      />
+    </DeleteModal>
     <Grid table-title="模型配置">
       <template #toolbar-tools>
         <TableToolbar>
@@ -321,6 +397,15 @@ function onProvidersChanged() {
           @click="onEdit(row)"
         >
           编辑
+        </Button>
+        <Button
+          v-access:code="'Agent:Model:Delete'"
+          danger
+          size="small"
+          type="link"
+          @click="onDelete(row)"
+        >
+          删除
         </Button>
       </template>
     </Grid>

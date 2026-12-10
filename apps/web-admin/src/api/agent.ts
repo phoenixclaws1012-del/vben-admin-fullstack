@@ -203,6 +203,16 @@ export function updateModel(id: string, data: Partial<AgentApi.Model>) {
   return requestClient.put(`/agent/model/${id}`, data);
 }
 
+/**
+ * 删除模型（物理删除）。
+ *
+ * 被任一 Agent 定义（含草稿与已发布，主模型或兜底模型）引用时，
+ * 后端返回 422，`details.agents` 是被引用的 Agent key 列表。
+ */
+export function deleteModel(id: string) {
+  return requestClient.delete<{ id: string }>(`/agent/model/${id}`);
+}
+
 /** 新增供应商 */
 export function createProvider(data: AgentApi.ProviderInput) {
   return requestClient.post<{ id: string }>('/agent/model/provider', data);
