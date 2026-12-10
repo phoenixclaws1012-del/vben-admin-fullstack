@@ -5,10 +5,14 @@ import type {
   AgentEvalCaseInput,
   AgentEvalReport,
   AgentMessage,
+  AgentMetricPreviewInput,
+  AgentMetricPreviewResult,
   AgentModel,
   AgentModelProvider,
+  AgentModelTestResult,
   AgentRun,
   AgentRunListQuery,
+  AgentRunReplayResult,
   AgentRunSummary,
   AgentSession,
   AgentSpan,
@@ -407,4 +411,49 @@ export function trialRunTool(id: string, input: Record<string, unknown>) {
   return requestClient.post<AgentToolTrialResult>(`/agent/tool/${id}/trial`, {
     input,
   });
+}
+
+/**
+ * 按当前筛选条件导出全部运行记录 CSV（服务端导出，不是当前页）。
+ *
+ * @param params 与列表一致的筛选条件，分页参数忽略
+ */
+export function exportRunsCsv(
+  params: Omit<AgentApi.RunListParams, 'page' | 'pageSize'>,
+) {
+  return requestClient.get<Blob>('/agent/run/export', {
+    params,
+    responseType: 'blob',
+  });
+}
+
+/**
+ * 重放一次运行：沿用原 run 的输入、Agent key 与版本新建会话并触发运行。
+ *
+ * @param id 原 run ID
+ */
+export function replayRun(id: string) {
+  return requestClient.post<AgentRunReplayResult>(`/agent/run/${id}/replay`);
+}
+
+/**
+ * 模型连通性测试：服务端解密密钥后请求供应商 /models。
+ *
+ * @param id 模型主键
+ */
+export function testModelConnection(id: string) {
+  return requestClient.post<AgentModelTestResult>(`/agent/model/${id}/test`);
+}
+
+/**
+ * 指标试算：按指标定义拼只读 SQL，最多返回 20 行。
+ *
+ * @param id 指标主键
+ * @param input 日期与可选维度
+ */
+export function previewMetric(id: string, input: AgentMetricPreviewInput) {
+  return requestClient.post<AgentMetricPreviewResult>(
+    `/agent/metric/${id}/test`,
+    input,
+  );
 }

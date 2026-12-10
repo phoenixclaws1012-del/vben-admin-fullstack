@@ -360,6 +360,8 @@ export interface AgentRun {
   outputTokens: number;
   /** 稳定错误码，不对外展示原始错误 */
   errorCode: null | string;
+  /** 该 run 下状态为 failed 的 span 数 */
+  failedSpanCount: number;
   /** 创建时间 */
   createTime: string;
 }
@@ -383,6 +385,8 @@ export interface AgentRunListQuery {
   page?: number;
   /** 每页条数 */
   pageSize?: number;
+  /** 只看含失败 span 的运行记录 */
+  failedSpanOnly?: boolean;
 }
 
 /** 运行记录汇总，按当前筛选条件聚合 */
@@ -409,6 +413,9 @@ export interface AgentRunSummary {
   outputTokens: number;
 }
 
+/** 链路节点状态：running 仍在执行，stopped 为被打断 */
+export type AgentSpanStatus = 'failed' | 'running' | 'stopped' | 'succeeded';
+
 /** 链路节点 */
 export interface AgentSpan {
   /** 主键 */
@@ -425,6 +432,8 @@ export interface AgentSpan {
   endedAt: null | string;
   /** 用量、模型、降级原因等 */
   payload: Record<string, unknown>;
+  /** 节点状态，用于标红失败节点 */
+  status: AgentSpanStatus;
   /** 子节点，接口按树返回 */
   children: AgentSpan[];
 }
@@ -537,4 +546,50 @@ export interface AgentToolTrialResult {
   result?: unknown;
   /** 稳定错误文案，不含堆栈 */
   error: null | string;
+}
+
+/** 重放结果 */
+export interface AgentRunReplayResult {
+  /** 新会话 ID */
+  sessionId: string;
+  /** 新 run ID */
+  runId: string;
+  /** 沿用的 Agent key */
+  agentKey: string;
+  /** 沿用的 Agent 版本 */
+  agentVersion: number;
+  /** 被重放的原 run ID */
+  replayOfRunId: string;
+}
+
+/** 模型连通性测试结果 */
+export interface AgentModelTestResult {
+  /** 是否连通 */
+  ok: boolean;
+  /** 请求耗时（毫秒） */
+  latencyMs: number;
+  /** 供应商返回的模型条数，取不到时为 0 */
+  modelCount: number;
+  /** 稳定错误文案，不含密钥、堆栈与响应体原文 */
+  error: null | string;
+}
+
+/** 指标试算入参；SQL 由指标定义拼出，这里只给查询条件 */
+export interface AgentMetricPreviewInput {
+  /** 起始日期，YYYY-MM-DD */
+  from: string;
+  /** 结束日期，YYYY-MM-DD */
+  to: string;
+  /** 分组维度，必须属于该指标的 dimensions */
+  dimension?: string;
+}
+
+/** 指标试算结果 */
+export interface AgentMetricPreviewResult {
+  /** 结果列名，顺序与 SQL 一致 */
+  columns: string[];
+  /** 结果行，最多 20 行 */
+  rows: Record<string, unknown>[];
+  /** 实际返回行数 */
+  rowCount: number;
 }
