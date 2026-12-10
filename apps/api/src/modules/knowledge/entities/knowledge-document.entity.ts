@@ -36,6 +36,10 @@ export class KnowledgeDocumentEntity {
   @Column({ name: 'deleted_at', nullable: true, type: 'timestamptz' })
   deletedAt!: Date | null;
 
+  /** 关联的系统文件，用于引用计数保护 */
+  @Column({ name: 'file_id', nullable: true, type: 'uuid' })
+  fileId!: null | string;
+
   /** 主键，知识库内部自增 ID */
   @PrimaryGeneratedColumn('increment', { type: 'bigint' })
   id!: string;

@@ -44,6 +44,7 @@
 | `1796644000000-AgentMenu.ts` | Agent 菜单与授权 | 顶级目录 217（Agent）+21701（工作台）、218（配置目录）+21801–21804 及按钮、219（运行记录）；给 `admin` 授权 List/Edit，不含发布与删除 |
 | `1796645000000-AgentModelPricing.ts` | 模型缓存命中价 | `sys_agent_model` 增加 `price_cached_in`，每 1M token 口径，老数据默认 0 |
 | `1796646000000-KnowledgeBase.ts` | P2 知识库基础表 | `kb_document`/`kb_chunk`/`kb_ingest_task`；启用 `vector`、`pg_trgm`，HNSW cosine 与正文 GIN 索引；ACL 用 `acl_scope` + `owner_dept_id`，不建 domain_key |
+| `1796647000000-KnowledgeDocumentFile.ts` | 知识库文件关联 | `kb_document.file_id` 绑定 `sys_file`，避免上传文件被临时清理 |
 | `1796640000000-PasswordUpdatedAt.ts` | 密码更新时间 | `sys_user` 增加 `password_updated_at`，默认当前时间；已有用户迁移时统一回填为迁移时间 |
 
 ## 2. 新库初始化

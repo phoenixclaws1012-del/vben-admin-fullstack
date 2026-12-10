@@ -77,7 +77,7 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 
 验收：迁移 up 已在本机执行，三表、HNSW/GIN 索引、1024 维向量写入均验证；ACL 跨部门/跨角色 SQL 实测 0 越权，单测 4/4；后端全量 43 suites / 247 tests 通过。`timeout_ms` 仍待定。
 
-### P2.2 摄取流水线
+### P2.2 摄取流水线（第一版已实施，2026-12-10）
 
 交付：
 
@@ -88,7 +88,17 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 - 更新走新 `version`，新 chunk 写完再切 `ready`；删除软删 `deleted_at`，异步清 chunk/向量。
 - 复用现有 job 模块做重试与锁，不新建队列。
 
-验收：3 种格式各 1 篇；失败可重试；状态可查；原始错误不外泄。
+实施说明：
+
+- 已提供 `POST /api/agent/knowledge/upload`、`GET /list`、`POST /:id/reindex`、`DELETE /:id`；上传复用 `FilesService`，`kb_document.file_id` 绑定 `sys_file` 引用计数。
+- 当前支持 Markdown/TXT；PDF 文本层、Word、扫描件 OCR 尚未接入，未支持格式会返回可读错误。
+- 切块默认 700 token、重叠 80 token，保留 `heading_path`，超长段落按句末标点继续拆。
+- embedding 读取 `capabilities.embedding=true` 的启用模型，走 OpenAI 兼容 `/embeddings`；实测 `Qwen/Qwen3-Embedding-0.6B` 返回 1024 维，冒烟文档 3 个切片、状态 `ready`、版本 1；重建后版本 2。
+- 失败落 `document.status=failed` 与 `kb_ingest_task.stage=failed`，只保留可读原因，不落堆栈。
+- 当前是进程内异步队列，未接 job 模块的锁/重试；删除只做软删，chunk/向量的异步清理和重试队列后置。
+- 接口权限暂用 `Agent:Workspace:Use`，P2.4 再换 `Agent:Knowledge:*` 并补 21805 菜单。
+
+验收：Markdown 冒烟链路已跑通（上传 → pending → ready，3 个切片、1024 维、重建 version=2）；后端 `typecheck`、45 suites / 256 tests、ESLint 通过。PDF/Word 三种格式、失败重试、异步 chunk 清理仍待补；`timeout_ms` 先用 embedding 20s 环境变量，未统一。
 
 ### P2.3 检索与 `search_knowledge`
 
