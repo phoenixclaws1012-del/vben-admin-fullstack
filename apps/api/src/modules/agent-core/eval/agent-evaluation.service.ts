@@ -1,6 +1,8 @@
-import type { AgentDefinitionEntity } from '../entities/agent-definition.entity';
-
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
@@ -8,6 +10,7 @@ import {
   MetricCatalogService,
   scoreMetric,
 } from '../../agent-tools/metric-catalog.service';
+import { AgentDefinitionEntity } from '../entities/agent-definition.entity';
 import { AgentEvalCaseEntity } from '../entities/agent-eval-case.entity';
 
 /** 发布门槛：golden set 选对率下限 */
@@ -39,6 +42,56 @@ export interface AgentEvalReport {
   failures: AgentEvalCaseResult[];
 }
 
+/** 用例写入体（新增时带 agentKey；更新时不允许改 key） */
+export interface AgentEvalCaseWriteInput {
+  /** 是否参与评测，缺省沿用原值或 true */
+  enabled?: boolean;
+  /** 期望命中的指标 key，写入前去重 trim */
+  expected: string[];
+  /** 所属 Agent key，仅新增时传 */
+  agentKey?: string;
+  /** 问题 */
+  input: string;
+  /** 标签 */
+  tags?: string[];
+}
+
+/**
+ * 归一化指标 key：逐项 trim，去空白项；大小写不敏感去重，保留首次出现的写法。
+ *
+ * @param values 原始指标 key 列表
+ */
+function normalizeMetrics(values: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of values ?? []) {
+    const value = String(raw ?? '').trim();
+    if (!value) continue;
+    const lower = value.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    result.push(value);
+  }
+  return result;
+}
+
+/**
+ * 归一化标签：逐项 trim、去空白项，按原样大小写去重。
+ *
+ * @param values 原始标签列表
+ */
+function normalizeTags(values: string[]): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of values ?? []) {
+    const value = String(raw ?? '').trim();
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    result.push(value);
+  }
+  return result;
+}
+
 /**
  * Agent golden set 回归。
  *
@@ -52,7 +105,39 @@ export class AgentEvaluationService {
     @InjectRepository(AgentEvalCaseEntity)
     private readonly cases: Repository<AgentEvalCaseEntity>,
     private readonly metrics: MetricCatalogService,
+    @InjectRepository(AgentDefinitionEntity)
+    private readonly definitions?: Repository<AgentDefinitionEntity>,
   ) {}
+
+  /**
+   * 新增一条用例；agentKey 必须对应已存在的定义。
+   *
+   * @param input 写入体
+   */
+  async createCase(
+    input: AgentEvalCaseWriteInput,
+  ): Promise<AgentEvalCaseEntity> {
+    const agentKey = input.agentKey?.trim() ?? '';
+    if (!agentKey) throw new BadRequestException('Agent key 不能为空');
+    await this.assertAgentExists(agentKey);
+
+    const inputText = input.input.trim();
+    if (!inputText) throw new BadRequestException('用例输入不能为空');
+
+    const expected = normalizeMetrics(input.expected);
+    if (expected.length === 0) {
+      throw new BadRequestException('期望指标不能为空');
+    }
+
+    const created = this.cases.create({
+      agentKey,
+      enabled: input.enabled ?? true,
+      expectedMetrics: expected,
+      input: inputText,
+      tags: normalizeTags(input.tags ?? []),
+    });
+    return this.cases.save(created);
+  }
 
   /**
    * 跑某个定义的 golden set。
@@ -103,5 +188,77 @@ export class AgentEvaluationService {
       passed,
       total: results.length,
     };
+  }
+
+  /**
+   * 按 Agent key 取用例，创建时间升序，与 evaluate 内部的取用顺序一致。
+   *
+   * @param agentKey Agent key
+   */
+  async listCases(
+    agentKey: string,
+  ): Promise<{ items: AgentEvalCaseEntity[]; total: number }> {
+    const items = await this.cases.find({
+      order: { createdAt: 'ASC' },
+      where: { agentKey },
+    });
+    return { items, total: items.length };
+  }
+
+  /**
+   * 删除一条用例。
+   *
+   * @param id 用例主键
+   */
+  async removeCase(id: string): Promise<{ id: string }> {
+    const found = await this.cases.findOne({ where: { id } });
+    if (!found) throw new NotFoundException('评测用例不存在');
+    await this.cases.remove(found);
+    return { id };
+  }
+
+  /**
+   * 更新用例；不允许改动所属 Agent key。
+   *
+   * @param id 用例主键
+   * @param patch 补丁
+   */
+  async updateCase(
+    id: string,
+    patch: AgentEvalCaseWriteInput,
+  ): Promise<AgentEvalCaseEntity> {
+    const found = await this.cases.findOne({ where: { id } });
+    if (!found) throw new NotFoundException('评测用例不存在');
+
+    const inputText = patch.input.trim();
+    if (!inputText) throw new BadRequestException('用例输入不能为空');
+
+    const expected = normalizeMetrics(patch.expected);
+    if (expected.length === 0) {
+      throw new BadRequestException('期望指标不能为空');
+    }
+
+    Object.assign(found, {
+      enabled: patch.enabled ?? found.enabled,
+      expectedMetrics: expected,
+      input: inputText,
+      tags: normalizeTags(patch.tags ?? found.tags),
+    });
+    return this.cases.save(found);
+  }
+
+  /**
+   * 校验 agentKey 对应一条已存在的定义。
+   *
+   * @param agentKey Agent key
+   */
+  private async assertAgentExists(agentKey: string): Promise<void> {
+    if (!this.definitions) {
+      throw new NotFoundException(`Agent 定义 ${agentKey} 不存在`);
+    }
+    const exists = await this.definitions.findOne({ where: { key: agentKey } });
+    if (!exists) {
+      throw new NotFoundException(`Agent 定义 ${agentKey} 不存在`);
+    }
   }
 }

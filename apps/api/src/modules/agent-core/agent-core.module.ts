@@ -24,6 +24,7 @@ import { AgentSpanEntity } from './entities/agent-span.entity';
 import { AgentToolEntity } from './entities/agent-tool.entity';
 import { AgentUserMemoryEntity } from './entities/agent-user-memory.entity';
 import { MetricDefinitionEntity } from './entities/metric-definition.entity';
+import { AgentEvalController } from './eval.controller';
 import { AgentEvaluationService } from './eval/agent-evaluation.service';
 import { AgentRouterService } from './router/agent-router.service';
 import { AgentRuntimeService } from './runtime/agent-runtime.service';
@@ -42,6 +43,7 @@ import { AgentTraceService } from './trace/trace.service';
   controllers: [
     AgentChatController,
     AgentConfigController,
+    AgentEvalController,
     AgentTraceController,
   ],
   exports: [AgentArtifactService, AgentDefinitionService, AgentTraceService],
