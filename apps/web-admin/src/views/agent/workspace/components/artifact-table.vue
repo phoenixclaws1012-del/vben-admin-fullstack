@@ -35,9 +35,9 @@ async function loadAll() {
 
 <template>
   <div class="space-y-2">
-    <div class="overflow-x-auto rounded border border-gray-200">
+    <div class="overflow-x-auto rounded border border-border">
       <table class="w-full text-sm">
-        <thead class="bg-gray-50 text-left text-gray-500">
+        <thead class="bg-muted text-left text-muted-foreground">
           <tr>
             <th v-for="column in columns" :key="column" class="px-3 py-2">
               {{ column }}
@@ -48,16 +48,20 @@ async function loadAll() {
           <tr
             v-for="(row, index) in rows"
             :key="index"
-            class="border-t border-gray-100"
+            class="border-t border-border"
           >
-            <td v-for="column in columns" :key="column" class="px-3 py-2">
+            <td
+              v-for="column in columns"
+              :key="column"
+              class="break-words px-3 py-2"
+            >
               {{ row[column] ?? '-' }}
             </td>
           </tr>
         </tbody>
       </table>
     </div>
-    <div class="flex items-center gap-2 text-xs text-gray-400">
+    <div class="flex items-center gap-2 text-xs text-muted-foreground">
       <span>共 {{ rowCount }} 行</span>
       <Button
         v-if="artifactId && rowCount > preview.length"

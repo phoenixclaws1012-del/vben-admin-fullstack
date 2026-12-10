@@ -5,8 +5,9 @@ import type { AgentUIMessage } from '../types';
 
 import { computed } from 'vue';
 
-import { Alert } from 'antdv-next';
+import { Alert, Tag } from 'antdv-next';
 
+import { DEGRADED_META } from '../../shared/status';
 import ArtifactChart from './artifact-chart.vue';
 import ArtifactCitation from './artifact-citation.vue';
 import ArtifactTable from './artifact-table.vue';
@@ -45,6 +46,8 @@ const emit = defineEmits<{
 }>();
 
 const isUser = computed(() => props.message.role === 'user');
+
+const degraded = computed(() => props.message.metadata?.degraded === true);
 
 /** 聊天区不做完整 Markdown 渲染，先去掉模型常带的轻量标记 */
 function cleanText(text: string) {
@@ -107,13 +110,18 @@ const blocks = computed<Block[]>(() => {
 <template>
   <div class="flex" :class="isUser ? 'justify-end' : 'justify-start'">
     <div
-      class="max-w-[80%] space-y-2 rounded-lg px-4 py-3 text-sm"
+      class="max-w-[80%] min-w-0 space-y-2 rounded-lg border px-4 py-3 text-sm"
       :class="
-        isUser ? 'bg-blue-600 text-white' : 'bg-white text-gray-800 shadow'
+        isUser
+          ? 'border-primary bg-primary text-primary-foreground'
+          : 'border-border bg-card text-foreground'
       "
     >
+      <div v-if="degraded" class="flex justify-start">
+        <Tag :color="DEGRADED_META.tag">{{ DEGRADED_META.label }}</Tag>
+      </div>
       <template v-for="(block, index) in blocks" :key="index">
-        <p v-if="block.kind === 'text'" class="whitespace-pre-wrap">
+        <p v-if="block.kind === 'text'" class="whitespace-pre-wrap break-words">
           {{ cleanText(block.text) }}
         </p>
 

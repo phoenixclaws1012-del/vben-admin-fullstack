@@ -8,8 +8,8 @@ defineProps<{ label: string }>();
 </script>
 
 <template>
-  <div class="flex items-center gap-2 text-xs text-gray-500">
-    <span class="size-2 animate-pulse rounded-full bg-blue-500"></span>
+  <div class="flex items-center gap-2 text-xs text-muted-foreground">
+    <span class="size-2 animate-pulse rounded-full bg-primary"></span>
     {{ label }}
   </div>
 </template>

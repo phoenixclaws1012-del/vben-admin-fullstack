@@ -36,14 +36,11 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div
-    class="agent-composer flex items-end gap-2 border-t border-gray-200 bg-white p-3"
-  >
+  <div class="flex items-end gap-2 border-t border-border bg-card p-3">
     <TextArea
       v-model:value="text"
       :auto-size="{ maxRows: 6, minRows: 2 }"
-      class="flex-1"
-      :style="{ backgroundColor: '#fff', color: '#1f2937' }"
+      class="min-w-0 flex-1"
       placeholder="问一个业务问题，工作台会自动选择合适的 Agent"
       @keydown="onKeydown"
     />
@@ -57,9 +54,3 @@ function onKeydown(event: KeyboardEvent) {
     </Button>
   </div>
 </template>
-
-<style scoped>
-.agent-composer :deep(textarea::placeholder) {
-  color: #9ca3af;
-}
-</style>

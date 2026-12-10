@@ -26,7 +26,9 @@ function formatTime(value: string) {
 </script>
 
 <template>
-  <aside class="flex h-full w-60 flex-col border-r border-gray-200 bg-gray-50">
+  <aside
+    class="flex h-full w-40 flex-col border-r border-border bg-muted md:w-60"
+  >
     <div class="p-3">
       <Button block type="primary" @click="emit('create')">新会话</Button>
     </div>
@@ -37,15 +39,15 @@ function formatTime(value: string) {
         class="w-full rounded px-3 py-2 text-left text-sm"
         :class="
           item.id === activeId
-            ? 'bg-blue-100 text-blue-700'
-            : 'text-gray-700 hover:bg-gray-100'
+            ? 'bg-accent text-accent-foreground'
+            : 'text-foreground hover:bg-accent/50'
         "
         type="button"
         @click="emit('select', item)"
       >
         <div class="truncate">{{ item.title }}</div>
         <div
-          class="mt-1 flex items-center justify-between gap-2 text-xs text-gray-400"
+          class="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground"
         >
           <span class="truncate">
             {{ item.agentName || item.agentKey }}
@@ -55,12 +57,12 @@ function formatTime(value: string) {
       </button>
       <p
         v-if="!sessions.length"
-        class="px-3 py-6 text-center text-xs text-gray-400"
+        class="px-3 py-6 text-center text-xs text-muted-foreground"
       >
         还没有会话
       </p>
     </div>
-    <div class="border-t border-gray-200 p-2">
+    <div class="border-t border-border p-2">
       <Button block size="small" type="text" @click="emit('refresh')">
         刷新
       </Button>

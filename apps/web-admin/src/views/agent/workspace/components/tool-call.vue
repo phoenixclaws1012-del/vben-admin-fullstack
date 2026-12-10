@@ -3,6 +3,8 @@ import { computed, ref } from 'vue';
 
 import { ChevronDown } from '@vben/icons';
 
+import AgentJsonViewer from '../../shared/agent-json-viewer.vue';
+
 /**
  * 工具调用展示。
  *
@@ -32,28 +34,27 @@ const label = computed(() => {
   return map[props.state] ?? props.state;
 });
 
-const detail = computed(() => {
-  const parts: string[] = [];
-  if (props.input !== undefined) {
-    parts.push(`入参：${JSON.stringify(props.input)}`);
-  }
-  if (props.output !== undefined) {
-    parts.push(`出参：${JSON.stringify(props.output)}`);
-  }
-  if (props.errorText) parts.push(`错误：${props.errorText}`);
-  return parts.join('\n');
+/** 状态对应的语义色，不写死灰度或 hex */
+const stateTone = computed(() => {
+  if (props.state === 'output-error' || props.state === 'output-denied')
+    return 'text-destructive';
+  if (props.state === 'output-available') return 'text-success';
+  if (props.state === 'approval-requested') return 'text-warning';
+  return 'text-muted-foreground';
 });
 </script>
 
 <template>
-  <div class="rounded border border-gray-200 bg-white text-sm">
+  <div class="rounded border border-border bg-card text-sm">
     <button
-      class="flex w-full items-center justify-between px-3 py-2 text-left"
+      class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
       type="button"
       @click="open = !open"
     >
-      <span class="font-mono text-xs text-gray-700">{{ name }}</span>
-      <span class="flex items-center gap-2 text-xs text-gray-400">
+      <span class="min-w-0 truncate font-mono text-xs text-foreground">{{
+        name
+      }}</span>
+      <span class="flex shrink-0 items-center gap-2 text-xs" :class="stateTone">
         {{ label }}
         <ChevronDown
           class="size-4 transition-transform"
@@ -61,9 +62,21 @@ const detail = computed(() => {
         />
       </span>
     </button>
-    <pre
-      v-if="open && detail"
-      class="max-h-64 overflow-auto border-t border-gray-100 bg-gray-50 px-3 py-2 text-xs whitespace-pre-wrap text-gray-600"
-      >{{ detail }}</pre>
+    <div v-if="open" class="space-y-2 border-t border-border px-3 py-2">
+      <div v-if="input !== undefined">
+        <div class="mb-1 text-xs text-muted-foreground">入参</div>
+        <AgentJsonViewer :value="input" />
+      </div>
+      <div v-if="output !== undefined">
+        <div class="mb-1 text-xs text-muted-foreground">出参</div>
+        <AgentJsonViewer :value="output" />
+      </div>
+      <p
+        v-if="errorText"
+        class="whitespace-pre-wrap break-words text-xs text-destructive"
+      >
+        {{ errorText }}
+      </p>
+    </div>
   </div>
 </template>

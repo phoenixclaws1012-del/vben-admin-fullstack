@@ -52,26 +52,29 @@ function openOriginal(item: Citation) {
     <div
       v-for="item in items"
       :key="item.chunkId"
-      class="rounded-md border border-blue-100 bg-blue-50/60 p-3"
+      class="rounded-md border border-border bg-muted p-3"
     >
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="truncate font-medium text-gray-800">
+          <p class="truncate font-medium text-foreground">
             {{ item.docTitle }}
           </p>
           <p
             v-if="item.headingPath || pageLabel(item)"
-            class="mt-0.5 text-xs text-gray-500"
+            class="mt-0.5 text-xs text-muted-foreground"
           >
             {{ item.headingPath || '正文' }}
             <span v-if="pageLabel(item)"> · {{ pageLabel(item) }}</span>
           </p>
         </div>
-        <Button size="small" type="link" @click="openOriginal(item)">
+        <Button shrink-0 size="small" type="link" @click="openOriginal(item)">
           打开原文
         </Button>
       </div>
-      <p v-if="item.snippet" class="mt-2 line-clamp-3 text-xs text-gray-600">
+      <p
+        v-if="item.snippet"
+        class="mt-2 line-clamp-3 break-words text-xs text-muted-foreground"
+      >
         {{ item.snippet }}
       </p>
     </div>

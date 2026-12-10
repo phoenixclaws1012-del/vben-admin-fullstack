@@ -23,12 +23,14 @@ function respond(approved: boolean) {
 
 <template>
   <div
-    class="flex items-center justify-between gap-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm"
+    class="flex items-center justify-between gap-3 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-sm"
   >
-    <span class="text-amber-800">
-      工具 <span class="font-mono">{{ toolName }}</span> 需要你确认后才会执行
+    <span class="min-w-0 text-warning">
+      工具
+      <span class="break-all font-mono">{{ toolName }}</span>
+      需要你确认后才会执行
     </span>
-    <div class="flex gap-2">
+    <div class="flex shrink-0 gap-2">
       <Button danger size="small" @click="respond(false)">拒绝</Button>
       <Button size="small" type="primary" @click="respond(true)">允许</Button>
     </div>

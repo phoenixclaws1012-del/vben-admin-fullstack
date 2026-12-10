@@ -77,7 +77,7 @@ function onApproval(payload: { approved: boolean; id: string }) {
 </script>
 
 <template>
-  <div class="flex h-full bg-gray-100">
+  <div class="flex h-full bg-background">
     <SessionList
       :active-id="sessionId"
       :loading="sessionsLoading"
@@ -87,15 +87,15 @@ function onApproval(payload: { approved: boolean; id: string }) {
       @select="onSelect"
     />
 
-    <section class="flex min-w-0 flex-1 flex-col bg-gray-100">
+    <section class="flex min-w-0 flex-1 flex-col bg-background">
       <header
-        class="flex items-center justify-between border-b border-gray-200 bg-white px-4 py-3"
+        class="flex items-center justify-between gap-2 border-b border-border bg-card px-4 py-3"
       >
-        <div>
-          <h2 class="text-base font-medium text-gray-800">
+        <div class="min-w-0">
+          <h2 class="truncate text-base font-medium text-foreground">
             {{ agentName || 'Agent 工作台' }}
           </h2>
-          <p class="text-xs text-gray-400">
+          <p class="mt-0.5 text-xs text-muted-foreground">
             {{
               agentName
                 ? `当前会话由「${agentName}」处理，所有 Agent 共用一个入口；每个请求都有 traceId`
