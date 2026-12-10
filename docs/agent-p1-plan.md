@@ -2,7 +2,7 @@
 
 > 依据：《Agent 接入规范 v1》第 2、4、5、6、9、10、13 章
 > 仓库：`/Users/y2001/code/agent/vben`（Vben Admin Monorepo，NestJS + Vue3）
-> 状态：P1 已实施，正在按验收项完善（2026-12-10）
+> 状态：P1 已实施，查询改写与发布门槛已补（2026-12-10）
 
 ## 0. 结论
 
@@ -269,16 +269,16 @@ GET  /api/agent/metric/list                 POST/PUT/DELETE /api/agent/metric
 GET  /api/agent/run/list                    GET  /api/agent/run/:id/spans
 ```
 
-发布动作先跑该 Agent 的 golden set，不通过不允许 `status=published`（文档第 3、13 章）；P1 用离线脚本产报告，接口只校验最近一次报告。
+发布动作先跑该 Agent 的 golden set，不通过不允许 `status=published`（文档第 3、13 章）。P1 直接在 `publish` 内同步跑 `sys_agent_eval_case` 的指标选择回归；没有启用用例时放行并打 warning，避免新 Agent 被空集卡死。
 
 ## 6. runtime 关键设计
 
 **一次 run 的顺序**（对应文档 6.5 的读写流程）：
 
 1. 取签名用户 → `Agent:Workspace:Use` → 解析 `permission_scope` 得出可路由 Agent 集合。
-2. Redis 读 `agent:session:{sid}:state`，未命中从 PG 恢复；`SET NX` 抢 `:lock`（60s），拿不到返回「当前不可用，请稍后再试」。
-3. 查询改写：结合槽位把小模型（`router-mini`）改写为自包含问题；超时 1s 直接沿用原文。
-4. 路由：规则命中（`routing_keywords`）→ 否则小模型分类（200 token 内，超时退回规则/唯一候选）。
+2. 路由：新会话按 `routing_keywords` 规则命中，否则小模型分类（200 token 内，超时退回规则/唯一候选）；老会话按 `agent_key + agent_version` 取锁定定义，不再路由。
+3. Redis 读 `agent:session:{sid}:state`，未命中从 PG 恢复；`SET NX` 抢 `:lock`（60s），拿不到返回「当前不可用，请稍后再试」。
+4. 查询改写：老会话结合槽位/摘要/最近历史，用小模型改写成自包含问题；优先 `AGENT_ROUTER_MODEL`，不可用退回定义主模型，超时 1s 直接沿用原文；新会话无上下文，跳过。
 5. 组装 brief：`question`、`facts`（槽位）、`scope`（后端注入）、`budget`（定义表下发）、`traceId`；**不传**全量历史、其他 Agent 结果、推理过程。
 6. 上下文：静态层（prompt + 工具描述 + 指标目录摘要）2.5k、摘要 0.8k、最近 3 轮 1.2k、工具句柄 0.5k，输出预留 1k；超出按「先砍最老一轮 → 再压工具句柄 → 再截摘要」顺序裁剪。
 7. 工具循环：`streamText` + `stopWhen(stepCountIs(maxSteps))` + `abortSignal` + `timeout`。工具执行前校验白名单与权限码；`query_metric` 走只读池。
@@ -341,7 +341,7 @@ admin 默认给 `217`、`21701`、`218*`、`219` 与 List/Edit；发布与删除
 
 | 验收项 | 落地方式 | 验证 |
 | --- | --- | --- |
-| 指标选对率 ≥85% | 规则 + 小模型路由 + 指标同义词；golden set 50 条 | `agent:eval` 报告（stub 模型跑 CI，真实模型跑 nightly） |
+| 指标选对率 ≥85% | 规则 + 小模型路由 + 指标同义词；50 条 JSONL + 5 条库内用例 | `statistics-routing.spec.ts` 跑 JSONL；发布时 `AgentEvaluationService` 复跑库内用例，低于 85% 返回 422 |
 | 数值 100% 来自工具 | 数值溯源校验 + prompt 约束「数字只能来自工具」 | 单测：编造数字被替换为降级文案 |
 | 单次上下文 6–8k | 静态 2.5k / 摘要 0.8k / 3 轮 1.2k / 句柄 0.5k，输出预留 1k | trace usage 断言 + 裁剪单测 |
 | 越权用例 0 通过 | data-scope 注入 SQL；工具白名单按角色；`permission_scope` 过滤路由 | 跨部门/跨角色用例断言 0 行 + 403 |
@@ -365,4 +365,4 @@ admin 默认给 `217`、`21701`、`218*`、`219` 与 List/Edit；发布与删除
 
 ---
 
-确认以下三点即可开始写代码：① 菜单改 217/218/219；② 迁移从 1796641000000 起、共 12 张表；③ 按 AI SDK v7 实现（含 resume/审批的写法调整）。列名如需改回 `create_time` 也请一并说明。
+P1 已按本计划落地；菜单为 217/218/219，迁移从 `1796641000000` 起共 12 张表，按 AI SDK v7 实现 resume 与审批。查询改写在 `context/query-rewriter.service.ts`，发布门槛在 `eval/agent-evaluation.service.ts`，两者都已接入单测。

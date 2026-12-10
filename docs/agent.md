@@ -29,9 +29,10 @@ apps/api/src/modules/
 
 1. `POST /api/agent/chat`：鉴权 → 新会话路由 / 老会话按锁定版本取定义 → 落库用户消息 → 读 Redis `state / recent`。
 2. 路由只发生在新建会话：`agent-core/router` 按 `routing_keywords` 打分，唯一最高分直接命中；无命中或并列才调小模型（1200ms 超时），失败退回规则第一名并标记 `degraded`。老会话的 route span 记 `matchedBy=session`。
-3. 上下文：system + 工具目录 + 指标目录 + 长期记忆 + 摘要 + 槽位 + 最近 N 轮，按 8k 预算组装，超预算丢最老轮次。
-4. 运行时：`streamText` + `stopWhen: stepCountIs(maxSteps)`，期间写 `data-stage`、`data-artifact`，工具结果强制过数值溯源。
-5. 结束：落库助手消息、artifact、run/span，刷新 Redis 热态，并向客户端补 `finish`。
+3. 查询改写：老会话拿到 `state.facts / summary / lastConclusion / 最近 4 条历史` 后，把追问改写成自包含问题；优先 `AGENT_ROUTER_MODEL`，不可用退回当前 Agent 主模型；1000ms 超时、空输出或非法输出一律沿用原文，并写 `rewrite` span。
+4. 上下文：system + 工具目录 + 指标目录 + 长期记忆 + 摘要 + 槽位 + 最近 N 轮，按 8k 预算组装，超预算丢最老轮次。
+5. 运行时：`streamText` + `stopWhen: stepCountIs(maxSteps)`，期间写 `data-stage`、`data-artifact`，工具结果强制过数值溯源。
+6. 结束：落库助手消息、artifact、run/span，刷新 Redis 热态，并向客户端补 `finish`。
 
 ## 3. 会话与上下文
 
@@ -41,6 +42,7 @@ apps/api/src/modules/
 | 热态 | Redis：`state`（槽位/摘要/模型）、`recent`（最近 6 条消息，list）、`lock`（同会话串行） |
 | 上下文预算 | 默认 8000 token；静态部分 31.25%、摘要 10%、最近轮次 15%，其余留给工具与输出 |
 | 摘要触发 | 轮次 > 12 **或** 估算 token > 6000，异步滚动摘要，原消息仍全量留在 PG |
+| 查询改写 | 有历史/槽位才跑；1000ms 超时沿用原文；改写结果只进本轮上下文，PG 保留用户原话 |
 | 工具结果 | 不进历史上下文，只保留结论与溯源片段，避免预算被表格撑爆 |
 | 同一会话并发 | Redis `setIfAbsent` 抢锁，抢不到返回 409，避免两条流写乱消息序号 |
 | 版本锁定 | 会话创建时落 `agent_key + agent_version`；老会话不因新版本发布或路由变化而切换 Agent |
@@ -56,6 +58,10 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 - 数据范围：在 SQL 层注入 `dept_id = ANY(...)` / `create_by = $n` 片段；无任何范围时拼 `FALSE`，不做“查完再过滤”。
 - 数值溯源：回答中的每个数字必须能在本轮工具输出里找到原值，找不到就不允许出现；图表的 series 直接来自工具结果。
 - 失败只回 `NO_DATA / PERMISSION_DENIED / UNAVAILABLE` 三类安全文案，原始堆栈与 SQL 只进日志和 trace 的 `detail`（不下发前端）。
+
+### 发布门槛
+
+`POST /api/agent/definition/:id/publish` 在改 `status` 前同步跑该 `agent_key` 的 `sys_agent_eval_case`。当前 P1 校验指标选择：用例 `expected_metrics` 必须命中指标目录的同义词打分结果；启用用例数 > 0 且通过率低于 85% 返回 422，不落发布态。没有启用用例时放行并打 warning，方便新 Agent 先发布再补评测；统计 Agent 已带 5 条用例。
 
 ## 5. 降级语义
 
@@ -116,7 +122,8 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 
 | 指标 | 落点 |
 | --- | --- |
-| 选对率 ≥ 85% | `modules/agents/statistics/statistics-routing.spec.ts` + `eval/statistics.golden.jsonl`（50 条，当前 100%） |
+| 选对率 ≥ 85% | `modules/agents/statistics/statistics-routing.spec.ts` + `eval/statistics.golden.jsonl`（50 条，当前 100%）；发布前再用库内 5 条用例复跑 |
+| 发布前跑 golden set | `eval/agent-evaluation.service.ts` + `agent-definition.service.ts` 的 `publish` 门槛；低于 85% 拒绝发布 |
 | 数值 100% 来自工具 | `runtime/numeric-provenance.ts` + 图表数据只取工具结果 |
 | 单次上下文 6–8k | `context/context-builder.ts` 预算裁剪，run 记 `estimated_tokens` |
 | 越权用例 0 通过 | `agent-tools/data-scope-sql.ts` + 只读账号；越权查询返回空 |
