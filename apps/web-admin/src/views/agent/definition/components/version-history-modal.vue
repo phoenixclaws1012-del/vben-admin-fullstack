@@ -1,0 +1,82 @@
+<script lang="ts" setup>
+import type { VxeTableGridOptions } from '#/adapter/vxe-table';
+import type { AgentApi } from '#/api/agent';
+
+import { ref } from 'vue';
+
+import { useVbenModal } from '@vben/common-ui';
+
+import { Tag } from 'antdv-next';
+
+import { useVbenVxeGrid } from '#/adapter/vxe-table';
+
+/**
+ * 版本历史弹窗。
+ *
+ * 同一个 key 下的全部版本：版本号、状态、主模型、更新时间，
+ * 按版本号倒序展示；只读，不提供编辑入口。
+ */
+interface HistoryData {
+  key: string;
+  versions: AgentApi.Definition[];
+}
+
+const currentKey = ref('');
+const versions = ref<AgentApi.Definition[]>([]);
+
+const columns = [
+  { field: 'version', title: '版本', width: 90 },
+  { field: 'status', slots: { default: 'status' }, title: '状态', width: 100 },
+  { field: 'model', minWidth: 150, title: '主模型' },
+  { field: 'fallbackModel', minWidth: 150, title: '兜底模型' },
+  { field: 'updateTime', minWidth: 170, title: '更新时间' },
+];
+
+const [Grid] = useVbenVxeGrid({
+  gridOptions: {
+    columns,
+    height: 260,
+    keepSource: true,
+    proxyConfig: {
+      ajax: {
+        query: async () => ({
+          items: versions.value,
+          total: versions.value.length,
+        }),
+      },
+    },
+    rowConfig: { keyField: 'id' },
+    toolbarConfig: {
+      custom: false,
+      export: false,
+      refresh: false,
+      search: false,
+      zoom: true,
+    },
+  } as VxeTableGridOptions<AgentApi.Definition>,
+});
+
+const [Modal, modalApi] = useVbenModal<HistoryData>({
+  footer: false,
+  onOpenChange(isOpen) {
+    if (!isOpen) return;
+    const data = modalApi.getData();
+    currentKey.value = data?.key ?? '';
+    versions.value = (data?.versions ?? []).toSorted(
+      (a, b) => b.version - a.version,
+    );
+  },
+});
+</script>
+
+<template>
+  <Modal class="w-[680px]" :title="`版本历史 · ${currentKey}`">
+    <Grid>
+      <template #status="{ row }">
+        <Tag :color="row.status === 'published' ? 'green' : 'default'">
+          {{ row.status === 'published' ? '已发布' : '草稿' }}
+        </Tag>
+      </template>
+    </Grid>
+  </Modal>
+</template>

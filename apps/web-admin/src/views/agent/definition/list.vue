@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { VbenFormProps } from '@vben/common-ui';
+
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
@@ -7,7 +9,7 @@ import { computed, ref } from 'vue';
 import { Page, useVbenForm, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
-import { Button, message, Tag } from 'antdv-next';
+import { Alert, Modal as AntModal, Button, Tag } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -20,14 +22,18 @@ import {
   updateDefinition,
 } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
+import { message } from '#/utils/message';
+import { isHandledHttpError } from '#/utils/request-error';
 
 import { exportCsv } from '../shared/export-csv';
+import VersionHistoryModal from './components/version-history-modal.vue';
 
 /**
  * Agent 定义列表。
  *
- * 定义是配置记录：模型引用模型管理，工具引用工具注册表；
- * 发布后进入统一工作台的路由候选，不需要新增菜单或会话入口。
+ * 后端按 key 保留全部版本：只有 published 参与路由；同一 key 的多个版本
+ * 在前端归并成一行，行内标出当前生效版本与草稿数量。
+ * 编辑已发布版本不会原地改线上记录，后端会派生一个 version+1 的草稿。
  */
 interface DefinitionFormValues {
   description: string;
@@ -50,60 +56,119 @@ interface SelectOption {
   value: string;
 }
 
-const rows = ref<AgentApi.Definition[]>([]);
+/** 按 key 归并后的一行：versions 为该 key 的全部版本，供版本历史使用 */
+interface DefinitionGroup {
+  key: string;
+  name: string;
+  model: string;
+  fallbackModel: null | string;
+  updateTime: string;
+  published: AgentApi.Definition | null;
+  drafts: AgentApi.Definition[];
+  draftCount: number;
+  editTarget: AgentApi.Definition;
+  publishTarget: AgentApi.Definition | null;
+  versions: AgentApi.Definition[];
+}
+
+const groups = ref<DefinitionGroup[]>([]);
 const editing = ref<AgentApi.Definition | null>(null);
 const modelOptions = ref<SelectOption[]>([]);
 const toolOptions = ref<SelectOption[]>([]);
 
-const isCreate = computed(() => !editing.value);
-const modalTitle = computed(() =>
-  isCreate.value ? '新增 Agent' : '编辑 Agent 定义',
-);
+const modalTitle = computed(() => {
+  if (!editing.value) return '新增 Agent';
+  if (editing.value.status === 'published') {
+    return `编辑线上 v${editing.value.version}`;
+  }
+  return `编辑草稿 v${editing.value.version}`;
+});
 
 const columns = [
   { field: 'key', minWidth: 120, title: 'Key' },
   { field: 'name', minWidth: 120, title: '名称' },
-  { field: 'version', title: '版本', width: 80 },
+  {
+    field: 'published',
+    slots: { default: 'published' },
+    title: '生效版本',
+    width: 110,
+  },
+  {
+    field: 'draftCount',
+    slots: { default: 'draftCount' },
+    title: '草稿',
+    width: 100,
+  },
   { field: 'model', minWidth: 140, title: '主模型' },
   { field: 'fallbackModel', minWidth: 140, title: '兜底模型' },
-  { field: 'status', slots: { default: 'status' }, title: '状态', width: 100 },
   { field: 'updateTime', minWidth: 160, title: '更新时间' },
   {
     field: 'action',
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 150,
+    width: 170,
   },
 ];
 
-const exportColumns = columns.flatMap((item) =>
-  item.field ? [{ key: item.field, title: item.title }] : [],
-);
+const exportColumns = [
+  { key: 'key', title: 'Key' },
+  { key: 'name', title: '名称' },
+  { key: 'currentVersion', title: '生效版本' },
+  { key: 'draftCountText', title: '草稿数' },
+  { key: 'model', title: '主模型' },
+  { key: 'fallbackModel', title: '兜底模型' },
+  { key: 'updateTime', title: '更新时间' },
+];
+
+const formOptions: VbenFormProps = {
+  schema: [
+    {
+      component: 'Input',
+      componentProps: {
+        allowClear: true,
+        placeholder: '按 Key 或名称筛选',
+      },
+      fieldName: 'keyword',
+      label: '关键词',
+    },
+  ],
+  submitOnChange: true,
+};
 
 const [Grid, gridApi] = useVbenVxeGrid({
+  formOptions,
   gridOptions: {
     columns,
     height: 'auto',
     keepSource: true,
     proxyConfig: {
       ajax: {
-        query: async () => {
+        query: async (_params, formValues) => {
           const list = await getDefinitionList();
-          rows.value = list;
-          return { items: list, total: list.length };
+          const keyword = String(formValues?.keyword ?? '')
+            .trim()
+            .toLowerCase();
+          const grouped = groupByKey(list).filter(
+            (group) =>
+              !keyword ||
+              group.key.toLowerCase().includes(keyword) ||
+              group.name.toLowerCase().includes(keyword),
+          );
+          groups.value = grouped;
+          return { items: grouped, total: grouped.length };
         },
       },
     },
-    rowConfig: { keyField: 'id' },
+    rowConfig: { keyField: 'key' },
     toolbarConfig: {
       custom: true,
       export: false,
       refresh: true,
-      search: false,
+      search: true,
       zoom: true,
     },
-  } as VxeTableGridOptions<AgentApi.Definition>,
+  } as VxeTableGridOptions<DefinitionGroup>,
 });
 
 const schema = [
@@ -239,31 +304,47 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Definition | null>({
       message.warning('请检查表单中标红的必填项');
       return;
     }
+    const base = editing.value;
     const values = (await formApi.getValues()) as DefinitionFormValues;
-    const payload = {
-      description: values.description.trim(),
-      fallbackModel: values.fallbackModel || null,
-      maxSteps: values.maxSteps,
-      model: values.model,
-      name: values.name.trim(),
-      permissionScope: values.permissionScope?.trim() || 'all',
-      routingKeywords: splitList(values.routingKeywords ?? ''),
-      systemPrompt: values.systemPrompt,
-      timeoutMs: values.timeoutMs,
-      tokenBudget: values.tokenBudget,
-      tools: values.tools ?? [],
+    const payload = buildPayload(values);
+
+    const persist = async () => {
+      modalApi.lock();
+      try {
+        const saved = base
+          ? await updateDefinition(base.id, payload)
+          : await createDefinition({ ...payload, key: values.key.trim() });
+        if (base?.status === 'published') {
+          message.success(
+            `已派生 v${saved.version} 草稿，线上 v${base.version} 保持不变`,
+          );
+        } else {
+          message.success(base ? '草稿已保存' : '已新增草稿');
+        }
+        modalApi.close();
+        gridApi.query();
+      } catch (error) {
+        // HTTP 错误已由请求拦截器弹出后端可读原因；这里只兜底非 HTTP 异常
+        if (!isHandledHttpError(error)) {
+          message.error(readErrorMessage(error));
+        }
+      } finally {
+        modalApi.lock(false);
+      }
     };
-    modalApi.lock();
-    try {
-      const current = editing.value;
-      await (current
-        ? updateDefinition(current.id, payload)
-        : createDefinition({ ...payload, key: values.key.trim() }));
-      message.success('已保存');
-      modalApi.close();
-      gridApi.query();
-    } finally {
-      modalApi.lock(false);
+
+    // 编辑线上版本：提交前明确告知会派生新草稿，不影响当前生效配置
+    if (base && base.status === 'published') {
+      AntModal.confirm({
+        title: '派生新草稿版本',
+        content: `基于线上 v${base.version} 将派生 v${base.version + 1} 草稿；线上版本保持不变，草稿发布前不会生效。`,
+        okText: '继续保存',
+        onOk: async () => {
+          await persist();
+        },
+      });
+    } else {
+      await persist();
     }
   },
   async onOpenChange(isOpen) {
@@ -346,18 +427,103 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Definition | null>({
   },
 });
 
+const [HistoryModal, historyModalApi] = useVbenModal({
+  connectedComponent: VersionHistoryModal,
+  destroyOnClose: true,
+});
+
+function groupByKey(list: AgentApi.Definition[]): DefinitionGroup[] {
+  const byKey = new Map<string, AgentApi.Definition[]>();
+  for (const item of list) {
+    const bucket = byKey.get(item.key) ?? [];
+    bucket.push(item);
+    byKey.set(item.key, bucket);
+  }
+  const grouped: DefinitionGroup[] = [];
+  for (const [key, versions] of byKey) {
+    const sorted = versions.toSorted((a, b) => b.version - a.version);
+    const drafts = sorted.filter((v) => v.status === 'draft');
+    const published = sorted.find((v) => v.status === 'published') ?? null;
+    const display = drafts[0] ?? published;
+    if (!display) continue;
+    grouped.push({
+      key,
+      name: display.name,
+      model: display.model,
+      fallbackModel: display.fallbackModel,
+      updateTime: display.updateTime,
+      published,
+      drafts,
+      draftCount: drafts.length,
+      editTarget: display,
+      publishTarget: drafts[0] ?? null,
+      versions: sorted,
+    });
+  }
+  return grouped.toSorted((a, b) => a.key.localeCompare(b.key));
+}
+
+function buildPayload(values: DefinitionFormValues) {
+  return {
+    description: values.description.trim(),
+    fallbackModel: values.fallbackModel || null,
+    maxSteps: values.maxSteps,
+    model: values.model,
+    name: values.name.trim(),
+    permissionScope: values.permissionScope?.trim() || 'all',
+    routingKeywords: splitList(values.routingKeywords ?? ''),
+    systemPrompt: values.systemPrompt,
+    timeoutMs: values.timeoutMs,
+    tokenBudget: values.tokenBudget,
+    tools: values.tools ?? [],
+  };
+}
+
+function readErrorMessage(error: unknown): string {
+  const responseData = (error as { response?: { data?: unknown } })?.response
+    ?.data;
+  if (responseData && typeof responseData === 'object') {
+    const record = responseData as Record<string, unknown>;
+    const text = record.error ?? record.message;
+    if (typeof text === 'string' && text) return text;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 function onCreate() {
+  editing.value = null;
   modalApi.setData(null).open();
 }
 
-function onEdit(row: AgentApi.Definition) {
-  modalApi.setData(row).open();
+function onEdit(group: DefinitionGroup) {
+  editing.value = group.editTarget;
+  modalApi.setData(group.editTarget).open();
 }
 
-async function onPublish(row: AgentApi.Definition) {
-  await publishDefinition(row.id);
-  message.success('已发布，工作台会立即把它加入路由候选');
-  gridApi.query();
+function onPublish(group: DefinitionGroup) {
+  const target = group.publishTarget;
+  if (!target) return;
+  AntModal.confirm({
+    title: '发布版本',
+    content: `发布 v${target.version} 后，它将成为「${group.name}」的线上生效版本，同 key 其他版本转为草稿；golden set 未通过将拒绝本次发布。`,
+    okText: '发布',
+    onOk: async () => {
+      try {
+        const saved = await publishDefinition(target.id);
+        message.success(`已发布 v${saved.version}，工作台已将其加入路由候选`);
+        gridApi.query();
+      } catch (error) {
+        // HTTP 错误的后端可读原因由请求拦截器统一弹出；这里只兜底非 HTTP 异常
+        if (!isHandledHttpError(error)) {
+          message.error(readErrorMessage(error));
+        }
+      }
+    },
+  });
+}
+
+function onHistory(group: DefinitionGroup) {
+  historyModalApi.setData({ key: group.key, versions: group.versions }).open();
 }
 
 function splitList(text: string) {
@@ -371,7 +537,17 @@ function onExport() {
   exportCsv(
     'agent-definitions',
     exportColumns,
-    rows.value as unknown as Record<string, unknown>[],
+    groups.value.map((group) => ({
+      key: group.key,
+      name: group.name,
+      currentVersion: group.published
+        ? `v${group.published.version}`
+        : '未发布',
+      draftCountText: group.draftCount > 0 ? `草稿 ${group.draftCount}` : '—',
+      model: group.model,
+      fallbackModel: group.fallbackModel ?? '—',
+      updateTime: group.updateTime,
+    })),
   );
 }
 </script>
@@ -390,13 +566,6 @@ function onExport() {
               <Plus class="size-5" />
               新增 Agent
             </Button>
-            <Button
-              v-access:code="'Agent:Definition:Edit'"
-              :disabled="!rows.length"
-              @click="onEdit(rows[0]!)"
-            >
-              编辑当前版本
-            </Button>
           </template>
           <template #icons>
             <VxeButton
@@ -408,10 +577,18 @@ function onExport() {
           </template>
         </TableToolbar>
       </template>
-      <template #status="{ row }">
-        <Tag :color="row.status === 'published' ? 'green' : 'default'">
-          {{ row.status === 'published' ? '已发布' : '草稿' }}
+
+      <template #published="{ row }">
+        <Tag v-if="row.published" color="green">
+          v{{ row.published.version }}
         </Tag>
+        <Tag v-else>未发布</Tag>
+      </template>
+      <template #draftCount="{ row }">
+        <Tag v-if="row.draftCount > 0" color="orange">
+          草稿 {{ row.draftCount }}
+        </Tag>
+        <span v-else class="text-xs text-gray-400">—</span>
       </template>
       <template #action="{ row }">
         <Button
@@ -423,7 +600,7 @@ function onExport() {
           编辑
         </Button>
         <Button
-          v-if="row.status !== 'published'"
+          v-if="row.publishTarget"
           v-access:code="'Agent:Definition:Publish'"
           size="small"
           type="link"
@@ -431,11 +608,23 @@ function onExport() {
         >
           发布
         </Button>
+        <Button size="small" type="link" @click="onHistory(row)">历史</Button>
       </template>
     </Grid>
 
     <Modal class="w-[780px]" :title="modalTitle">
+      <Alert
+        v-if="editing?.status === 'published'"
+        class="mb-3"
+        show-icon
+        type="info"
+      >
+        保存后将基于线上 v{{ editing.version }} 派生 v{{ editing.version + 1 }}
+        草稿，线上版本不受影响。
+      </Alert>
       <Form class="mx-4" />
     </Modal>
+
+    <HistoryModal />
   </Page>
 </template>
