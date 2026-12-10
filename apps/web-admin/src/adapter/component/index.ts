@@ -736,22 +736,17 @@ async function initComponentAdapter() {
     Rate,
     RichEditor: withDefaultPlaceholder(VbenTiptap, 'input', {
       imageUpload: {
-        upload: (file: any, onProgress: any) => {
-          return new Promise((resolve, reject) => {
-            void upload_file({
-              file,
-              onProgress({ percent }) {
-                onProgress?.(percent);
-              },
-              onSuccess(response) {
-                // 从响应中提取图片URL
-                resolve(response?.data?.url ?? response?.url ?? '');
-              },
-              onError() {
-                reject(new Error($t('ui.tiptap.upload.uploadFailed')));
-              },
-            });
+        upload: async (file: File, onProgress?: (percent: number) => void) => {
+          // 公告正文图片走 notice 业务类型：/uploads 受控出口对非头像要求带 token，
+          // 详情渲染前由 signHtml 补上，新一轮上传才能形成闭环。
+          const data = await upload_file({
+            bizType: 'notice',
+            file,
+            onProgress({ percent }) {
+              onProgress?.(percent);
+            },
           });
+          return data.url;
         },
       },
     }),
