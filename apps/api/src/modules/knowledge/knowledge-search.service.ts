@@ -7,7 +7,7 @@ import { KnowledgeAclService } from './knowledge-acl.service';
 import { KnowledgeEmbeddingService } from './knowledge-embedding.service';
 
 /** 向量召回最低相似度默认值，低于该值按未命中处理 */
-export const KNOWLEDGE_MIN_VECTOR_SCORE = 0.55;
+export const KNOWLEDGE_MIN_VECTOR_SCORE = 0.4;
 
 /**
  * 读取向量召回阈值。

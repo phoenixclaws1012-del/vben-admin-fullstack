@@ -14,14 +14,14 @@ export interface KnowledgeChunk {
 
 /** 切片参数 */
 export interface KnowledgeChunkOptions {
-  /** 单块最大 token，默认 700，落在 500–800 区间 */
+  /** 单块最大 token，默认 360，落在 300–400 区间 */
   maxTokens?: number;
   /** 相邻块重叠 token，默认 80，约 11% */
   overlapTokens?: number;
 }
 
-const DEFAULT_MAX_TOKENS = 700;
-const DEFAULT_OVERLAP_TOKENS = 80;
+const DEFAULT_MAX_TOKENS = 360;
+const DEFAULT_OVERLAP_TOKENS = 72;
 
 /**
  * 粗略 token 估算。
