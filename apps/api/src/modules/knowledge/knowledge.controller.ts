@@ -1,3 +1,5 @@
+import type { Response } from 'express';
+
 import type { AuthUser } from '../../common/current-user.decorator';
 
 import {
@@ -8,6 +10,7 @@ import {
   Param,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -23,7 +26,7 @@ import {
 import { memoryStorage } from 'multer';
 
 import { CurrentUser } from '../../common/current-user.decorator';
-import { Permissions, ScopedList } from '../../common/decorators';
+import { Permissions, ScopedList, SkipWrap } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import {
   KnowledgeListQueryDto,
@@ -122,6 +125,41 @@ export class KnowledgeController {
       user,
     );
     return { items, total: items.length };
+  }
+
+  /**
+   * 文档原件信息：文件名、类型、大小，文本类直接带正文。
+   */
+  @ApiOperation({ summary: '知识库文档原件信息' })
+  @Get(':id/source')
+  @Permissions('Agent:Knowledge:List')
+  async source(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.knowledge.source(id, user);
+  }
+
+  /**
+   * 文档原件内容，供前端内嵌预览或下载。
+   */
+  @ApiOperation({ summary: '知识库文档原件内容' })
+  @Get(':id/source/raw')
+  @Permissions('Agent:Knowledge:List')
+  @SkipWrap()
+  async sourceRaw(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Res() res: Response,
+  ) {
+    const { buffer, fileName, mime } = await this.knowledge.sourceBuffer(
+      id,
+      user,
+    );
+    res.setHeader('Content-Type', mime || 'application/octet-stream');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    );
+    res.setHeader('Content-Length', String(buffer.byteLength));
+    res.send(buffer);
   }
 
   /**

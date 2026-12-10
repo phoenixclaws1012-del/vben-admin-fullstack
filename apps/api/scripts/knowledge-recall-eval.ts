@@ -51,6 +51,8 @@ interface EvalCase {
   contains?: string[];
   /** 期望文档标题 */
   doc?: string;
+  /** 等价文档，命中任意一篇都算对（同一事实在多份资料里都写了） */
+  docsAlsoAccept?: string[];
   /** 用例 ID */
   id: string;
   /** 是否应当空召回 */
@@ -232,7 +234,8 @@ async function purge(
  */
 function isHit(hit: KnowledgeSearchHit, item: EvalCase) {
   if (!item.doc) return false;
-  if (hit.docTitle !== item.doc) return false;
+  const accept = new Set([item.doc, ...(item.docsAlsoAccept ?? [])]);
+  if (!accept.has(hit.docTitle)) return false;
   return (item.contains ?? []).every((text) => hit.content.includes(text));
 }
 
@@ -471,11 +474,12 @@ async function createContext() {
     ),
   );
   const search = new KnowledgeSearchService(dataSource, acl, embedding);
+  const parser = new KnowledgeParserService(storage);
   const ingest = new KnowledgeIngestService(
     dataSource.getRepository(KnowledgeDocumentEntity),
     dataSource.getRepository(KnowledgeIngestTaskEntity),
     dataSource,
-    new KnowledgeParserService(storage),
+    parser,
     new KnowledgeChunkingService(),
     embedding,
   );
@@ -485,6 +489,7 @@ async function createContext() {
     files,
     acl,
     ingest,
+    parser,
   );
 
   return {

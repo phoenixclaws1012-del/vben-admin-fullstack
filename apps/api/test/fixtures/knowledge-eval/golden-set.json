@@ -138,18 +138,21 @@
       "id": "resume-projects",
       "question": "这个人做过哪些项目？",
       "doc": "项目履历-集成平台",
+      "docsAlsoAccept": ["简历"],
       "contains": ["集成门户"]
     },
     {
       "id": "resume-skill",
       "question": "他会 WebSocket 吗？",
       "doc": "项目履历-集成平台",
+      "docsAlsoAccept": ["简历"],
       "contains": ["WebSocket"]
     },
     {
       "id": "resume-city",
       "question": "他现在在哪个城市工作？",
       "doc": "项目履历-集成平台",
+      "docsAlsoAccept": ["简历"],
       "contains": ["厦门"]
     },
     {

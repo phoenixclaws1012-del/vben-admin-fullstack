@@ -1,5 +1,8 @@
 import type { AuthUser } from '../../common/current-user.decorator';
 
+import { readFile } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
+
 import {
   BadRequestException,
   Injectable,
@@ -14,6 +17,21 @@ import { KnowledgeListQueryDto, UploadKnowledgeDto } from './dto/knowledge.dto';
 import { KnowledgeDocumentEntity } from './entities/knowledge-document.entity';
 import { KnowledgeAclService } from './knowledge-acl.service';
 import { KnowledgeIngestService } from './knowledge-ingest.service';
+import { KnowledgeParserService } from './knowledge-parser.service';
+
+/**
+ * 还原被 multer 按 latin1 解码过的中文文件名。
+ *
+ * `file.originalname` 是 latin1 字符串，中文上传后存进 `sys_file.name`
+ * 就是「å¶å¤æ¦」这种乱码；能无损还原才替换，还原不出来保持原值。
+ *
+ * @param name 原始文件名
+ */
+function fixFileName(name: string): string {
+  if (!/[-ÿ]/u.test(name)) return name;
+  const decoded = Buffer.from(name, 'latin1').toString('utf8');
+  return decoded.includes('�') ? name : decoded;
+}
 
 /**
  * 知识库文档服务。
@@ -30,6 +48,7 @@ export class KnowledgeService {
     private readonly files: FilesService,
     private readonly acl: KnowledgeAclService,
     private readonly ingest: KnowledgeIngestService,
+    private readonly parser: KnowledgeParserService,
   ) {}
 
   /**
@@ -165,6 +184,51 @@ export class KnowledgeService {
   }
 
   /**
+   * 文档原件信息。
+   *
+   * 切片是给检索用的，原件是给人核对「我是不是传对了」的：
+   * Markdown/TXT 直接读原文，DOCX 用解析后的纯文本（浏览器内嵌不了 Word），
+   * PDF 不在 JSON 里塞文本，交给 raw 接口流式返回，前端用 blob 内嵌。
+   *
+   * @param id 文档 ID
+   * @param user 当前用户
+   */
+  async source(id: string, user: AuthUser) {
+    const { document, file, kind, mime, size } = await this.resolveSource(
+      id,
+      user,
+    );
+    let text: null | string = null;
+    if (kind === 'text') {
+      text = await readFile(file.path, 'utf8').catch(() => null);
+    } else if (kind === 'docx' && document.storage_path) {
+      // findAccessible 走原生 SQL，列名保持 snake_case
+      text = await this.parser.parse(document.storage_path).catch(() => null);
+    }
+    return {
+      fileName: file.fileName,
+      kind,
+      mime,
+      size,
+      text,
+      version: document.version,
+    };
+  }
+
+  /**
+   * 文档原件字节，给前端做 blob 预览或下载。
+   *
+   * @param id 文档 ID
+   * @param user 当前用户
+   */
+  async sourceBuffer(id: string, user: AuthUser) {
+    const { file, mime } = await this.resolveSource(id, user);
+    const buffer = await readFile(file.path).catch(() => null);
+    if (!buffer) throw new NotFoundException('原件文件已丢失');
+    return { buffer, fileName: file.fileName, mime };
+  }
+
+  /**
    * 上传并创建知识库文档。
    *
    * @param file multer 文件
@@ -234,5 +298,40 @@ export class KnowledgeService {
       params,
     );
     return rows[0] ?? null;
+  }
+
+  /**
+   * 找到文档原件：先过 ACL，再取 sys_file 记录与磁盘路径。
+   *
+   * @param id 文档 ID
+   * @param user 当前用户
+   */
+  private async resolveSource(id: string, user: AuthUser) {
+    const document = await this.findAccessible(id, user);
+    if (!document) throw new NotFoundException('文档不存在');
+    if (!document.file_id) {
+      throw new NotFoundException('该文档没有关联原件');
+    }
+    const rows: Array<{ mime: string; size: string }> =
+      await this.dataSource.query(
+        `SELECT mime, size FROM "sys_file" WHERE id = $1`,
+        [document.file_id],
+      );
+    if (!rows[0]) throw new NotFoundException('该文档没有关联原件');
+    const file = await this.files.downloadInfo(document.file_id);
+    const fileName = fixFileName(
+      file.fileName || basename(document.storage_path ?? ''),
+    );
+    const ext = extname(fileName).toLowerCase();
+    let kind: 'docx' | 'pdf' | 'text' = 'text';
+    if (ext === '.pdf') kind = 'pdf';
+    else if (ext === '.docx') kind = 'docx';
+    return {
+      document,
+      file: { fileName, path: file.path },
+      kind,
+      mime: rows[0].mime,
+      size: Number(rows[0].size ?? 0),
+    };
   }
 }

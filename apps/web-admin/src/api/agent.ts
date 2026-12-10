@@ -83,6 +83,15 @@ export namespace AgentApi {
     seq: number;
     tokenCount: number;
   };
+  /** 文档原件信息：文本类带正文，PDF 只带元信息，正文走 raw 接口 */
+  export type KnowledgeSource = {
+    fileName: string;
+    kind: 'docx' | 'pdf' | 'text';
+    mime: string;
+    size: number;
+    text: null | string;
+    version: number;
+  };
   export type KnowledgeHit = {
     chunkId: string;
     content: string;
@@ -292,6 +301,20 @@ export function getKnowledgeChunks(id: string) {
   return requestClient.get<AgentApi.KnowledgeChunk[]>(
     `/agent/knowledge/${id}/chunks`,
   );
+}
+
+/** 知识库文档原件信息 */
+export function getKnowledgeSource(id: string) {
+  return requestClient.get<AgentApi.KnowledgeSource>(
+    `/agent/knowledge/${id}/source`,
+  );
+}
+
+/** 知识库文档原件字节，用于 PDF 内嵌与下载 */
+export function getKnowledgeSourceBlob(id: string) {
+  return requestClient.get<Blob>(`/agent/knowledge/${id}/source/raw`, {
+    responseType: 'blob',
+  });
 }
 
 /** 知识库检索测试 */
