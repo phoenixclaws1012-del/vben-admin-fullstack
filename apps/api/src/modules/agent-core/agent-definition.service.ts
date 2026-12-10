@@ -332,6 +332,8 @@ export class AgentDefinitionService {
  * @param user 登录用户
  */
 export function canSee(scope: string, user: AuthUser): boolean {
+  // 超管不受可见范围限制：否则 role:admin / dept:x 这类范围会把 super 挡在外面。
+  if (user.roles?.includes('super')) return true;
   const tokens = String(scope ?? 'all')
     .split(',')
     .map((item) => item.trim())

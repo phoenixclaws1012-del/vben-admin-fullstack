@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { AgentDefinitionService } from './agent-definition.service';
+import { AgentDefinitionService, canSee } from './agent-definition.service';
 
 describe('agentDefinitionService', () => {
   let models: { findOne: jest.Mock };
@@ -155,5 +155,27 @@ describe('agentDefinitionService', () => {
     const result = await service.publish('def-1');
 
     expect(result.status).toBe('published');
+  });
+});
+
+describe('canSee', () => {
+  const user = (roles: string[], deptId?: string) => ({
+    deptId: deptId ?? null,
+    id: 'user-1',
+    name: '测试用户',
+    roles,
+    username: 'tester',
+  });
+
+  it('超管跨过角色与部门范围', () => {
+    expect(canSee('role:admin,role:analyst', user(['super']))).toBe(true);
+    expect(canSee('dept:dept-1', user(['super']))).toBe(true);
+  });
+
+  it('普通用户仍按角色与部门判断', () => {
+    expect(canSee('role:admin', user(['user']))).toBe(false);
+    expect(canSee('role:admin,role:analyst', user(['analyst']))).toBe(true);
+    expect(canSee('dept:dept-1', user(['user'], 'dept-1'))).toBe(true);
+    expect(canSee('all', user(['user']))).toBe(true);
   });
 });
