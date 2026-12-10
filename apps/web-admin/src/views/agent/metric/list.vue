@@ -24,6 +24,8 @@ import { message } from '#/utils/message';
 import { isHandledHttpError } from '#/utils/request-error';
 
 import { exportCsv } from '../shared/export-csv';
+import { MODAL_WIDTH } from '../shared/layout';
+import { ENABLED_META } from '../shared/status';
 
 /**
  * 指标目录。
@@ -86,6 +88,11 @@ const deleteSummary = computed(() => {
 
 const { hasAccessByCodes } = useAccess();
 const canEdit = computed(() => hasAccessByCodes(['Agent:Metric:Edit']));
+
+/** 启用 / 停用的文案与颜色统一走 shared/status.ts */
+function enabledMeta(status: number) {
+  return ENABLED_META[status === 1 ? 'enabled' : 'disabled'];
+}
 
 const statusOptions = [
   { label: '启用', value: 1 },
@@ -449,21 +456,23 @@ function onExport() {
           口径
           <Tooltip :title="EXPRESSION_HELP">
             <IconifyIcon
-              class="size-3.5 text-foreground/50"
+              class="size-3.5 text-muted-foreground"
               icon="lucide:help-circle"
             />
           </Tooltip>
         </span>
       </template>
       <template #expression="{ row }">
-        <span class="font-mono text-xs">{{ row.expression }}</span>
+        <span class="break-all font-mono text-xs text-muted-foreground">{{
+          row.expression
+        }}</span>
       </template>
       <template #dimensionsHeader>
         <span class="inline-flex items-center gap-1">
           维度
           <Tooltip :title="DIMENSIONS_HELP">
             <IconifyIcon
-              class="size-3.5 text-foreground/50"
+              class="size-3.5 text-muted-foreground"
               icon="lucide:help-circle"
             />
           </Tooltip>
@@ -482,8 +491,8 @@ function onExport() {
           :disabled="toggling.has(row.id)"
           @change="(checked) => onToggle(row, checked ? 1 : 0)"
         />
-        <Tag v-else :color="row.status === 1 ? 'green' : 'default'">
-          {{ row.status === 1 ? '启用' : '停用' }}
+        <Tag v-else :color="enabledMeta(row.status).tag">
+          {{ enabledMeta(row.status).label }}
         </Tag>
       </template>
       <template #action="{ row }">
@@ -507,14 +516,14 @@ function onExport() {
       </template>
     </Grid>
 
-    <Modal class="w-[680px]" :title="editing ? '编辑指标' : '新增指标'">
+    <Modal :class="MODAL_WIDTH.lg" :title="editing ? '编辑指标' : '新增指标'">
       <Form class="mx-4" />
     </Modal>
 
-    <DeleteModal class="w-[420px]" title="删除指标">
+    <DeleteModal :class="MODAL_WIDTH.sm" title="删除指标">
       <div class="space-y-2 text-sm">
         <p>{{ deleteSummary }}</p>
-        <p class="text-foreground/60">
+        <p class="text-muted-foreground">
           取数表：{{ deleteTarget?.sourceTable }}；数据范围：{{
             SCOPE_TAG_LABELS[deleteTarget?.scopeTag ?? 'none']
           }}
