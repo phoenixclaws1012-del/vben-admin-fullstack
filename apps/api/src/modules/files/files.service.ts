@@ -108,6 +108,15 @@ export class FilesService {
     };
   }
 
+  /**
+   * 按对外访问地址找文件元信息。
+   *
+   * @param url `/uploads/...` 地址
+   */
+  async findByUrl(url: string) {
+    return this.repo.findOne({ where: { url } });
+  }
+
   /** 分页查询文件 */
   async list(query: FileListQueryDto) {
     const page = Math.max(1, firstInt(query.page, 1));

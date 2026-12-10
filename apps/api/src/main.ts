@@ -1,5 +1,3 @@
-import { join } from 'node:path';
-
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory, Reflector } from '@nestjs/core';
@@ -10,9 +8,17 @@ import helmet from 'helmet';
 
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { ResponseInterceptor } from './common/response';
+import { JwtAuthGuard } from './modules/auth/auth.guard';
 import { DataScopeService } from './modules/data-scope/data-scope.service';
 import { ScopedListInterceptor } from './modules/data-scope/scoped-list.interceptor';
-import { ResponseInterceptor } from './common/response';
+import { FileStorageService } from './modules/files/file-storage.service';
+import { FilesService } from './modules/files/files.service';
+import {
+  createUploadAccessHandler,
+  uploadAccessDeps,
+} from './modules/files/upload-access.handler';
+import { KnowledgeService } from './modules/knowledge/knowledge.service';
 
 import 'reflect-metadata';
 
@@ -84,7 +90,23 @@ async function bootstrap() {
     exposedHeaders: ['*'],
   });
   app.useBodyParser('json', { limit: '10mb' });
-  app.useStaticAssets(join(process.cwd(), 'uploads'), { prefix: '/uploads/' });
+  // 上传目录不再裸挂静态目录：文件 URL 只是标识，下载要走鉴权出口。
+  // 头像保持匿名可读（<img> 带不了请求头），知识库文件再过一遍文档 ACL。
+  const guard = app.get(JwtAuthGuard);
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .get(
+      '/uploads/*splat',
+      createUploadAccessHandler(
+        uploadAccessDeps({
+          authenticate: (token) => guard.resolveUser(token),
+          files: app.get(FilesService),
+          knowledge: app.get(KnowledgeService),
+          storage: app.get(FileStorageService),
+        }),
+      ),
+    );
 
   app.useGlobalPipes(
     new ValidationPipe({

@@ -5,6 +5,7 @@ import { basename, extname } from 'node:path';
 
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -50,6 +51,28 @@ export class KnowledgeService {
     private readonly ingest: KnowledgeIngestService,
     private readonly parser: KnowledgeParserService,
   ) {}
+
+  /**
+   * 校验用户能否读取某个文件对应的知识文档。
+   *
+   * 同一个文件可能被多篇文档引用（复制、重切），任一可读即放行。
+   * 供 `/uploads/**` 的受控出口复用同一套 ACL，避免绕过文档权限裸链下载。
+   *
+   * @param fileId sys_file 主键
+   * @param user 当前用户
+   */
+  async assertFileReadable(fileId: string, user: AuthUser) {
+    const clause = await this.acl.buildClause(user);
+    const params = [...clause.params, fileId];
+    const rows = await this.dataSource.query(
+      `SELECT 1 FROM "kb_document" d
+       WHERE d.deleted_at IS NULL AND d.file_id = $${params.length}
+         AND ${clause.sql}
+       LIMIT 1`,
+      params,
+    );
+    if (rows.length === 0) throw new ForbiddenException('无权访问该文件');
+  }
 
   /**
    * 文档切片列表，用于页面内预览原文。

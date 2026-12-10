@@ -287,6 +287,20 @@ P95 ≤ 800ms 的门槛在 50 并发下仍有余量，远高于内网单人使�
 
 未做：超时用例、端到端统计工具选对率；扫描件 OCR 仍未接。
 
+#### 上传目录收口（2026-12-10）
+
+`/uploads/**` 原来是 `useStaticAssets` 直出的裸目录，拿到 url 就能下载，绕过了知识库 ACL——知道文件名的人可以读走本无权限的文档，等于把 ACL 白写了。
+
+改成受控出口：`main.ts` 删掉静态目录，挂 `GET /uploads/*splat` 到 `createUploadAccessHandler`，逐个请求判断。
+
+- 校验顺序：路径正则 → 查 `sys_file` → 鉴权（`Authorization: Bearer` 或 `?token=`）→ 读权限。
+- `biz_type = avatar` 匿名可读（`<img>` 带不了请求头，且 `Cache-Control: public, max-age=86400`）；其余一律要 token。
+- 知识库文件再过 `assertFileReadable`：该文件关联的任一 `kb_document` 对当前用户可读即放行，否则 404。
+- 越权与不存在统一返回 404，不暴露文件是否存在；路径 `..`、编码后的 `%2e%2e%2f`、层级不符直接 404。
+- 响应头：`Cache-Control: private, no-store`、`X-Content-Type-Options: nosniff`，只有图片和 PDF 走 inline，其余 `attachment`。
+
+验证：`upload-access.handler.spec.ts` 8 条用例覆盖上述分支；端到端在真实服务上确认——裸链 401、带 header token 200、带 `?token=` 200、坏 token 401、越界路径 404、不存在的文件 404。前端「下载原件」本来就走 `getKnowledgeSourceBlob` 的带鉴权接口，不受影响；需要前端配合的只有富文本里内嵌的 `/uploads` 图片，届时拼 `?token=`。
+
 ## 3. P3 触发条件
 
 只有满足以下任一条件才进入 P3：

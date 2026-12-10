@@ -54,6 +54,41 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Unauthorized Exception');
     }
 
+    const { user, sid } = await this.resolveUser(token);
+
+    // 初始密码未修改前，只允许访问改密、登出、权限码和当前用户信息
+    if (
+      user.mustChangePassword &&
+      !this.isAllowedBeforePasswordChange(request)
+    ) {
+      throw new ForbiddenException('请先修改初始密码');
+    }
+
+    request.user = {
+      id: user.id,
+      deptId: user.deptId,
+      username: user.username,
+      name: user.name,
+      roles: user.roles ?? [],
+      homePath: user.homePath,
+      mustChangePassword: user.mustChangePassword,
+      sid,
+    };
+    return true;
+  }
+
+  /**
+   * 按 token 还原登录用户。
+   *
+   * 登录守卫和「需要鉴权的静态资源」共用同一套校验：
+   * JWT 签名 → Redis 会话（强制下线、空闲超时）→ 用户状态。
+   * 这里不做「首次登录必须改密」的拦截，那个限制只属于业务接口。
+   *
+   * @param token access token
+   */
+  async resolveUser(token: string) {
+    if (!token) throw new UnauthorizedException('Unauthorized Exception');
+
     let payload: any;
     try {
       payload = await this.jwt.verifyAsync(token, {
@@ -74,26 +109,7 @@ export class JwtAuthGuard implements CanActivate {
     if (!user || user.status !== 1) {
       throw new UnauthorizedException('Unauthorized Exception');
     }
-
-    // 初始密码未修改前，只允许访问改密、登出、权限码和当前用户信息
-    if (
-      user.mustChangePassword &&
-      !this.isAllowedBeforePasswordChange(request)
-    ) {
-      throw new ForbiddenException('请先修改初始密码');
-    }
-
-    request.user = {
-      id: user.id,
-      deptId: user.deptId,
-      username: user.username,
-      name: user.name,
-      roles: user.roles ?? [],
-      homePath: user.homePath,
-      mustChangePassword: user.mustChangePassword,
-      sid: payload.sid,
-    };
-    return true;
+    return { sid: payload.sid as string, user };
   }
 
   /**
