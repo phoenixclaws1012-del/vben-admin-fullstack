@@ -9,7 +9,7 @@ import { useAccess } from '@vben/access';
 import { Page, useVbenForm, useVbenModal } from '@vben/common-ui';
 import { IconifyIcon, Plus } from '@vben/icons';
 
-import { Button, Switch, Tag, Tooltip } from 'antdv-next';
+import { Alert, Button, Switch, Tag, Tooltip } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -26,6 +26,7 @@ import { isHandledHttpError } from '#/utils/request-error';
 import { exportCsv } from '../shared/export-csv';
 import { MODAL_WIDTH } from '../shared/layout';
 import { ENABLED_META } from '../shared/status';
+import PreviewDrawer from './components/preview-drawer.vue';
 
 /**
  * 指标目录。
@@ -78,6 +79,18 @@ const editing = ref<AgentApi.Metric | null>(null);
 const deleteTarget = ref<AgentApi.Metric | null>(null);
 /** 正在切换启停的指标 id，防止连点 */
 const toggling = ref<Set<string>>(new Set());
+/** 保存期校验未通过的问题列表（后端 422 details.issues） */
+const formIssues = ref<{ field: string; message: string }[]>([]);
+/** 试算抽屉实例 */
+const previewDrawer = ref<InstanceType<typeof PreviewDrawer> | null>(null);
+
+/** 校验字段到中文标签的映射 */
+const FIELD_LABELS: Record<string, string> = {
+  dimensions: '维度',
+  expression: '聚合表达式',
+  sourceTable: '取数表',
+  timeField: '时间字段',
+};
 
 /** 删除确认弹窗的正文，避免模板换行把中文文案拆出空格 */
 const deleteSummary = computed(() => {
@@ -137,7 +150,7 @@ const columns = [
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 140,
+    width: 210,
   },
 ];
 
@@ -305,6 +318,7 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Metric | null>({
       unit: values.unit.trim(),
     };
     modalApi.lock();
+    formIssues.value = [];
     try {
       await (editing.value
         ? updateMetric(editing.value.id, payload)
@@ -312,6 +326,13 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Metric | null>({
       message.success('已保存');
       modalApi.close();
       gridApi.query();
+    } catch (error) {
+      // 校验不通过：保留弹窗与已填表单，展示后端返回的逐项问题；
+      // HTTP 错误的全局提示已由请求拦截器弹出，这里只补 issues 明细
+      formIssues.value = readIssues(error);
+      if (!isHandledHttpError(error)) {
+        message.error('保存失败，请稍后重试');
+      }
     } finally {
       modalApi.lock(false);
     }
@@ -320,6 +341,7 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Metric | null>({
     if (!isOpen) return;
     const data = modalApi.getData();
     editing.value = data ?? null;
+    formIssues.value = [];
     formApi.updateSchema([
       {
         componentProps: {
@@ -387,6 +409,28 @@ function onEdit(row: AgentApi.Metric) {
 
 function onDelete(row: AgentApi.Metric) {
   deleteModalApi.setData(row).open();
+}
+
+function onPreview(row: AgentApi.Metric) {
+  previewDrawer.value?.show(row);
+}
+
+/** 从 422 响应里取 `details.issues`，非该结构时返回空数组 */
+function readIssues(error: unknown): { field: string; message: string }[] {
+  const data = (
+    error as {
+      response?: { data?: { details?: { issues?: unknown } } };
+    }
+  )?.response?.data;
+  const issues = data?.details?.issues;
+  if (!Array.isArray(issues)) return [];
+  return issues.filter(
+    (item): item is { field: string; message: string } =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as { field?: unknown }).field === 'string' &&
+      typeof (item as { message?: unknown }).message === 'string',
+  );
 }
 
 /** 列表内直接启停：成功才落盘，失败回滚原状态并提示错误 */
@@ -500,6 +544,14 @@ function onExport() {
           size="small"
           type="link"
           v-access:code="'Agent:Metric:Edit'"
+          @click="onPreview(row)"
+        >
+          试算
+        </Button>
+        <Button
+          size="small"
+          type="link"
+          v-access:code="'Agent:Metric:Edit'"
           @click="onEdit(row)"
         >
           编辑
@@ -517,8 +569,23 @@ function onExport() {
     </Grid>
 
     <Modal :class="MODAL_WIDTH.lg" :title="editing ? '编辑指标' : '新增指标'">
+      <Alert
+        v-if="formIssues.length"
+        class="mx-4 mb-2"
+        show-icon
+        type="error"
+        message="指标配置未通过校验，请检查下列字段"
+      >
+        <ul class="list-disc pl-5">
+          <li v-for="issue in formIssues" :key="issue.field">
+            {{ FIELD_LABELS[issue.field] ?? issue.field }}：{{ issue.message }}
+          </li>
+        </ul>
+      </Alert>
       <Form class="mx-4" />
     </Modal>
+
+    <PreviewDrawer ref="previewDrawer" />
 
     <DeleteModal :class="MODAL_WIDTH.sm" title="删除指标">
       <div class="space-y-2 text-sm">

@@ -7,6 +7,8 @@ import { DataScopeModule } from '../data-scope/data-scope.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { MenuModule } from '../menu/menu.module';
 import { MetricCatalogService } from './metric-catalog.service';
+import { MetricPreviewService } from './metric-preview.service';
+import { MetricValidationService } from './metric-validation.service';
 import { ReadonlyQueryService } from './readonly-query.service';
 import { ToolRegistryService } from './tool-registry.service';
 import { ClarifyTool } from './tools/clarify.tool';
@@ -22,7 +24,13 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
  * 工具不含 Agent 业务，只依赖「运行上下文」，可被任意 Agent 复用。
  */
 @Module({
-  exports: [MetricCatalogService, ReadonlyQueryService, ToolRegistryService],
+  exports: [
+    MetricCatalogService,
+    MetricPreviewService,
+    MetricValidationService,
+    ReadonlyQueryService,
+    ToolRegistryService,
+  ],
   imports: [
     TypeOrmModule.forFeature([AgentToolEntity, MetricDefinitionEntity]),
     DataScopeModule,
@@ -33,6 +41,8 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
     ClarifyTool,
     DescribeMetricTool,
     MetricCatalogService,
+    MetricPreviewService,
+    MetricValidationService,
     QueryMetricTool,
     ReadonlyQueryService,
     RenderChartTool,

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+import { MetricValidationService } from './metric-validation.service';
 
 /** 候选指标 */
 export interface MetricCandidate {
@@ -23,6 +24,7 @@ export class MetricCatalogService {
   constructor(
     @InjectRepository(MetricDefinitionEntity)
     private readonly repo: Repository<MetricDefinitionEntity>,
+    private readonly validation: MetricValidationService,
   ) {}
 
   /**
@@ -89,6 +91,8 @@ export class MetricCatalogService {
   async upsert(
     input: Partial<MetricDefinitionEntity> & { key: string },
   ): Promise<MetricDefinitionEntity> {
+    // 保存期校验：白名单 + 库内表/列存在性；不通过直接抛 422，不落库
+    await this.validation.validate(input);
     const existing = await this.repo.findOne({ where: { key: input.key } });
     if (existing) {
       Object.assign(existing, input);

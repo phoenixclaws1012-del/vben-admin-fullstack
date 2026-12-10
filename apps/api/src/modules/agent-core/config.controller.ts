@@ -1,3 +1,7 @@
+import type { AgentMetricPreviewInput } from '@vben/contracts';
+
+import type { AuthUser } from '../../common/current-user.decorator';
+
 import {
   Body,
   Controller,
@@ -10,8 +14,10 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { CurrentUser } from '../../common/current-user.decorator';
 import { GlobalList, Permissions } from '../../common/decorators';
 import { MetricCatalogService } from '../agent-tools/metric-catalog.service';
+import { MetricPreviewService } from '../agent-tools/metric-preview.service';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { AgentConfigService } from './agent-config.service';
 import { AgentDefinitionService } from './agent-definition.service';
@@ -40,6 +46,7 @@ export class AgentConfigController {
     private readonly definitions: AgentDefinitionService,
     private readonly configService: AgentConfigService,
     private readonly metrics: MetricCatalogService,
+    private readonly metricPreview: MetricPreviewService,
   ) {}
 
   /** 新增 Agent 定义 */
@@ -133,6 +140,18 @@ export class AgentConfigController {
   @Permissions('Agent:Tool:List')
   async listTools() {
     return this.configService.listTools();
+  }
+
+  /** 指标试算：上线前用只读池跑一次，SQL 由指标定义拼出，不接收用户 SQL */
+  @ApiOperation({ summary: '指标试算' })
+  @Permissions('Agent:Metric:Edit')
+  @Post('metric/:id/test')
+  async previewMetric(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() body: AgentMetricPreviewInput,
+  ) {
+    return this.metricPreview.preview(id, user, body);
   }
 
   /** 发布指定版本 */

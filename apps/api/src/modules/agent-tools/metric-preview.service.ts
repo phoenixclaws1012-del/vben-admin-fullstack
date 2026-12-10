@@ -1,0 +1,182 @@
+import type {
+  AgentMetricPreviewInput,
+  AgentMetricPreviewResult,
+} from '@vben/contracts';
+
+import type { AuthUser } from '../../common/current-user.decorator';
+
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+  RequestTimeoutException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+import { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+import { DataScopeService } from '../data-scope/data-scope.service';
+import { buildMetricSql } from './metric-query.builder';
+import { ReadonlyQueryService } from './readonly-query.service';
+
+/** 试算最多返回行数 */
+const PREVIEW_LIMIT = 20;
+
+/** 试算单次语句超时（毫秒） */
+const PREVIEW_TIMEOUT_MS = 3000;
+
+/** 默认时区（与工具试运行一致，按自然日过滤） */
+const DEFAULT_TIME_ZONE = 'Asia/Shanghai';
+
+/** YYYY-MM-DD */
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * 指标上线前试算。
+ *
+ * 只接受指标 id、日期范围与可选分组维度；SQL 完全由库里的指标定义经
+ * `buildMetricSql` 拼出，接口层不接收也不拼接任何用户 SQL。只读池执行，
+ * 单次 3 秒超时；错误只返回稳定文案，不透出堆栈、SQL 原文、连接串或库名。
+ */
+@Injectable()
+export class MetricPreviewService {
+  private readonly logger = new Logger(MetricPreviewService.name);
+
+  constructor(
+    @InjectRepository(MetricDefinitionEntity)
+    private readonly repo: Repository<MetricDefinitionEntity>,
+    private readonly dataScope: DataScopeService,
+    private readonly readonlyQuery: ReadonlyQueryService,
+  ) {}
+
+  /**
+   * 把 pg 错误码映射成稳定的 HTTP 异常；其它错误统一兜底文案，
+   * 不携带堆栈、SQL 原文、连接串或库名。
+   *
+   * @param error 只读池抛出的错误
+   */
+  mapQueryError(error: unknown): HttpException {
+    const code = pgErrorCode(error);
+    switch (code) {
+      case '42P01': {
+        return new UnprocessableEntityException('数据表不存在');
+      }
+      case '42703': {
+        return new UnprocessableEntityException('字段不存在');
+      }
+      case '57014': {
+        return new RequestTimeoutException('查询超时（3 秒）');
+      }
+      case '42501': {
+        return new ForbiddenException('无查询权限');
+      }
+      default: {
+        this.logger.warn(`指标试算失败：${code || 'unknown'}`);
+        return new InternalServerErrorException('试算失败，请检查指标配置');
+      }
+    }
+  }
+
+  /**
+   * 按指标 id 试算一次。
+   *
+   * @param id 指标主键
+   * @param user 当前登录用户（用于数据范围）
+   * @param input 日期范围与可选维度
+   */
+  async preview(
+    id: string,
+    user: AuthUser,
+    input: AgentMetricPreviewInput,
+  ): Promise<AgentMetricPreviewResult> {
+    const from = String(input.from ?? '');
+    const to = String(input.to ?? '');
+    if (!isValidDateText(from) || !isValidDateText(to)) {
+      throw new BadRequestException('日期格式不正确，应为 YYYY-MM-DD');
+    }
+    if (from > to) {
+      throw new BadRequestException('起始日期不能晚于结束日期');
+    }
+
+    const metric = await this.repo.findOne({ where: { id } });
+    if (!metric) throw new NotFoundException('指标不存在');
+
+    const dimension = String(input.dimension ?? '').trim();
+    if (dimension && !(metric.dimensions ?? []).includes(dimension)) {
+      throw new BadRequestException(`维度 ${dimension} 不属于该指标`);
+    }
+
+    const scope = await this.dataScope.resolve(user);
+
+    let built;
+    try {
+      built = buildMetricSql({
+        dimension: dimension || undefined,
+        from,
+        limit: PREVIEW_LIMIT,
+        metric,
+        scope,
+        timeZone: DEFAULT_TIME_ZONE,
+        to,
+      });
+    } catch (error) {
+      // 白名单不合法：表 / 表达式 / 时间字段，复用 assert 抛出的文案
+      throw new UnprocessableEntityException(describeSafely(error));
+    }
+
+    // 最后一道闸：只允许 SELECT，拒绝任何分号（builder 已保证，这里兜底）
+    const normalized = built.sql.trim();
+    if (!/^select\b/i.test(normalized) || built.sql.includes(';')) {
+      this.logger.error('指标试算 SQL 构造异常');
+      throw new InternalServerErrorException('指标查询构造异常');
+    }
+
+    let result;
+    try {
+      result = await this.readonlyQuery.queryWithColumns<
+        Record<string, unknown>
+      >(built.sql, built.params, PREVIEW_TIMEOUT_MS);
+    } catch (error) {
+      throw this.mapQueryError(error);
+    }
+
+    return {
+      columns: result.columns,
+      rows: result.rows,
+      rowCount: result.rows.length,
+    };
+  }
+}
+
+/** 读取 pg 错误码（兼容 pg 原生错误与驱动包装） */
+function pgErrorCode(error: unknown): string {
+  const record = error as {
+    code?: string;
+    driverError?: { code?: string };
+  };
+  return String(record?.code ?? record?.driverError?.code ?? '');
+}
+
+/** 白名单断言失败的人话文案兜底 */
+function describeSafely(error: unknown): string {
+  const message = error instanceof Error ? error.message : '';
+  return message || '指标配置不合法';
+}
+
+/** 严格校验 YYYY-MM-DD，拒绝非法日历日期（如 2026-13-99） */
+function isValidDateText(text: string): boolean {
+  const match = DATE_RE.exec(text);
+  if (!match) return false;
+  const [, year, month, day] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  return (
+    date.getFullYear() === Number(year) &&
+    date.getMonth() === Number(month) - 1 &&
+    date.getDate() === Number(day)
+  );
+}
