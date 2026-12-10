@@ -263,3 +263,4 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
   - 未登录 `DELETE /api/agent/model/:id` 401，`admin` 调用 403（权限码生效），删除成功与 422 引用保护由 315 条后端测试覆盖；
   - 首页与 6 个 Agent 管理路由均 200，5 分钟内 API 零错误。
 - **遗留**：`admin` 角色看不到模型删除入口；需要时由超管操作，或显式把 `2180403` 加入 admin 权限数组。本次未改线上账号口令，冒烟用的临时重置已还原。
+- **23:55 热修**：`vben-2c2g-20261210-agent-admin-r2` 修复超管被 `permissionScope=role:admin` 挡住、`/api/agent/chat` 返回 500「没有可用的 Agent」。`canSee` 对 `super` 直接放行，补 2 条单测，API 54 suites / 317 tests 通过。线上用 `vben/super` 实测 chat 200，命中 `statistics`，调用 `search_knowledge` 并按《运维值班手册》回答「30 分钟内 P0 可回滚」。
