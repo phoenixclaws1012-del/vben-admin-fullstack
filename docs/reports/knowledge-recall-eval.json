@@ -1,0 +1,232 @@
+{
+  "cases": 25,
+  "generatedAt": "2026-12-10T10:31:35.240Z",
+  "minVectorScore": 0.55,
+  "mrr": 1,
+  "negativeAccuracy": 1,
+  "recallAt1": 1,
+  "recallAt3": 1,
+  "recallAt5": 1,
+  "results": [
+    {
+      "hitRank": 1,
+      "id": "leave-annual-days",
+      "negative": false,
+      "passed": true,
+      "question": "公司年假有几天？",
+      "topDocs": ["员工请假制度", "员工请假制度", "员工请假制度"]
+    },
+    {
+      "hitRank": 1,
+      "id": "leave-annual-carry",
+      "negative": false,
+      "passed": true,
+      "question": "没休完的年假能不能结转到明年？",
+      "topDocs": ["员工请假制度"]
+    },
+    {
+      "hitRank": 1,
+      "id": "leave-sick-proof",
+      "negative": false,
+      "passed": true,
+      "question": "请病假需要什么证明材料？",
+      "topDocs": [
+        "员工请假制度",
+        "新员工入职指引",
+        "员工请假制度",
+        "员工请假制度"
+      ]
+    },
+    {
+      "hitRank": 1,
+      "id": "leave-process",
+      "negative": false,
+      "passed": true,
+      "question": "请假超过 3 天由谁审批？",
+      "topDocs": [
+        "员工请假制度",
+        "差旅报销制度",
+        "差旅报销制度",
+        "员工请假制度",
+        "采购管理制度"
+      ]
+    },
+    {
+      "hitRank": 1,
+      "id": "expense-deadline",
+      "negative": false,
+      "passed": true,
+      "question": "报销单要在多少天内提交？",
+      "topDocs": ["差旅报销制度", "采购管理制度"]
+    },
+    {
+      "hitRank": 1,
+      "id": "expense-approval",
+      "negative": false,
+      "passed": true,
+      "question": "单笔报销超过 5000 元需要谁审批？",
+      "topDocs": [
+        "差旅报销制度",
+        "差旅报销制度",
+        "差旅报销制度",
+        "采购管理制度",
+        "差旅报销制度"
+      ]
+    },
+    {
+      "hitRank": 1,
+      "id": "expense-hotel",
+      "negative": false,
+      "passed": true,
+      "question": "一线城市出差住宿标准是多少？",
+      "topDocs": ["差旅报销制度", "差旅报销制度"]
+    },
+    {
+      "hitRank": 1,
+      "id": "expense-allowance",
+      "negative": false,
+      "passed": true,
+      "question": "出差每天的伙食补贴多少钱？",
+      "topDocs": ["差旅报销制度"]
+    },
+    {
+      "hitRank": 1,
+      "id": "purchase-bidding",
+      "negative": false,
+      "passed": true,
+      "question": "多大金额的采购必须公开招标？",
+      "topDocs": ["采购管理制度", "采购管理制度", "采购管理制度"]
+    },
+    {
+      "hitRank": 1,
+      "id": "purchase-quote",
+      "negative": false,
+      "passed": true,
+      "question": "采购比价需要几家供应商报价？",
+      "topDocs": ["采购管理制度"]
+    },
+    {
+      "hitRank": 1,
+      "id": "purchase-prepay",
+      "negative": false,
+      "passed": true,
+      "question": "采购合同预付款比例上限是多少？",
+      "topDocs": ["采购管理制度", "采购管理制度"]
+    },
+    {
+      "hitRank": 1,
+      "id": "purchase-account-period",
+      "negative": false,
+      "passed": true,
+      "question": "采购付款账期默认多久？",
+      "topDocs": ["采购管理制度", "差旅报销制度"]
+    },
+    {
+      "hitRank": 1,
+      "id": "security-password",
+      "negative": false,
+      "passed": true,
+      "question": "系统账号密码有什么要求？",
+      "topDocs": ["信息安全规范"]
+    },
+    {
+      "hitRank": 1,
+      "id": "security-data-level",
+      "negative": false,
+      "passed": true,
+      "question": "客户名单属于什么级别的数据？",
+      "topDocs": ["信息安全规范"]
+    },
+    {
+      "hitRank": 1,
+      "id": "security-report",
+      "negative": false,
+      "passed": true,
+      "question": "发现数据泄露后要多久上报？",
+      "topDocs": ["信息安全规范"]
+    },
+    {
+      "hitRank": 1,
+      "id": "security-lock",
+      "negative": false,
+      "passed": true,
+      "question": "办公电脑锁屏时间要求是多少？",
+      "topDocs": ["信息安全规范"]
+    },
+    {
+      "hitRank": 1,
+      "id": "onboard-probation",
+      "negative": false,
+      "passed": true,
+      "question": "试用期多长时间，工资怎么算？",
+      "topDocs": ["新员工入职指引"]
+    },
+    {
+      "hitRank": 1,
+      "id": "onboard-materials",
+      "negative": false,
+      "passed": true,
+      "question": "入职报到要带哪些材料？",
+      "topDocs": ["新员工入职指引"]
+    },
+    {
+      "hitRank": 1,
+      "id": "ops-release-window",
+      "negative": false,
+      "passed": true,
+      "question": "生产环境什么时候可以发布？",
+      "topDocs": ["服务器运维手册"]
+    },
+    {
+      "hitRank": 1,
+      "id": "ops-backup",
+      "negative": false,
+      "passed": true,
+      "question": "数据库备份保留多久？",
+      "topDocs": ["服务器运维手册"]
+    },
+    {
+      "hitRank": 1,
+      "id": "ops-alert",
+      "negative": false,
+      "passed": true,
+      "question": "接口错误率到多少会触发告警？",
+      "topDocs": ["服务器运维手册"]
+    },
+    {
+      "hitRank": 1,
+      "id": "ops-change",
+      "negative": false,
+      "passed": true,
+      "question": "生产变更能不能直接改配置？",
+      "topDocs": ["服务器运维手册"]
+    },
+    {
+      "hitRank": 0,
+      "id": "negative-stock",
+      "negative": true,
+      "passed": true,
+      "question": "公司股票代码是多少？",
+      "topDocs": []
+    },
+    {
+      "hitRank": 0,
+      "id": "negative-canteen",
+      "negative": true,
+      "passed": true,
+      "question": "食堂今天中午吃什么菜？",
+      "topDocs": []
+    },
+    {
+      "hitRank": 0,
+      "id": "negative-salary",
+      "negative": true,
+      "passed": true,
+      "question": "研发总监的月薪是多少？",
+      "topDocs": []
+    }
+  ],
+  "aclHiddenHits": 0,
+  "aclPassed": true,
+  "aclVisibleHits": 3
+}

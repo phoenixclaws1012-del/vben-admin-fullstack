@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "description": "知识库召回评测集：问题 → 期望文档 + 关键片段。用例修改后重新跑 knowledge:recall-eval 即可。",
+  "cases": [
+    {
+      "id": "leave-annual-days",
+      "question": "公司年假有几天？",
+      "doc": "员工请假制度",
+      "contains": ["5 天"]
+    },
+    {
+      "id": "leave-annual-carry",
+      "question": "没休完的年假能不能结转到明年？",
+      "doc": "员工请假制度",
+      "contains": ["结转"]
+    },
+    {
+      "id": "leave-sick-proof",
+      "question": "请病假需要什么证明材料？",
+      "doc": "员工请假制度",
+      "contains": ["病假证明"]
+    },
+    {
+      "id": "leave-process",
+      "question": "请假超过 3 天由谁审批？",
+      "doc": "员工请假制度",
+      "contains": ["部门负责人"]
+    },
+    {
+      "id": "expense-deadline",
+      "question": "报销单要在多少天内提交？",
+      "doc": "差旅报销制度",
+      "contains": ["7 个工作日"]
+    },
+    {
+      "id": "expense-approval",
+      "question": "单笔报销超过 5000 元需要谁审批？",
+      "doc": "差旅报销制度",
+      "contains": ["财务负责人"]
+    },
+    {
+      "id": "expense-hotel",
+      "question": "一线城市出差住宿标准是多少？",
+      "doc": "差旅报销制度",
+      "contains": ["600"]
+    },
+    {
+      "id": "expense-allowance",
+      "question": "出差每天的伙食补贴多少钱？",
+      "doc": "差旅报销制度",
+      "contains": ["100 元"]
+    },
+    {
+      "id": "purchase-bidding",
+      "question": "多大金额的采购必须公开招标？",
+      "doc": "采购管理制度",
+      "contains": ["50000"]
+    },
+    {
+      "id": "purchase-quote",
+      "question": "采购比价需要几家供应商报价？",
+      "doc": "采购管理制度",
+      "contains": ["三家"]
+    },
+    {
+      "id": "purchase-prepay",
+      "question": "采购合同预付款比例上限是多少？",
+      "doc": "采购管理制度",
+      "contains": ["30%"]
+    },
+    {
+      "id": "purchase-account-period",
+      "question": "采购付款账期默认多久？",
+      "doc": "采购管理制度",
+      "contains": ["30 天"]
+    },
+    {
+      "id": "security-password",
+      "question": "系统账号密码有什么要求？",
+      "doc": "信息安全规范",
+      "contains": ["12 位"]
+    },
+    {
+      "id": "security-data-level",
+      "question": "客户名单属于什么级别的数据？",
+      "doc": "信息安全规范",
+      "contains": ["机密"]
+    },
+    {
+      "id": "security-report",
+      "question": "发现数据泄露后要多久上报？",
+      "doc": "信息安全规范",
+      "contains": ["1 小时"]
+    },
+    {
+      "id": "security-lock",
+      "question": "办公电脑锁屏时间要求是多少？",
+      "doc": "信息安全规范",
+      "contains": ["5 分钟"]
+    },
+    {
+      "id": "onboard-probation",
+      "question": "试用期多长时间，工资怎么算？",
+      "doc": "新员工入职指引",
+      "contains": ["6 个月"]
+    },
+    {
+      "id": "onboard-materials",
+      "question": "入职报到要带哪些材料？",
+      "doc": "新员工入职指引",
+      "contains": ["离职证明"]
+    },
+    {
+      "id": "ops-release-window",
+      "question": "生产环境什么时候可以发布？",
+      "doc": "服务器运维手册",
+      "contains": ["20:00"]
+    },
+    {
+      "id": "ops-backup",
+      "question": "数据库备份保留多久？",
+      "doc": "服务器运维手册",
+      "contains": ["14 天"]
+    },
+    {
+      "id": "ops-alert",
+      "question": "接口错误率到多少会触发告警？",
+      "doc": "服务器运维手册",
+      "contains": ["1%"]
+    },
+    {
+      "id": "ops-change",
+      "question": "生产变更能不能直接改配置？",
+      "doc": "服务器运维手册",
+      "contains": ["禁止直接登录"]
+    },
+    {
+      "id": "negative-stock",
+      "question": "公司股票代码是多少？",
+      "negative": true
+    },
+    {
+      "id": "negative-canteen",
+      "question": "食堂今天中午吃什么菜？",
+      "negative": true
+    },
+    {
+      "id": "negative-salary",
+      "question": "研发总监的月薪是多少？",
+      "negative": true
+    }
+  ],
+  "acl": {
+    "doc": "跨部门-招标底价.md",
+    "aclScope": "dept:11111111-1111-4111-8111-111111111103",
+    "question": "上次园区网络改造项目的招标底价是多少？",
+    "visibleUser": "admin",
+    "hiddenUser": "e2e_rx_ok_776185"
+  }
+}
