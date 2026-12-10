@@ -398,6 +398,13 @@ function onProvidersChanged() {
           <VbenDescriptionsItem label="模型条数">
             {{ testResult.modelCount }}
           </VbenDescriptionsItem>
+          <VbenDescriptionsItem label="探测方式">
+            {{
+              testResult.mode === 'chat'
+                ? '最小对话探测（/models 不可用）'
+                : '模型列表（/models）'
+            }}
+          </VbenDescriptionsItem>
           <VbenDescriptionsItem
             v-if="!testResult.ok && testResult.error"
             label="错误文案"
