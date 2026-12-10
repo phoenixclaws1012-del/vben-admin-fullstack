@@ -1,0 +1,92 @@
+import { BadRequestException } from '@nestjs/common';
+
+import { AgentDefinitionService } from './agent-definition.service';
+
+describe('agentDefinitionService', () => {
+  let models: { findOne: jest.Mock };
+  let repo: {
+    create: jest.Mock;
+    findOne: jest.Mock;
+    maximum: jest.Mock;
+    save: jest.Mock;
+  };
+  let service: AgentDefinitionService;
+  let tools: { find: jest.Mock };
+
+  const base = {
+    description: '统计问题',
+    fallbackModel: null,
+    id: 'def-1',
+    key: 'statistics',
+    knowledgeDomains: [],
+    maxSteps: 5,
+    model: 'standard-chat',
+    name: '统计助手',
+    permissionScope: 'all',
+    routingKeywords: ['指标'],
+    status: 'published',
+    systemPrompt: '只回答指标问题',
+    timeoutMs: 90_000,
+    tokenBudget: 8000,
+    toolKeys: [],
+    version: 2,
+  };
+
+  beforeEach(() => {
+    repo = {
+      create: jest.fn((value) => value),
+      findOne: jest.fn(),
+      maximum: jest.fn(),
+      save: jest.fn(async (value) => ({ ...value, id: 'def-2' })),
+    };
+    models = { findOne: jest.fn(async () => ({ key: 'standard-chat' })) };
+    tools = { find: jest.fn(async () => []) };
+    service = new AgentDefinitionService(
+      repo as never,
+      models as never,
+      tools as never,
+    );
+  });
+
+  it('编辑已发布版本时派生下一个草稿', async () => {
+    repo.findOne.mockResolvedValue({ ...base });
+    repo.maximum.mockResolvedValue(2);
+
+    const result = await service.update('def-1', { name: '统计助手 v2' });
+
+    expect(result.status).toBe('draft');
+    expect(result.version).toBe(3);
+    expect(result.name).toBe('统计助手 v2');
+    expect(repo.save).toHaveBeenCalled();
+  });
+
+  it('模型不存在时拒绝保存', async () => {
+    repo.findOne.mockResolvedValue(null);
+    models.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.create({
+        description: '统计问题',
+        key: 'statistics',
+        model: 'missing-model',
+        name: '统计助手',
+        systemPrompt: '只回答指标问题',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('工具超过 8 个时拒绝保存', async () => {
+    repo.findOne.mockResolvedValue(null);
+
+    await expect(
+      service.create({
+        description: '统计问题',
+        key: 'statistics',
+        model: 'standard-chat',
+        name: '统计助手',
+        systemPrompt: '只回答指标问题',
+        toolKeys: Array.from({ length: 9 }, (_, index) => `tool_${index}`),
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
