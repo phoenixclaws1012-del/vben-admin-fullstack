@@ -59,6 +59,25 @@ describe('mergeKnowledgeHits', () => {
     ).toBeLessThanOrEqual(2000);
     expect(hits[2]?.tokenCount).toBe(200);
   });
+
+  it('额外一轮召回命中后分数累加，可以超过原句第二名', () => {
+    // 原句：chunk1 第 1、chunk2 第 2；扩展轮：只有 chunk2 命中
+    const hits = mergeKnowledgeHits([row('1'), row('2')], [], 3, [
+      { lexicalRows: [], vectorRows: [row('2')] },
+    ]);
+
+    expect(hits[0]?.chunkId).toBe('2');
+  });
+
+  it('没有额外轮次时与原两路行为一致', () => {
+    const one = mergeKnowledgeHits([row('1'), row('2')], [row('2')], 2);
+    const two = mergeKnowledgeHits([row('1'), row('2')], [row('2')], 2, []);
+
+    expect(two.map((hit) => hit.chunkId)).toEqual(
+      one.map((hit) => hit.chunkId),
+    );
+    expect(two[0]?.score).toBeCloseTo(one[0]?.score ?? 0);
+  });
 });
 
 describe('resolveMinVectorScore', () => {

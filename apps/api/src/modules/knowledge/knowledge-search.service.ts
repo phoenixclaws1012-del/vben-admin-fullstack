@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 
 import { KnowledgeAclService } from './knowledge-acl.service';
 import { KnowledgeEmbeddingService } from './knowledge-embedding.service';
+import { KnowledgeQueryExpandService } from './knowledge-query-expand.service';
 
 /** 向量召回最低相似度默认值，低于该值按未命中处理 */
 export const KNOWLEDGE_MIN_VECTOR_SCORE = 0.4;
@@ -96,6 +97,7 @@ export class KnowledgeSearchService {
     private readonly dataSource: DataSource,
     private readonly acl: KnowledgeAclService,
     private readonly embedding: KnowledgeEmbeddingService,
+    private readonly expander?: KnowledgeQueryExpandService,
   ) {}
 
   /**
@@ -115,20 +117,31 @@ export class KnowledgeSearchService {
     const clause = await this.acl.buildClause(user, 2);
     const limit = topK * 4;
 
-    const vectorRows = await this.vectorSearch(query, clause, limit).catch(
-      (error) => {
+    // 扩展和原句检索同时发，避免串行多等一次模型；
+    // 扩展失败只是少一路召回，不影响原句检索结果。
+    const [variants, vectorRows, lexicalRows] = await Promise.all([
+      this.expander?.expand(query).catch(() => []) ?? [],
+      this.vectorSearch(query, clause, limit).catch((error) => {
         this.logger.warn(`知识库向量召回失败：${this.safeMessage(error)}`);
         return [];
-      },
-    );
-    const lexicalRows = await this.lexicalSearch(query, clause, limit).catch(
-      (error) => {
+      }),
+      this.lexicalSearch(query, clause, limit).catch((error) => {
         this.logger.warn(`知识库字面召回失败：${this.safeMessage(error)}`);
         return [];
-      },
-    );
+      }),
+    ]);
 
-    return mergeKnowledgeHits(vectorRows, lexicalRows, topK);
+    const extraRounds: MergeRound[] = [];
+    for (const variant of variants) {
+      const [extraVector, extraLexical] = await Promise.all([
+        this.vectorSearch(variant, clause, limit).catch(() => []),
+        this.lexicalSearch(variant, clause, limit).catch(() => []),
+      ]);
+      if (extraVector.length === 0 && extraLexical.length === 0) continue;
+      extraRounds.push({ lexicalRows: extraLexical, vectorRows: extraVector });
+    }
+
+    return mergeKnowledgeHits(vectorRows, lexicalRows, topK, extraRounds);
   }
 
   /**
@@ -211,17 +224,26 @@ export class KnowledgeSearchService {
   }
 }
 
+/** 额外一轮召回的原始行，来自查询扩展 */ export interface MergeRound {
+  /** 该轮字面召回 */
+  lexicalRows: SearchRow[];
+  /** 该轮向量召回 */
+  vectorRows: SearchRow[];
+}
+
 /**
- * 两路结果做 RRF 融合，按 chunkId 去重。
+ * 多路结果做 RRF 融合，按 chunkId 去重。
  *
- * @param vectorRows 向量召回
- * @param lexicalRows 字面召回
+ * @param vectorRows 原句向量召回
+ * @param lexicalRows 原句字面召回
  * @param topK 返回条数
+ * @param extraRounds 查询扩展产生的额外召回轮次
  */
 export function mergeKnowledgeHits(
   vectorRows: SearchRow[],
   lexicalRows: SearchRow[],
   topK: number,
+  extraRounds: MergeRound[] = [],
 ): KnowledgeSearchHit[] {
   const merged = new Map<
     string,
@@ -250,6 +272,10 @@ export function mergeKnowledgeHits(
   };
   add(vectorRows, 'vector');
   add(lexicalRows, 'lexical');
+  for (const round of extraRounds) {
+    add(round.vectorRows, 'vector');
+    add(round.lexicalRows, 'lexical');
+  }
 
   // 融合分相同（常见于两路各命中一次的平票）时按向量分兜底，
   // 再按 chunkId 稳定排序，避免同一问题多次检索返回顺序漂移。

@@ -20,8 +20,8 @@ export interface KnowledgeChunkOptions {
   overlapTokens?: number;
 }
 
-const DEFAULT_MAX_TOKENS = 360;
-const DEFAULT_OVERLAP_TOKENS = 72;
+const DEFAULT_MAX_TOKENS = 200;
+const DEFAULT_OVERLAP_TOKENS = 40;
 
 /**
  * 粗略 token 估算。

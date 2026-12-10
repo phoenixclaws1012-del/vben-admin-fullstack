@@ -13,6 +13,7 @@ import { KnowledgeChunkingService } from './knowledge-chunking.service';
 import { KnowledgeEmbeddingService } from './knowledge-embedding.service';
 import { KnowledgeIngestService } from './knowledge-ingest.service';
 import { KnowledgeParserService } from './knowledge-parser.service';
+import { KnowledgeQueryExpandService } from './knowledge-query-expand.service';
 import { KnowledgeSearchService } from './knowledge-search.service';
 import { KnowledgeController } from './knowledge.controller';
 import { KnowledgeService } from './knowledge.service';
@@ -42,6 +43,7 @@ import { KnowledgeService } from './knowledge.service';
     KnowledgeEmbeddingService,
     KnowledgeIngestService,
     KnowledgeParserService,
+    KnowledgeQueryExpandService,
     KnowledgeSearchService,
     KnowledgeService,
   ],
