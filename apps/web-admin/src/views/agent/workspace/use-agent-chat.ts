@@ -18,6 +18,17 @@ import { getSessionMessages, stopAgent } from '#/api/agent';
  * - 续流走 transport 的 `prepareReconnectToStreamRequest`，指向服务端 resume 接口；
  * - 停止先请求服务端 stop，再本地中断，避免只断连接、模型还在跑。
  */
+/**
+ * 跨重挂载保留当前会话句柄：路由清理 query 会使内容区组件的 fullPath key 变化、
+ * 触发工作台重挂载，setup 内的 ref 会被重建；这里用模块级句柄在重挂载后恢复。
+ * 仅驻留内存，刷新页面即清空，不会在刷新后重复直达。
+ */
+const activeSessionHolder: {
+  agentKey?: string;
+  agentName?: string;
+  sessionId?: string;
+} = {};
+
 export function useAgentChat() {
   const accessStore = useAccessStore();
   const sessionId = ref<string>();
@@ -126,6 +137,9 @@ export function useAgentChat() {
       sessionId.value = id;
       agentKey.value = agent?.agentKey;
       agentName.value = agent?.agentName;
+      activeSessionHolder.sessionId = id;
+      activeSessionHolder.agentKey = agent?.agentKey;
+      activeSessionHolder.agentName = agent?.agentName;
       chat.messages.value = items.map((item) => ({
         id: item.id,
         parts: item.parts,
@@ -138,6 +152,9 @@ export function useAgentChat() {
 
   /** 新会话 */
   function newSession() {
+    activeSessionHolder.sessionId = undefined;
+    activeSessionHolder.agentKey = undefined;
+    activeSessionHolder.agentName = undefined;
     sessionId.value = undefined;
     runId.value = undefined;
     agentKey.value = undefined;
@@ -152,6 +169,7 @@ export function useAgentChat() {
   );
 
   return {
+    activeSessionHolder,
     agentKey,
     agentName,
     busy,

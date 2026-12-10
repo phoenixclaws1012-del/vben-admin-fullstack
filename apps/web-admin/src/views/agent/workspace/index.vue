@@ -26,6 +26,7 @@ const sessions = ref<AgentApi.Session[]>([]);
 const sessionsLoading = ref(false);
 
 const {
+  activeSessionHolder,
   addToolApprovalResponse,
   agentName,
   busy,
@@ -74,22 +75,28 @@ function clearSessionQuery() {
   void router.replace({ query: restQuery });
 }
 
-/** 按 query 上的 sessionId 直达会话：列表命中就带列表里的 Agent 信息；未命中（刚新建、列表未刷新）直接按 sessionId 拉消息 */
-async function openSessionFromQuery() {
-  const querySessionId = route.query.sessionId;
-  if (typeof querySessionId !== 'string' || !querySessionId.trim()) {
+/** 按 query 上的 sessionId 直达会话：列表命中就带列表里的 Agent 信息；未命中（刚新建、列表未刷新）直接按 sessionId 拉消息。
+ *  query 被清理会触发内容区重挂载，此时用模块级句柄里保留的会话 id 兜底恢复，避免重挂载后回到空面板。 */
+async function openSessionFromQuery(fallbackId?: string) {
+  const querySessionId =
+    typeof route.query.sessionId === 'string'
+      ? route.query.sessionId.trim()
+      : '';
+  const targetId = querySessionId || fallbackId;
+  if (!targetId) {
     clearSessionQuery();
     return;
   }
 
-  const matched = sessions.value.find((item) => item.id === querySessionId);
+  const matched = sessions.value.find((item) => item.id === targetId);
+  const agent = matched
+    ? { agentKey: matched.agentKey, agentName: matched.agentName }
+    : {
+        agentKey: activeSessionHolder.agentKey,
+        agentName: activeSessionHolder.agentName,
+      };
   try {
-    await openSession(
-      querySessionId,
-      matched
-        ? { agentKey: matched.agentKey, agentName: matched.agentName }
-        : undefined,
-    );
+    await openSession(targetId, agent);
   } catch (error) {
     // 404 / 403 等：拦截器已弹过 HTTP 提示；非 HTTP 再兜底一次，随后回落到默认空会话，不重试
     if (!isHandledHttpError(error)) message.error(readErrorMessage(error));
@@ -103,7 +110,7 @@ onMounted(async () => {
   await loadSessions().catch(() => {
     sessions.value = [];
   });
-  await openSessionFromQuery();
+  await openSessionFromQuery(activeSessionHolder.sessionId);
 });
 
 // 一轮生成结束后刷新列表，新会话才有标题

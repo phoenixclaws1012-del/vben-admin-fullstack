@@ -4,7 +4,7 @@ import type { Dayjs } from 'dayjs';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
-import { computed, h, onMounted, ref } from 'vue';
+import { computed, h, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
@@ -205,6 +205,15 @@ function onFilterChange() {
   gridApi.query({ currentPage: 1 });
 }
 
+/**
+ * Switch 先发 change、后发 update:checked，@change 回调里读到的还是旧模型值；
+ * 因此失败节点开关改用 watch，待模型落盘后再触发查询，保证列表与汇总同口径刷新。
+ */
+watch(
+  () => filters.value.failedSpanOnly,
+  () => onFilterChange(),
+);
+
 function onReset() {
   filters.value = {};
   gridApi.reload({ currentPage: 1 });
@@ -233,7 +242,7 @@ async function onExport() {
   exporting.value = true;
   try {
     const blob = await exportRunsCsv(buildQuery());
-    downloadBlob(blob, `agent-runs-${dayjs().format('YYYYMMDD')}.csv`);
+    downloadBlob(blob, `agent-runs-${dayjs().format('YYYYMMDD-HHmm')}.csv`);
     message.success('导出完成，已下载全部匹配记录');
   } catch (error) {
     if (!isHandledHttpError(error)) message.error(readErrorMessage(error));
@@ -373,11 +382,7 @@ onMounted(loadDefinitionOptions);
       <label
         class="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"
       >
-        <Switch
-          v-model:checked="filters.failedSpanOnly"
-          size="small"
-          @change="onFilterChange"
-        />
+        <Switch v-model:checked="filters.failedSpanOnly" size="small" />
         只看含失败节点
       </label>
       <DateRangePicker

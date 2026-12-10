@@ -359,7 +359,7 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Definition | null>({
     if (base && base.status === 'published') {
       AntModal.confirm({
         title: '派生新草稿版本',
-        content: `基于线上 v${base.version} 将派生 v${base.version + 1} 草稿；线上版本保持不变，草稿发布前不会生效。`,
+        content: `将基于线上 v${base.version} 派生一个新草稿；线上版本保持不变，草稿发布前不会生效。`,
         okText: '继续保存',
         onOk: async () => {
           await persist();
@@ -674,7 +674,9 @@ function rowActions(row: DefinitionGroup) {
         icon: 'lucide:trash-2',
         danger: true,
         auth: ['Agent:Definition:Edit'],
-        disabled: !deletable,
+        // 不使用原生 disabled：disabled 会置 pointer-events:none，Radix tooltip 收不到
+        // 悬停事件导致原因不可见；这里保留指针事件使悬停提示可见，点击由 onDelete 内拦截。
+        class: deletable ? undefined : 'cursor-not-allowed opacity-50',
         tooltip: deletable ? undefined : '已发布版本不能删除，请先下线',
         onClick: () => onDelete(row),
       },
@@ -779,8 +781,10 @@ function onExport() {
         show-icon
         type="info"
       >
-        保存后将基于线上 v{{ editing.version }} 派生 v{{ editing.version + 1 }}
-        草稿，线上版本不受影响。
+        <template #description>
+          保存后将基于线上 v{{ editing.version }}
+          派生一个新草稿，线上版本不受影响。
+        </template>
       </Alert>
       <Form class="mx-4" />
     </Modal>

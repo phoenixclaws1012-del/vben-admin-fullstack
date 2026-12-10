@@ -576,11 +576,15 @@ function onExport() {
         type="error"
         message="指标配置未通过校验，请检查下列字段"
       >
-        <ul class="list-disc pl-5">
-          <li v-for="issue in formIssues" :key="issue.field">
-            {{ FIELD_LABELS[issue.field] ?? issue.field }}：{{ issue.message }}
-          </li>
-        </ul>
+        <template #description>
+          <ul class="list-disc pl-5">
+            <li v-for="issue in formIssues" :key="issue.field">
+              {{ FIELD_LABELS[issue.field] ?? issue.field }}：{{
+                issue.message
+              }}
+            </li>
+          </ul>
+        </template>
       </Alert>
       <Form class="mx-4" />
     </Modal>
