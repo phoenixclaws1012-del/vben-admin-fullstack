@@ -11,7 +11,7 @@
 - 会话：PG 真相 + Redis 热态；会话锁 `agent_key + agent_version`。
 - 对话：AI SDK UIMessageStream；`data-stage` / `data-artifact`；独立 stop 与 resume。
 - 质量：发布前跑 `sys_agent_eval_case`；当前 5 条库内用例 5/5，50 条 JSONL 回归在 `statistics-routing.spec.ts`。
-- 已知未决：`timeout_ms` 20s/90s、`knowledge_domains` 无 domain 字段、fallback `teleai/xing4.1-preview` 不可用。
+- 已知未决：`timeout_ms` 20s/90s、fallback `teleai/xing4.1-preview` 不可用；`knowledge_domains` 已决定不参与检索。
 
 ## 1. P1.5 先决条件（P2 迁移前必须关闭）
 
@@ -30,14 +30,15 @@
 
 `kb_document.id bigserial`、`kb_chunk.document_id bigint` 是知识库内部主键，可以保留。
 
-### 1.2 `knowledge_domains` 二选一
+### 1.2 `knowledge_domains` 统一到现有 ACL（已决策）
 
-`sys_agent_definition.knowledge_domains` 要参与检索 ACL，但 `kb_document` 没有知识域字段。先定：
+不新增 `domain_key`，也不做第二套知识域 ACL。文档可见性统一用系统已有的权限范围标准：
 
-1. `kb_document` 增加 `domain_key varchar(64)`，检索 SQL 加 `domain_key = ANY(...)`；
-2. 暂时去掉 `knowledge_domains` 的过滤语义，只保留 `acl_scope`，P3 再补。
-
-未定之前不写 P2 迁移。
+- `acl_scope` 沿用 `all` / `role:xxx` / `dept:xxx`，多个逗号分隔；
+- `owner_dept_id` 对齐 `sys_user.dept_id`，用 `varchar(64)`；
+- `created_by` 对齐 `sys_user.id`，用 `uuid`；
+- 检索 SQL 先过滤 `acl_scope`、`owner_dept_id`、`deleted_at`、`status='ready'`，再走向量/子串召回；
+- `sys_agent_definition.knowledge_domains` 保留字段但不再参与检索，避免两套规则冲突。
 
 ### 1.3 `timeout_ms` 统一
 
@@ -63,7 +64,7 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 
 - `1796646000000-KnowledgeBase.ts`：`kb_document` / `kb_chunk` / `kb_ingest_task`，类型按 1.1 修正。
 - `vector(1024)`、HNSW cosine、`pg_trgm` GIN、文档状态索引。
-- 实体与仓储；ACL 解析服务：`acl_scope` + `owner_dept_id` + 可选 `domain_key`。
+- 实体与仓储；ACL 解析服务：`acl_scope` + `owner_dept_id`，统一走 `DataScopeService` 口径。
 - 无范围时 SQL 拼 `FALSE`，不取回后再过滤。
 
 验收：迁移 up/down；ACL SQL 用例跨部门/跨角色 0 命中；`EXPLAIN` 走索引。
