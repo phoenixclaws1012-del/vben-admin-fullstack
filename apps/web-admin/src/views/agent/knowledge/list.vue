@@ -22,6 +22,7 @@ import TableToolbar from '#/components/table-toolbar.vue';
 import { message } from '#/utils/message';
 
 import { exportCsv } from '../shared/export-csv';
+import SearchKnowledge from './modules/search-knowledge.vue';
 import UploadKnowledge from './modules/upload-knowledge.vue';
 
 /**
@@ -35,6 +36,11 @@ const refreshTimer = ref<null | ReturnType<typeof setTimeout>>(null);
 
 const [UploadModal, uploadModalApi] = useVbenModal({
   connectedComponent: UploadKnowledge,
+  destroyOnClose: true,
+});
+
+const [SearchModal, searchModalApi] = useVbenModal({
+  connectedComponent: SearchKnowledge,
   destroyOnClose: true,
 });
 
@@ -235,6 +241,7 @@ function aclLabel(scope: string) {
 <template>
   <Page auto-content-height>
     <UploadModal @success="gridApi.query()" />
+    <SearchModal />
     <Grid table-title="知识库">
       <template #toolbar-tools>
         <TableToolbar>
@@ -248,6 +255,13 @@ function aclLabel(scope: string) {
             </Button>
           </template>
           <template #icons>
+            <VxeButton
+              v-access:code="'Agent:Knowledge:Search'"
+              circle
+              icon="vxe-icon-search"
+              title="检索测试"
+              @click="searchModalApi.open()"
+            />
             <VxeButton
               circle
               icon="vxe-icon-download"

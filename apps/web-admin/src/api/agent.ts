@@ -74,6 +74,19 @@ export namespace AgentApi {
     updatedAt: string;
     version: number;
   };
+  export type KnowledgeHit = {
+    chunkId: string;
+    content: string;
+    docTitle: string;
+    documentId: string;
+    headingPath: null | string;
+    pageFrom: null | number;
+    pageTo: null | number;
+    score: number;
+    seq: number;
+    tokenCount: number;
+    vectorScore?: number;
+  };
   export type KnowledgeListParams = {
     keyword?: string;
     page?: number;
@@ -263,4 +276,12 @@ export function getKnowledgeDocument(id: string) {
     title: string;
     version: number;
   }>(`/agent/knowledge/${id}`);
+}
+
+/** 知识库检索测试 */
+export function searchKnowledge(query: string, topK?: number) {
+  return requestClient.post<{
+    items: AgentApi.KnowledgeHit[];
+    total: number;
+  }>('/agent/knowledge/search', { query, topK });
 }

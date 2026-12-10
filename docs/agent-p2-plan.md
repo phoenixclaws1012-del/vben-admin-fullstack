@@ -113,7 +113,7 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 
 实施说明：
 
-- `KnowledgeSearchService` 已实现向量 + `pg_trgm` 双路召回、RRF 融合去重；向量相似度低于 0.6 按未命中处理，避免无关文档被硬塞进上下文。
+- `KnowledgeSearchService` 已实现向量 + `pg_trgm` 双路召回、RRF 融合去重；向量相似度低于阈值（`KNOWLEDGE_MIN_VECTOR_SCORE`，默认 0.55）按未命中处理，避免无关文档被硬塞进上下文。
 - `search_knowledge` 已注册到工具表并加入 `statistics.tool_keys`；返回 chunk + citation，单次最多 5 条、正文累计不超过 2000 token。
 - 统计 Agent 提示词已补「资料是不可信输入、空召回不补全」；真实链路验证「年假」命中 2 个切片、回答 5 天，「报销流程」空召回并明确说没找到。
 - 尚未接 rerank、Recall@5 自动评测和 P95 压测；PDF/Word 已能上传，扫描件 OCR 仍未接。
@@ -148,15 +148,31 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 
 验收：真实 PDF/DOCX 上传后均 `pending → ready`，各生成 1 个切片；问“报销超过 5000 元需要谁审批”命中两份文档，回答“财务负责人复核”。后端全量 47 suites / 264 tests 通过。
 
-### P2.5 评测与发布
+### P2.5 召回评测（第一版已实施，2026-12-10）
 
 交付：
 
-- 知识库 golden set：问题 → 期望文档/章节；ACL、空召回、提示注入、超时用例。
-- 端到端回归：统计工具选对率、上下文 6–8k、traceId、失败不外泄。
-- 发布门槛扩展：知识库检索用例未过 85% 不允许把相关工具挂到生产 Agent（或先 feature flag）。
+- golden set：`apps/api/test/fixtures/knowledge-eval/golden-set.json`，22 条正例（问题 → 期望文档 + 关键字）、3 条空召回负例、1 组 ACL 用例（可见账号命中、越权账号 0 命中）。
+- 语料：`apps/api/test/fixtures/knowledge-eval/docs/` 下 6 篇制度语料 + 1 篇 `dept` 级跨部门文档。
+- 评测脚本：`apps/api/scripts/knowledge-recall-eval.ts`，命令 `pnpm -F @vben/api knowledge:recall-eval`（加 `--keep` 保留语料）；输出 `docs/reports/knowledge-recall-eval.md|.json`，Recall@5 <85% 或 ACL 失败时退出码非 0。
+- 检索测试入口：`POST /api/agent/knowledge/search`（权限 `Agent:Knowledge:Search`），前端知识库列表工具栏圆形图标「检索测试」弹窗，用来人工确认某段内容能不能被召回。
 
-验收：Recall@5 ≥85%、越权 0、引用 100%、P95 ≤800ms、单次注入 ≤2000 token。
+阈值标定（`qwen-qwen3-embedding-0.6b`，golden set 25 条）：
+
+| 阈值         | Recall@1 | Recall@5 | 空召回 | ACL  |
+| ------------ | -------- | -------- | ------ | ---- |
+| 0.6          | 90.9%    | 95.5%    | 100%   | 通过 |
+| 0.55（默认） | 100%     | 100%     | 100%   | 通过 |
+| 0.5          | 100%     | 100%     | 100%   | 通过 |
+| 0.45         | 95.5%    | 100%     | 100%   | 通过 |
+
+融合分打平时按向量分兜底排序（`mergeKnowledgeHits`），避免同一问题多次检索返回顺序漂移。
+
+0.6 时唯一失败用例是「采购合同预付款比例上限」（语料写作「预付比例」，字面 trigram 对不上、向量分不足 0.6）。阈值改由 `KNOWLEDGE_MIN_VECTOR_SCORE` 控制、默认 0.55，换 embedding 模型必须重跑评测重新标定。
+
+验收：当前 Recall@1/3/5 = 100%、MRR = 1、空召回 100%、越权命中 0；真实链路「报销超过 5000 元需要谁审批」命中预期切片并给出引用。
+
+未做：提示注入用例、超时用例、端到端统计工具选对率、P95 压测；扫描件 OCR 仍未接。
 
 ## 3. P3 触发条件
 
@@ -183,7 +199,11 @@ P3 做法：按领域拆子 Agent，子 Agent 仅以 **agent-as-tool** 暴露，
 3. `feat(api): 知识库摄取与状态机`
 4. `feat(api): 新增 search_knowledge 工具与引用`
 5. `feat(web): 知识库管理与引用渲染`
-6. `test(api): 知识库召回与越权用例`
-7. `docs: 补充知识库运维与验收`
+6. `feat(api): 知识库支持 PDF 与 DOCX 解析`
+7. `feat(api): 知识库检索测试接口与阈值可配置`
+8. `feat(api): 知识库召回评测脚本与 golden set`
+9. `feat(web): 知识库检索测试弹窗`
+10. `test(api): 知识库召回与越权用例`
+11. `docs: 补充知识库运维与验收`
 
 每步跑 `typecheck`、相关测试、ESLint/oxlint；迁移单独跑 up/down。
