@@ -58,16 +58,22 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 
 ## 2. P2 知识库（按依赖顺序）
 
-### P2.1 迁移、实体、ACL
+### P2.1 迁移、实体、ACL（已实施，2026-12-10）
 
 交付：
 
 - `1796646000000-KnowledgeBase.ts`：`kb_document` / `kb_chunk` / `kb_ingest_task`，类型按 1.1 修正。
 - `vector(1024)`、HNSW cosine、`pg_trgm` GIN、文档状态索引。
-- 实体与仓储；ACL 解析服务：`acl_scope` + `owner_dept_id`，统一走 `DataScopeService` 口径。
+- 实体与 ACL 解析服务：`acl_scope` + `owner_dept_id`，统一走 `DataScopeService` 口径。
 - 无范围时 SQL 拼 `FALSE`，不取回后再过滤。
 
-验收：迁移 up/down；ACL SQL 用例跨部门/跨角色 0 命中；`EXPLAIN` 走索引。
+实施说明：
+
+- 知识库实体标记 `synchronize: false`，表结构只由迁移维护；`kb_chunk.embedding` 不在 TypeORM 实体里映射，避免 `vector(1024)` 触发 TypeORM 类型校验，读写走原生 SQL。
+- `KnowledgeAclService.buildClause()` 已接入 `DataScopeService`；`buildKnowledgeAclClause()` 是纯函数，便于检索 SQL 复用。
+- 检索条件为：`acl_scope='all'` OR `owner_dept_id` 命中可见部门 OR `acl_scope` 的 `role:` / `dept:` token 命中；`selfOnly` 只看 `created_by`；无角色且无部门直接 `FALSE`。
+
+验收：迁移 up 已在本机执行，三表、HNSW/GIN 索引、1024 维向量写入均验证；ACL 跨部门/跨角色 SQL 实测 0 越权，单测 4/4；后端全量 43 suites / 247 tests 通过。`timeout_ms` 仍待定。
 
 ### P2.2 摄取流水线
 

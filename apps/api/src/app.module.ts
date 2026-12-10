@@ -13,6 +13,7 @@ import { DictModule } from './modules/dict/dict.module';
 import { FilesModule } from './modules/files/files.module';
 import { HealthModule } from './modules/health/health.module';
 import { JobModule } from './modules/job/job.module';
+import { KnowledgeModule } from './modules/knowledge/knowledge.module';
 import { LogModule } from './modules/log/log.module';
 import { MenuModule } from './modules/menu/menu.module';
 import { MiscModule } from './modules/misc/misc.module';
@@ -81,6 +82,7 @@ import { SeedModule } from './seed/seed.module';
     TransferModule,
     TransferWorkerModule,
     AgentCoreModule,
+    KnowledgeModule,
   ],
 })
 export class AppModule {}
