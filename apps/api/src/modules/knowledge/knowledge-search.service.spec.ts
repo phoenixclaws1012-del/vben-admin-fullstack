@@ -1,4 +1,8 @@
-import { mergeKnowledgeHits } from './knowledge-search.service';
+import {
+  KNOWLEDGE_MIN_VECTOR_SCORE,
+  mergeKnowledgeHits,
+  resolveMinVectorScore,
+} from './knowledge-search.service';
 
 const row = (chunkId: string, tokenCount = 100) => ({
   chunkId,
@@ -54,5 +58,28 @@ describe('mergeKnowledgeHits', () => {
       hits.reduce((sum, hit) => sum + hit.tokenCount, 0),
     ).toBeLessThanOrEqual(2000);
     expect(hits[2]?.tokenCount).toBe(200);
+  });
+});
+
+describe('resolveMinVectorScore', () => {
+  const original = process.env.KNOWLEDGE_MIN_VECTOR_SCORE;
+
+  afterEach(() => {
+    if (original === undefined) delete process.env.KNOWLEDGE_MIN_VECTOR_SCORE;
+    else process.env.KNOWLEDGE_MIN_VECTOR_SCORE = original;
+  });
+
+  it('未配置或非法值时回退默认阈值', () => {
+    delete process.env.KNOWLEDGE_MIN_VECTOR_SCORE;
+    expect(resolveMinVectorScore()).toBe(KNOWLEDGE_MIN_VECTOR_SCORE);
+    process.env.KNOWLEDGE_MIN_VECTOR_SCORE = 'abc';
+    expect(resolveMinVectorScore()).toBe(KNOWLEDGE_MIN_VECTOR_SCORE);
+    process.env.KNOWLEDGE_MIN_VECTOR_SCORE = '1.4';
+    expect(resolveMinVectorScore()).toBe(KNOWLEDGE_MIN_VECTOR_SCORE);
+  });
+
+  it('合法值覆盖默认阈值', () => {
+    process.env.KNOWLEDGE_MIN_VECTOR_SCORE = '0.5';
+    expect(resolveMinVectorScore()).toBe(0.5);
   });
 });

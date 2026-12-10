@@ -25,7 +25,12 @@ import { memoryStorage } from 'multer';
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions, ScopedList } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
-import { KnowledgeListQueryDto, UploadKnowledgeDto } from './dto/knowledge.dto';
+import {
+  KnowledgeListQueryDto,
+  SearchKnowledgeDto,
+  UploadKnowledgeDto,
+} from './dto/knowledge.dto';
+import { KnowledgeSearchService } from './knowledge-search.service';
 import { KnowledgeService } from './knowledge.service';
 
 /**
@@ -39,7 +44,10 @@ import { KnowledgeService } from './knowledge.service';
 @Controller('agent/knowledge')
 @UseGuards(DataScopeGuard)
 export class KnowledgeController {
-  constructor(private readonly knowledge: KnowledgeService) {}
+  constructor(
+    private readonly knowledge: KnowledgeService,
+    private readonly search: KnowledgeSearchService,
+  ) {}
 
   /**
    * 分页查询可见文档。
@@ -87,6 +95,23 @@ export class KnowledgeController {
   @Permissions('Agent:Knowledge:Delete')
   async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.knowledge.remove(id, user);
+  }
+
+  /**
+   * 检索测试：用真实检索服务跑一条问题，便于验收召回效果。
+   */
+  @ApiOperation({ summary: '知识库检索测试' })
+  @Permissions('Agent:Knowledge:Search')
+  @Post('search')
+  async searchTest(
+    @Body() body: SearchKnowledgeDto,
+    @CurrentUser() user: AuthUser,
+  ) {
+    const items = await this.search.search(
+      { query: body.query, topK: body.topK },
+      user,
+    );
+    return { items, total: items.length };
   }
 
   /**

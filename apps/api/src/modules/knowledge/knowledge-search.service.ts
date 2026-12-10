@@ -6,8 +6,22 @@ import { DataSource } from 'typeorm';
 import { KnowledgeAclService } from './knowledge-acl.service';
 import { KnowledgeEmbeddingService } from './knowledge-embedding.service';
 
-/** 向量召回最低相似度，低于该值按未命中处理 */
-export const KNOWLEDGE_MIN_VECTOR_SCORE = 0.6;
+/** 向量召回最低相似度默认值，低于该值按未命中处理 */
+export const KNOWLEDGE_MIN_VECTOR_SCORE = 0.55;
+
+/**
+ * 读取向量召回阈值。
+ *
+ * 不同 embedding 模型的相似度分布差异很大，阈值允许用
+ * `KNOWLEDGE_MIN_VECTOR_SCORE` 覆盖，评测脚本据此做对比实验。
+ */
+export function resolveMinVectorScore() {
+  const raw = Number(process.env.KNOWLEDGE_MIN_VECTOR_SCORE);
+  if (!Number.isFinite(raw) || raw <= 0 || raw >= 1) {
+    return KNOWLEDGE_MIN_VECTOR_SCORE;
+  }
+  return raw;
+}
 
 /** 检索命中的切片 */
 export interface KnowledgeSearchHit {
@@ -180,9 +194,8 @@ export class KnowledgeSearchService {
     const mapped: SearchRow[] = rows.map((row: Record<string, unknown>) =>
       toSearchRow(row),
     );
-    return mapped.filter(
-      (row) => (row.vectorScore ?? 0) >= KNOWLEDGE_MIN_VECTOR_SCORE,
-    );
+    const minScore = resolveMinVectorScore();
+    return mapped.filter((row) => (row.vectorScore ?? 0) >= minScore);
   }
 }
 

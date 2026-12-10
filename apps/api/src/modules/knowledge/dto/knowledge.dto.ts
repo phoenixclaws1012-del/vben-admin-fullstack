@@ -1,5 +1,13 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, Matches } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
 
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
@@ -37,4 +45,21 @@ export class KnowledgeListQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   status?: string;
+}
+
+/** 检索测试入参 */
+export class SearchKnowledgeDto {
+  /** 检索问题 */
+  @ApiProperty({ description: '检索问题', maxLength: 200 })
+  @IsString()
+  @Length(1, 200)
+  query!: string;
+
+  /** 返回条数，3–5 */
+  @ApiPropertyOptional({ default: 4, description: '返回条数，3–5' })
+  @IsInt()
+  @IsOptional()
+  @Max(5)
+  @Min(3)
+  topK?: number;
 }
