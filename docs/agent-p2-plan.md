@@ -301,6 +301,11 @@ P95 ≤ 800ms 的门槛在 50 并发下仍有余量，远高于内网单人使�
 
 验证：`upload-access.handler.spec.ts` 8 条用例覆盖上述分支；端到端在真实服务上确认——裸链 401、带 header token 200、带 `?token=` 200、坏 token 401、越界路径 404、不存在的文件 404。前端「下载原件」本来就走 `getKnowledgeSourceBlob` 的带鉴权接口，不受影响；需要前端配合的只有富文本里内嵌的 `/uploads` 图片，届时拼 `?token=`。
 
+浏览器直开图片和 a 链接带不了请求头，所以前端补了一个 `useUploadUrl()`（`src/utils/upload-url.ts`）：`signUrl()` 给单个链接补 `?token=`，`signHtml()` 只改富文本里的 `src`/`href`，正文文字不动。落在三处：
+
+- 公告详情、工作台公告弹窗：正文渲染前过 `signHtml`，内嵌图片正常显示；
+- 系统设置 → 文件：预览、下载、复制链接都过 `signUrl`，否则点开就是 401。
+
 ## 3. P3 触发条件
 
 只有满足以下任一条件才进入 P3：

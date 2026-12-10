@@ -9,6 +9,7 @@ import { VbenTiptapPreview } from '@vben/plugins/tiptap';
 import { Button, Tag } from 'antdv-next';
 
 import { $t } from '#/locales';
+import { useUploadUrl } from '#/utils/upload-url';
 
 import { NOTICE_STATUS_OPTIONS, NOTICE_TYPE_OPTIONS } from '../data';
 
@@ -20,6 +21,10 @@ const [Modal, modalApi] = useVbenModal<null | SystemNoticeApi.NoticeItem>({
     notice.value = isOpen ? (modalApi.getData() ?? undefined) : undefined;
   },
 });
+
+const { signHtml } = useUploadUrl();
+/** 公告正文里可能内嵌 /uploads 图片，渲染前补 token */
+const contentHtml = computed(() => signHtml(notice.value?.content ?? ''));
 
 const typeLabel = computed(
   () =>
@@ -63,7 +68,7 @@ const audienceLabel = computed(() => {
     <div
       class="max-h-[60vh] overflow-y-auto rounded-lg border border-border p-4"
     >
-      <VbenTiptapPreview :content="notice?.content ?? ''" :min-height="120" />
+      <VbenTiptapPreview :content="contentHtml" :min-height="120" />
     </div>
     <p v-if="notice?.remark" class="mt-3 text-xs text-foreground/60">
       {{ $t('system.notice.remark') }}：{{ notice.remark }}

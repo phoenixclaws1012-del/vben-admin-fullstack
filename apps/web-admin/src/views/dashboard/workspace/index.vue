@@ -15,6 +15,7 @@ import { Button, Card, Empty, Modal, Tag } from 'antdv-next';
 import { getDashboardMine, markNoticeRead } from '#/api';
 import { $t } from '#/locales';
 import { message } from '#/utils/message';
+import { useUploadUrl } from '#/utils/upload-url';
 
 import AnalyticsTrend from '../analytics/analytics-trend.vue';
 
@@ -36,6 +37,9 @@ const data = ref<DashboardMine | null>(null);
 const loading = ref(false);
 const noticeOpen = ref(false);
 const activeNotice = ref<DashboardMine['notices'][number] | null>(null);
+const { signHtml } = useUploadUrl();
+/** 公告正文里可能内嵌 /uploads 图片，渲染前补 token */
+const noticeHtml = computed(() => signHtml(activeNotice.value?.content ?? ''));
 
 const userInfo = computed(() => userStore.userInfo);
 const displayName = computed(
@@ -211,10 +215,7 @@ onMounted(load);
       width="560px"
     >
       <div class="max-h-96 overflow-y-auto leading-7">
-        <VbenTiptapPreview
-          :content="activeNotice?.content ?? ''"
-          :min-height="80"
-        />
+        <VbenTiptapPreview :content="noticeHtml" :min-height="80" />
       </div>
       <div class="mt-4 flex justify-end gap-2">
         <Button @click="noticeOpen = false">关闭</Button>

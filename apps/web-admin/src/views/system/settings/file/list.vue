@@ -22,10 +22,13 @@ import {
 import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { message } from '#/utils/message';
+import { useUploadUrl } from '#/utils/upload-url';
 
 import { isPreviewable, useColumns, useGridFormSchema } from './data';
 
 const fileInput = ref<HTMLInputElement>();
+/** 上传目录已改受控出口，浏览器直开要带 token */
+const { signUrl } = useUploadUrl();
 
 const [Grid, gridApi] = useVbenVxeGrid({
   formOptions: {
@@ -79,7 +82,7 @@ function onActionClick({
     }
     case 'preview': {
       if (isPreviewable(row.mime)) {
-        window.open(row.url, '_blank');
+        window.open(signUrl(row.url), '_blank');
       } else {
         message.info($t('system.file.previewUnsupported'));
       }
@@ -119,14 +122,16 @@ async function onUploadChange(event: Event) {
 function onDownload(row: SystemFileApi.SystemFile) {
   const link = document.createElement('a');
   link.download = row.name;
-  link.href = row.url;
+  link.href = signUrl(row.url);
   link.target = '_blank';
   link.click();
 }
 
 async function onCopy(row: SystemFileApi.SystemFile) {
   try {
-    await navigator.clipboard.writeText(`${window.location.origin}${row.url}`);
+    await navigator.clipboard.writeText(
+      `${window.location.origin}${signUrl(row.url)}`,
+    );
     message.success($t('system.file.copied'));
   } catch {
     message.error($t('system.file.copyLink'));
