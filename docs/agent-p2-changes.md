@@ -213,9 +213,9 @@ P95 ≤ 800ms 门槛在 50 并发下仍有余量。瓶颈在外部 embedding，�
 
 ## 11. 未做与遗留
 
-- P2.5 缺超时用例、端到端「统计工具选对率」；扫描件 OCR 未接；
+- P2.5 的超时用例已补（`docs/reports/agent-resilience-cases.md`），端到端工具选对率 91.7%（`docs/reports/agent-tool-choice-eval.md`）；扫描件 OCR 仍未接；
 - LangChain PoC 未做，结论只有分析、无实测对比。分界线建议：检索层自写，需要多 Agent 或可视化 trace 时再考虑 LangGraph；
-- 公告富文本编辑器尚未开启图片上传按钮，`/uploads` 图片链路已通但暂时没有入口；
+- 公告富文本图片上传已接通：入口本来就有，断点是上传地址写成了 `/upload`，实际路由是 `/api/system/file/upload`，已修并端到端验证 `notice` 图片的 401/200 两个分支；
 - 飞书《Agent 接入规范 v1》的 P2.3–P2.5、切片质量、注入、压测几节尚未回写。
 
 ## 12. 工程备忘（踩过的坑）

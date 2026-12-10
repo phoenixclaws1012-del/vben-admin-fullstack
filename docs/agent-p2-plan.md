@@ -306,6 +306,46 @@ P95 ≤ 800ms 的门槛在 50 并发下仍有余量，远高于内网单人使�
 - 公告详情、工作台公告弹窗：正文渲染前过 `signHtml`，内嵌图片正常显示；
 - 系统设置 → 文件：预览、下载、复制链接都过 `signUrl`，否则点开就是 401。
 
+#### 端到端工具选对率（2026-12-10）
+
+之前只有检索召回率，没有「模型在真实对话里有没有选对工具」的数据。补了 `scripts/agent-tool-choice-eval.ts`：27 条问题（查数 10、查资料 10、反问 4、混合边界 3）逐条走真实 `POST /api/agent/chat` SSE，每条单独开会话，只解析首个 `tool-input-start`。报告在 `docs/reports/agent-tool-choice-eval.md|.json`。
+
+| 指标                          | 数值                              |
+| ----------------------------- | --------------------------------- |
+| 严格选对（首工具 = 期望工具） | 22/24 · 91.7%                     |
+| 未调用工具                    | 1                                 |
+| 误选                          | 1                                 |
+| 边界越界                      | 0                                 |
+| 分项                          | 查数 9/10、查资料 10/10、反问 3/4 |
+
+两条没严格命中的用例都合理：问「系统里一共有多少用户」时先 `search_metrics` 再 `query_metric`，多了候选检索但路径正确；问「帮我统计一下」时直接文本反问、没走 `clarify` 工具。没有出现「知识库题直接查表」或「查数题去检索文档」。
+
+结论：**91.7% 过验收线（≥85%），不进 P3。** 工具仍是 6 个，边界题零越界，没有证据支持拆子 Agent；「帮我统计一下」这类纯文本反问可以后续再统一到 `clarify`，但不影响当前判断。
+
+#### 超时与中断（2026-12-10）
+
+三条链路都补了用例，验收口径是「不静默返回空答案，有明确的重试提示」：
+
+- embedding 超时：`KnowledgeEmbeddingService` 超时后抛 `ServiceUnavailableException`（已有时延重试）；`KnowledgeSearchService.search` 现在记住向量/字面两路是否异常，**两路都异常且零命中时抛 503**，不再当成「没有相关资料」返回空数组。
+- `search_knowledge` 收到 503 时返回 `RETRIEVAL_UNAVAILABLE` 与「稍后重试」提示，模型不会把依赖故障说成「没找到」。
+- 模型超时：`AgentRuntimeService` 写出 `data-error`（`UNAVAILABLE`）+ `error` + `finish`，状态 `failed`；客户端中途断开只标 `stopped`，不当故障。
+
+新增用例：`agent-runtime.service.spec.ts` 2 条（超时、断开）、`knowledge-embedding.service.spec.ts` 1 条（超时）、`knowledge-search.service.spec.ts` 2 条（双路失败抛 503、单路失败仍有结果）、`search-knowledge.tool.spec.ts` 1 条（工具层重试提示）。后端 51 suites / 298 tests 全绿。
+
+#### 同句向量缓存（2026-12-10）
+
+瓶颈一直在外部 embedding，不在 pgvector。`KnowledgeEmbeddingService` 新增 `embedQuery()`：按归一化问题文本（NFKC、合并空白、英文小写）缓存查询向量，进程内 LRU 500 条、TTL 30 分钟；文档摄取成功（含 reindex）后调用 `invalidateQueryCache()`，旧切片不会继续命中旧向量。文档切片的批量向量化不进缓存。
+
+验证：`scripts/knowledge-query-cache-check.ts`（`pnpm -F @vben/api knowledge:query-cache`）冷请求 155.6ms，连续 10 次同问句 P50 14.9ms、P95 20.3ms，满足 P95 < 50ms。外部调用次数由单测断言：同一问句 10 种写法只触发 1 次 `fetch`，清空缓存后重新调用。
+
+#### 公告富文本图片上传（2026-12-10）
+
+对齐后发现入口一直在（图片按钮 → 从本地上传 / 图片URL），真正断的是上传地址：`upload_file()` 打的是 `/upload`，后端路由是 `/api/system/file/upload`，点上传只会 404，Promise 也永远不会 reject。
+
+修复：`upload_file()` 改打 `/system/file/upload`，支持 `bizType`（公告正文传 `notice`），失败时 reject 而不是吞掉；`RichEditor` 的上传回调直接返回 `sys_file.url`。
+
+端到端：公告正文插入 `/uploads/2026/12/xxx.png` 后保存，详情弹窗的 `<img src>` 已被 `signHtml` 补上 `?token=`；同一地址裸链 401、带 `?token=` 200。已知限制：编辑器内即时预览拿不到 token，会先显示裂图，保存后详情正常——要彻底解决得在编辑器序列化时剥离临时 token，本轮没做。
+
 ## 3. P3 触发条件
 
 只有满足以下任一条件才进入 P3：
