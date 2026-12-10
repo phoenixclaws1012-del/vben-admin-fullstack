@@ -152,8 +152,8 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 
 交付：
 
-- golden set：`apps/api/test/fixtures/knowledge-eval/golden-set.json`，22 条正例（问题 → 期望文档 + 关键字）、3 条空召回负例、1 组 ACL 用例（可见账号命中、越权账号 0 命中）。
-- 语料：`apps/api/test/fixtures/knowledge-eval/docs/` 下 6 篇制度语料 + 1 篇 `dept` 级跨部门文档。
+- golden set：`apps/api/test/fixtures/knowledge-eval/golden-set.json`，27 条正例（问题 → 期望文档 + 关键字）、3 条空召回负例、1 组 ACL 用例（可见账号命中、越权账号 0 命中）。正例分两类：制度类短切片（22 条）与无标题长文档（5 条：履历、合同，全部用口语化提问）。
+- 语料：`apps/api/test/fixtures/knowledge-eval/docs/` 下 6 篇制度语料 + `项目履历-集成平台.md`、`供应商合同摘要.md` 两篇长文档 + 1 篇 `dept` 级跨部门文档。
 - 评测脚本：`apps/api/scripts/knowledge-recall-eval.ts`，命令 `pnpm -F @vben/api knowledge:recall-eval`（加 `--keep` 保留语料）；输出 `docs/reports/knowledge-recall-eval.md|.json`，Recall@5 <85% 或 ACL 失败时退出码非 0。
 - 检索测试入口：`POST /api/agent/knowledge/search`（权限 `Agent:Knowledge:Search`），前端知识库列表工具栏圆形图标「检索测试」弹窗，用来人工确认某段内容能不能被召回。
 
@@ -174,7 +174,14 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 
 `golden set` 现在只有制度语料，覆盖不到长文档场景，单看评测反映不出这个阈值问题；补长文档用例之前，不要仅凭 Recall 数字把阈值调回 0.55。
 
-验收：当前 Recall@1/3/5 = 100%、MRR = 1、空召回 100%、越权命中 0；真实链路「报销超过 5000 元需要谁审批」命中预期切片并给出引用。
+验收：当前 Recall@1 85.2%、Recall@3 88.9%、Recall@5 92.6%、MRR 0.88、空召回 100%、越权命中 0；真实链路「报销超过 5000 元需要谁审批」「我简历里的项目经历有哪些」都能命中预期切片并给出引用。
+
+补上长文档用例后指标从 100% 掉到 85.2%，这是之前只测制度语料造成的过拟合，不是改坏了：口语化提问对长文档的向量分普遍在 0.4–0.5，排序很容易被制度文档的短切片挤掉。两条仍未通过：
+
+- 「他现在在哪个城市工作？」空召回——文档写的是「现居厦门」，「城市」二字不在文中，向量与字面都够不上，需要查询改写把口语问题转成检索词；
+- 「供应商延期交付要赔多少？」合同摘要在第 3——采购管理制度里同样有供应商、交付、延期，且词更集中。跨文档撞词是单库的固有代价。
+
+字面召回从 `similarity()` 改成 `strict_word_similarity()`（阈值 0.15）：整句问句用 `similarity()` 时分母包含 query 全部 trigram，中文长问句对长段落只有 0.02 级别，等于没有字面召回；`strict_word_similarity()` 在文档里找最匹配的连续整词片段，「质保期内一般故障多久响应」对合同块 0.233，而负例「公司股票代码是多少」最高只有 0.111，取 0.15 能把前者捞回又不误伤后者（Recall@5 88.9% → 92.6%，空召回保持 100%）。
 
 未做：提示注入用例、超时用例、端到端统计工具选对率、P95 压测；扫描件 OCR 仍未接。
 

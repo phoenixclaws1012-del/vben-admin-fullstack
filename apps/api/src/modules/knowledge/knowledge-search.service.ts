@@ -23,6 +23,17 @@ export function resolveMinVectorScore() {
   return raw;
 }
 
+/**
+ * 字面召回的最低 word_similarity。
+ *
+ * 用 `similarity()` 时整句问句的分母是 query 全部 trigram，
+ * 中文长问句与长段落的重合会被稀释到 0.02 级别，等于没有字面召回。
+ * `strict_word_similarity()` 在文档里找与 query 最匹配的连续整词片段：
+ * 实测「质保期内一般故障多久响应」对合同块 0.233，而「公司股票代码是多少」
+ * 对任何块最高只有 0.111，取 0.15 能捞回前者又不会把后者当命中。
+ */
+const LEXICAL_MIN_WORD_SIMILARITY = 0.15;
+
 /** 检索命中的切片 */
 export interface KnowledgeSearchHit {
   /** 切片 ID */
@@ -141,8 +152,9 @@ export class KnowledgeSearchService {
        FROM "kb_chunk" c
        INNER JOIN "kb_document" d ON d.id = c.document_id
        WHERE d.deleted_at IS NULL AND d.status = 'ready' AND ${clause.sql}
-         AND (c.content ILIKE '%' || $1 || '%' OR c.content % $1)
-       ORDER BY similarity(c.content, $1) DESC, c.id ASC
+         AND (c.content ILIKE '%' || $1 || '%' OR c.content % $1
+              OR strict_word_similarity($1, c.content) >= ${LEXICAL_MIN_WORD_SIMILARITY})
+       ORDER BY strict_word_similarity($1, c.content) DESC, c.id ASC
        LIMIT $${params.length}`,
       params,
     );
