@@ -239,8 +239,13 @@ export function mergeKnowledgeHits(
   add(vectorRows, 'vector');
   add(lexicalRows, 'lexical');
 
+  // 融合分相同（常见于两路各命中一次的平票）时按向量分兜底，
+  // 再按 chunkId 稳定排序，避免同一问题多次检索返回顺序漂移。
   const sorted = [...merged.values()].toSorted(
-    (a, b) => b.score - a.score || Number(a.chunkId) - Number(b.chunkId),
+    (a, b) =>
+      b.score - a.score ||
+      b.vectorScore - a.vectorScore ||
+      Number(a.chunkId) - Number(b.chunkId),
   );
 
   const output: KnowledgeSearchHit[] = [];
