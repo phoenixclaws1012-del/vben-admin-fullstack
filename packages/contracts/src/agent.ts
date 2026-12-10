@@ -364,6 +364,51 @@ export interface AgentRun {
   createTime: string;
 }
 
+/**
+ * 运行记录筛选条件。
+ *
+ * 时间字段用 ISO 字符串，区间为闭区间；空值表示不限制。
+ * 后端与列表、汇总共用同一组条件，保证「汇总口径 = 列表口径」。
+ */
+export interface AgentRunListQuery {
+  /** 按 Agent key 精确筛选 */
+  agentKey?: string;
+  /** 按状态筛选 */
+  status?: AgentRunStatus;
+  /** 开始时间（含） */
+  startTime?: string;
+  /** 结束时间（含） */
+  endTime?: string;
+  /** 页码，从 1 开始 */
+  page?: number;
+  /** 每页条数 */
+  pageSize?: number;
+}
+
+/** 运行记录汇总，按当前筛选条件聚合 */
+export interface AgentRunSummary {
+  /** 记录总数 */
+  total: number;
+  /** 成功数 */
+  succeeded: number;
+  /** 失败数 */
+  failed: number;
+  /** 已停止数 */
+  stopped: number;
+  /** 进行中数 */
+  running: number;
+  /** 成功率（0-1），没有已结束记录时为空 */
+  successRate: null | number;
+  /** 平均耗时（毫秒），只统计有耗时的记录 */
+  avgLatencyMs: null | number;
+  /** 总成本（元） */
+  totalCost: number;
+  /** 输入 token 合计 */
+  inputTokens: number;
+  /** 输出 token 合计 */
+  outputTokens: number;
+}
+
 /** 链路节点 */
 export interface AgentSpan {
   /** 主键 */

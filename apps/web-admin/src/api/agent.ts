@@ -5,6 +5,8 @@ import type {
   AgentModel,
   AgentModelProvider,
   AgentRun,
+  AgentRunListQuery,
+  AgentRunSummary,
   AgentSession,
   AgentSpan,
   AgentStopResult,
@@ -24,6 +26,8 @@ export namespace AgentApi {
   export type Session = AgentSession;
   export type Message = AgentMessage;
   export type Run = AgentRun;
+  export type RunListParams = AgentRunListQuery;
+  export type RunSummary = AgentRunSummary;
   export type Span = AgentSpan;
   export type StopResult = AgentStopResult;
   export type ArtifactRecord = {
@@ -236,11 +240,18 @@ export function stopAgent(sessionId: string, runId?: string) {
 }
 
 /** 运行记录 */
-export function getRunList(params: Recordable<any>) {
+export function getRunList(params: AgentApi.RunListParams) {
   return requestClient.get<{ items: AgentApi.Run[]; total: number }>(
     '/agent/run/list',
     { params },
   );
+}
+
+/** 运行记录汇总，与列表同一组筛选条件 */
+export function getRunSummary(params: AgentApi.RunListParams) {
+  return requestClient.get<AgentApi.RunSummary>('/agent/run/summary', {
+    params,
+  });
 }
 
 /** 链路树 */
