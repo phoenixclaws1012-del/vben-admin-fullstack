@@ -11,6 +11,8 @@ import { useVbenForm } from '#/adapter/form';
 import { uploadKnowledge } from '#/api/agent';
 import { message } from '#/utils/message';
 
+import { MODAL_WIDTH } from '../../shared/layout';
+
 const emit = defineEmits<{
   success: [];
 }>();
@@ -136,9 +138,9 @@ defineExpose({ modalApi });
 </script>
 
 <template>
-  <Modal class="w-[520px]" title="上传知识文档">
+  <Modal :class="MODAL_WIDTH.sm" title="上传知识文档">
     <Form class="mx-4" />
-    <div class="mx-4 mt-3 rounded-md border border-dashed p-3">
+    <div class="mx-4 mt-3 rounded-md border border-dashed border-border p-3">
       <input
         ref="fileInput"
         accept=".md,.markdown,.txt,.pdf,.docx"
@@ -147,15 +149,17 @@ defineExpose({ modalApi });
         @change="onFileChange"
       />
       <div class="flex items-center justify-between gap-3">
-        <span class="truncate text-sm text-foreground/70">{{ fileName }}</span>
+        <span class="min-w-0 truncate text-sm text-muted-foreground">{{
+          fileName
+        }}</span>
         <Button :loading="submitting" size="small" @click="onSelectFile">
           选择文件
         </Button>
       </div>
-      <p v-if="fileError" class="mt-2 text-xs text-red-500">
+      <p v-if="fileError" class="mt-2 text-xs text-destructive">
         {{ fileError }}
       </p>
-      <p class="mt-2 text-xs text-foreground/50">
+      <p class="mt-2 text-xs text-muted-foreground">
         当前支持 Markdown/TXT/PDF/DOCX，单文件不超过 20 MB；扫描件 PDF 暂不支持
         OCR，上传后会在后台解析并生成向量。
       </p>

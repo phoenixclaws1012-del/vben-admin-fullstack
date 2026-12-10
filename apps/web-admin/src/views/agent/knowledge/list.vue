@@ -23,6 +23,7 @@ import TableToolbar from '#/components/table-toolbar.vue';
 import { message } from '#/utils/message';
 
 import { exportCsv } from '../shared/export-csv';
+import { KNOWLEDGE_STATUS_META, unknownMeta } from '../shared/status';
 import KnowledgeDocumentDetail from './components/knowledge-document-detail.vue';
 import SearchKnowledge from './modules/search-knowledge.vue';
 import UploadKnowledge from './modules/upload-knowledge.vue';
@@ -52,26 +53,11 @@ const [SearchModal, searchModalApi] = useVbenModal({
   destroyOnClose: true,
 });
 
-const statusOptions = [
-  { label: '待解析', value: 'pending' },
-  { label: '解析中', value: 'parsing' },
-  { label: '已就绪', value: 'ready' },
-  { label: '失败', value: 'failed' },
-];
-
-const statusLabels: Record<string, string> = {
-  failed: '失败',
-  parsing: '解析中',
-  pending: '待解析',
-  ready: '已就绪',
-};
-
-const statusColors: Record<string, string> = {
-  failed: 'red',
-  parsing: 'processing',
-  pending: 'default',
-  ready: 'green',
-};
+const statusOptions = (
+  Object.keys(KNOWLEDGE_STATUS_META) as Array<
+    keyof typeof KNOWLEDGE_STATUS_META
+  >
+).map((value) => ({ label: KNOWLEDGE_STATUS_META[value].label, value }));
 
 const formOptions: VbenFormProps = {
   schema: [
@@ -252,6 +238,13 @@ function onDelete(row: AgentApi.KnowledgeDocument) {
   });
 }
 
+function statusMeta(status: string) {
+  return (
+    KNOWLEDGE_STATUS_META[status as keyof typeof KNOWLEDGE_STATUS_META] ??
+    unknownMeta(status)
+  );
+}
+
 function formatTime(value: string) {
   return value ? new Date(value).toLocaleString('zh-CN') : '—';
 }
@@ -309,7 +302,7 @@ function aclLabel(scope: string) {
 
       <template #title="{ row }">
         <button
-          class="text-left text-blue-600 hover:underline"
+          class="text-left text-primary hover:underline"
           type="button"
           @click="openDetail(row)"
         >
@@ -318,21 +311,21 @@ function aclLabel(scope: string) {
       </template>
 
       <template #status="{ row }">
-        <Tag :color="statusColors[row.status] ?? 'default'">
-          {{ statusLabels[row.status] ?? row.status }}
+        <Tag :color="statusMeta(row.status).tag">
+          {{ statusMeta(row.status).label }}
         </Tag>
       </template>
 
       <template #lastError="{ row }">
         <button
           v-if="row.status === 'failed' && row.lastError"
-          class="block max-w-[220px] truncate text-left text-red-500 hover:underline"
+          class="block max-w-56 truncate text-left text-destructive hover:underline"
           type="button"
           @click="openDetail(row)"
         >
           {{ row.lastError }}
         </button>
-        <span v-else class="text-foreground/30">—</span>
+        <span v-else class="text-muted-foreground">—</span>
       </template>
 
       <template #aclScope="{ row }">

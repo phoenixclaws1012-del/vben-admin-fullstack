@@ -14,6 +14,9 @@ import {
   getKnowledgeSourceBlob,
 } from '#/api/agent';
 
+import { DRAWER_WIDTH } from '../../shared/layout';
+import { KNOWLEDGE_STATUS_META, unknownMeta } from '../../shared/status';
+
 /**
  * 知识库文档详情抽屉。
  *
@@ -145,23 +148,12 @@ function releasePdf() {
 
 onBeforeUnmount(releasePdf);
 
-const statusLabelMap: Record<string, string> = {
-  failed: '解析失败',
-  parsing: '解析中',
-  pending: '排队中',
-  ready: '已就绪',
-};
-
-function statusLabel(status?: null | string) {
-  return (status && statusLabelMap[status]) || status || '—';
+function statusMeta(status?: null | string) {
+  return status
+    ? (KNOWLEDGE_STATUS_META[status as keyof typeof KNOWLEDGE_STATUS_META] ??
+        unknownMeta(status))
+    : unknownMeta('');
 }
-
-const statusColors: Record<string, string> = {
-  failed: 'red',
-  parsing: 'processing',
-  pending: 'default',
-  ready: 'green',
-};
 
 function sourceTypeLabel(type?: null | string) {
   if (!type) return '—';
@@ -212,7 +204,7 @@ function formatTime(value?: null | string) {
 </script>
 
 <template>
-  <Drawer class="w-[760px] max-w-[94vw]" title="文档详情">
+  <Drawer :class="DRAWER_WIDTH.lg" title="文档详情">
     <div class="p-4">
       <Spin v-if="loading" class="flex justify-center py-10" />
       <Empty
@@ -220,56 +212,70 @@ function formatTime(value?: null | string) {
         description="无法读取该文档，可能已删除或没有权限"
       />
       <template v-else-if="doc">
-        <div class="mb-3 rounded-md border p-3">
+        <div class="mb-3 rounded-md border border-border bg-card p-3">
           <div class="flex items-center justify-between gap-2">
-            <span class="font-medium">{{ doc.title }}</span>
-            <Tag :color="statusColors[doc.status] ?? 'default'">
-              {{ statusLabel(doc.status) }}
+            <span class="min-w-0 font-medium">{{ doc.title }}</span>
+            <Tag :color="statusMeta(doc.status).tag">
+              {{ statusMeta(doc.status).label }}
             </Tag>
           </div>
 
           <div
             v-if="doc.lastError"
-            class="mt-2 rounded-md border border-red-200 bg-red-50/60 p-2"
+            class="mt-2 rounded-md border border-destructive/30 bg-destructive/10 p-2"
           >
-            <div class="text-xs font-medium text-red-600">失败原因</div>
+            <div class="text-xs font-medium text-destructive">失败原因</div>
             <pre
-              class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words text-sm text-red-700"
+              class="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-words text-sm text-destructive"
               >{{ doc.lastError }}</pre>
           </div>
 
-          <div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-            <div class="flex gap-2">
-              <span class="shrink-0 text-foreground/50">来源类型</span>
-              <span>{{ sourceTypeLabel(doc.sourceType) }}</span>
+          <div
+            class="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-2"
+          >
+            <div class="flex min-w-0 gap-2">
+              <span class="shrink-0 text-muted-foreground">来源类型</span>
+              <span class="min-w-0 break-words">{{
+                sourceTypeLabel(doc.sourceType)
+              }}</span>
             </div>
-            <div class="flex gap-2">
-              <span class="shrink-0 text-foreground/50">原件文件</span>
-              <span class="truncate">{{ source?.fileName ?? '—' }}</span>
+            <div class="flex min-w-0 gap-2">
+              <span class="shrink-0 text-muted-foreground">原件文件</span>
+              <span class="min-w-0 truncate">{{
+                source?.fileName ?? '—'
+              }}</span>
             </div>
-            <div class="flex gap-2">
-              <span class="shrink-0 text-foreground/50">文件大小</span>
-              <span>{{ sizeLabel(source?.size) }}</span>
+            <div class="flex min-w-0 gap-2">
+              <span class="shrink-0 text-muted-foreground">文件大小</span>
+              <span class="min-w-0 break-words">{{
+                sizeLabel(source?.size)
+              }}</span>
             </div>
-            <div class="flex gap-2">
-              <span class="shrink-0 text-foreground/50">文件格式</span>
-              <span>{{ kindLabel(source?.kind) }}</span>
+            <div class="flex min-w-0 gap-2">
+              <span class="shrink-0 text-muted-foreground">文件格式</span>
+              <span class="min-w-0 break-words">{{
+                kindLabel(source?.kind)
+              }}</span>
             </div>
-            <div class="flex gap-2">
-              <span class="shrink-0 text-foreground/50">可见范围</span>
-              <span>{{ aclLabel(doc.aclScope) }}</span>
+            <div class="flex min-w-0 gap-2">
+              <span class="shrink-0 text-muted-foreground">可见范围</span>
+              <span class="min-w-0 break-words">{{
+                aclLabel(doc.aclScope)
+              }}</span>
             </div>
-            <div class="flex gap-2">
-              <span class="shrink-0 text-foreground/50">版本</span>
-              <span>v{{ doc.version }}</span>
+            <div class="flex min-w-0 gap-2">
+              <span class="shrink-0 text-muted-foreground">版本</span>
+              <span class="min-w-0 break-words">v{{ doc.version }}</span>
             </div>
-            <div class="flex gap-2">
-              <span class="shrink-0 text-foreground/50">切片数量</span>
-              <span>{{ doc.chunkCount ?? chunks.length }} 个</span>
+            <div class="flex min-w-0 gap-2">
+              <span class="shrink-0 text-muted-foreground">切片数量</span>
+              <span class="min-w-0 break-words">{{ doc.chunkCount ?? chunks.length }} 个</span>
             </div>
-            <div class="flex gap-2">
-              <span class="shrink-0 text-foreground/50">更新时间</span>
-              <span>{{ formatTime(doc.updatedAt) }}</span>
+            <div class="flex min-w-0 gap-2">
+              <span class="shrink-0 text-muted-foreground">更新时间</span>
+              <span class="min-w-0 break-words">{{
+                formatTime(doc.updatedAt)
+              }}</span>
             </div>
           </div>
 
@@ -285,13 +291,13 @@ function formatTime(value?: null | string) {
           </div>
         </div>
 
-        <div class="mb-3 flex items-center gap-1 border-b">
+        <div class="mb-3 flex items-center gap-1 border-b border-border">
           <button
             class="cursor-pointer border-b-2 px-3 py-1.5 text-sm transition-colors"
             :class="
               activeTab === 'source'
                 ? 'border-primary font-medium text-primary'
-                : 'border-transparent text-foreground/60 hover:text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             "
             type="button"
             @click="activeTab = 'source'"
@@ -303,7 +309,7 @@ function formatTime(value?: null | string) {
             :class="
               activeTab === 'chunks'
                 ? 'border-primary font-medium text-primary'
-                : 'border-transparent text-foreground/60 hover:text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
             "
             type="button"
             @click="activeTab = 'chunks'"
@@ -316,28 +322,28 @@ function formatTime(value?: null | string) {
           <Empty v-if="sourceError" :description="sourceError" />
           <p
             v-else-if="!source"
-            class="py-8 text-center text-sm text-foreground/60"
+            class="py-8 text-center text-sm text-muted-foreground"
           >
             该文档没有保留原件。
           </p>
           <template v-else>
             <p
               v-if="sourceTip"
-              class="mb-2 rounded-md bg-amber-50/70 px-3 py-2 text-xs text-amber-700"
+              class="mb-2 rounded-md bg-warning/10 px-3 py-2 text-xs text-warning"
             >
               {{ sourceTip }}
             </p>
             <iframe
               v-if="source.kind === 'pdf' && pdfUrl"
               :src="pdfUrl"
-              class="h-[70vh] w-full rounded-md border"
+              class="h-[70vh] w-full rounded-md border border-border"
               title="PDF 原件"
             ></iframe>
             <pre
               v-else-if="source.text"
-              class="max-h-[70vh] overflow-auto rounded-md border bg-foreground/[0.02] p-3 font-sans text-sm leading-6 whitespace-pre-wrap break-words text-foreground/80"
+              class="max-h-[70vh] overflow-auto rounded-md border border-border bg-muted p-3 font-sans text-sm leading-6 whitespace-pre-wrap break-words text-foreground"
               >{{ source.text }}</pre>
-            <p v-else class="py-8 text-center text-sm text-foreground/60">
+            <p v-else class="py-8 text-center text-sm text-muted-foreground">
               无法预览该格式，请下载原件查看。
             </p>
           </template>
@@ -346,7 +352,7 @@ function formatTime(value?: null | string) {
         <div v-show="activeTab === 'chunks'">
           <p
             v-if="chunks.length === 0"
-            class="py-8 text-center text-sm text-foreground/60"
+            class="py-8 text-center text-sm text-muted-foreground"
           >
             该文档还没有切片，解析完成后才有内容。
           </p>
@@ -358,21 +364,21 @@ function formatTime(value?: null | string) {
               class="rounded-md border p-3 transition-colors"
               :class="
                 activeChunk === item.chunkId
-                  ? 'border-blue-400 bg-blue-50/60'
+                  ? 'border-primary/40 bg-primary/5'
                   : 'border-border'
               "
             >
               <div class="flex items-center justify-between gap-2 text-xs">
-                <span class="text-foreground/60">
+                <span class="min-w-0 truncate text-muted-foreground">
                   #{{ item.seq }} {{ item.headingPath || '正文' }}
                   <template v-if="pageLabel(item)">
                     · {{ pageLabel(item) }}</template>
                 </span>
-                <span class="shrink-0 text-foreground/40">
+                <span class="shrink-0 text-muted-foreground">
                   {{ item.tokenCount }} token
                 </span>
               </div>
-              <p class="mt-2 whitespace-pre-wrap text-sm text-foreground/80">
+              <p class="mt-2 whitespace-pre-wrap text-sm text-foreground">
                 {{ item.content }}
               </p>
             </div>

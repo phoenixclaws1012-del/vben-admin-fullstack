@@ -10,6 +10,8 @@ import { Button, Input, Spin, Tag } from 'antdv-next';
 import { searchKnowledge } from '#/api/agent';
 import { message } from '#/utils/message';
 
+import { MODAL_WIDTH } from '../../shared/layout';
+
 /**
  * 检索测试。
  *
@@ -62,7 +64,7 @@ function scoreText(item: AgentApi.KnowledgeHit) {
 </script>
 
 <template>
-  <Modal class="w-[680px]" title="检索测试">
+  <Modal :class="MODAL_WIDTH.md" title="检索测试">
     <div class="mx-4">
       <div class="flex items-center gap-2">
         <Input
@@ -75,32 +77,38 @@ function scoreText(item: AgentApi.KnowledgeHit) {
           检索
         </Button>
       </div>
-      <p class="mt-2 text-xs text-foreground/50">
-        只返回当前账号可见、且状态为「已就绪」的文档切片；低于相似度阈值的向量结果不计入。
+      <p class="mt-2 text-xs text-muted-foreground">
+        只返回当前账号可见、且状态为「就绪」的文档切片；低于相似度阈值的向量结果不计入。
       </p>
 
       <Spin :spinning="loading">
         <div class="mt-3 max-h-[420px] space-y-2 overflow-y-auto">
           <p
             v-if="searched && hits.length === 0"
-            class="py-6 text-center text-sm text-foreground/60"
+            class="py-6 text-center text-sm text-muted-foreground"
           >
             没有召回任何切片，说明知识库里没有相关内容。
           </p>
           <div
             v-for="item in hits"
             :key="item.chunkId"
-            class="rounded-md border p-3"
+            class="rounded-md border border-border bg-card p-3"
           >
             <div class="flex items-center justify-between gap-2">
-              <span class="font-medium">{{ item.docTitle }}</span>
-              <Tag color="blue">{{ item.chunkId }}</Tag>
+              <span class="min-w-0 truncate font-medium">{{
+                item.docTitle
+              }}</span>
+              <Tag color="default" class="shrink-0">
+                <span class="max-w-40 truncate">{{ item.chunkId }}</span>
+              </Tag>
             </div>
-            <div class="mt-1 text-xs text-foreground/50">
+            <div class="mt-1 break-all text-xs text-muted-foreground">
               {{ item.headingPath || '正文' }} · {{ scoreText(item) }} ·
               {{ item.tokenCount }} token
             </div>
-            <p class="mt-2 whitespace-pre-wrap text-sm text-foreground/80">
+            <p
+              class="mt-2 whitespace-pre-wrap break-words text-sm text-foreground"
+            >
               {{ item.content }}
             </p>
           </div>
