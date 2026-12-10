@@ -1,16 +1,28 @@
 <script lang="ts" setup>
+import type { AgentModelTestResult } from '@vben/contracts';
+
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
 import { h, ref } from 'vue';
 
-import { Page, useVbenModal } from '@vben/common-ui';
+import {
+  Page,
+  useVbenModal,
+  VbenDescriptions,
+  VbenDescriptionsItem,
+} from '@vben/common-ui';
 
-import { Button, Modal, Switch } from 'antdv-next';
+import { Alert, Button, Modal, Switch, Tag } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { deleteModel, getModelList, updateModel } from '#/api/agent';
+import {
+  deleteModel,
+  getModelList,
+  testModelConnection,
+  updateModel,
+} from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { message } from '#/utils/message';
 import { isHandledHttpError } from '#/utils/request-error';
@@ -50,6 +62,12 @@ const pendingId = ref<null | string>(null);
 const deleteTarget = ref<AgentApi.Model | null>(null);
 const deleteAgentKeys = ref<string[]>([]);
 const deleteLoaded = ref(true);
+
+/** 正在测试连接的模型 id，防连点；结果与兜底错误填进结果弹窗 */
+const testingId = ref<null | string>(null);
+const testTarget = ref<AgentApi.Model | null>(null);
+const testResult = ref<AgentModelTestResult | null>(null);
+const testError = ref('');
 
 function formatTokenCount(tokens: number) {
   const value = Number(tokens ?? 0);
@@ -113,6 +131,10 @@ const [DeleteModal, deleteModalApi] = useVbenModal<AgentApi.Model | null>({
   },
 });
 
+const [TestResultModal, testResultModalApi] = useVbenModal({
+  footer: false,
+});
+
 const columns = [
   { field: 'key', minWidth: 150, title: '模型 Key' },
   { field: 'providerCode', minWidth: 110, title: '供应商' },
@@ -159,7 +181,7 @@ const columns = [
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 120,
+    width: 180,
   },
 ];
 
@@ -284,6 +306,40 @@ function extractReferenceAgents(error: unknown): null | string[] {
   return Array.isArray(agents) && agents.length > 0 ? [...agents] : null;
 }
 
+/** 测试连接：先开结果弹窗再请求；结果用 Modal + Descriptions 展示，不用 message 承载 */
+async function onTestConnection(row: AgentApi.Model) {
+  if (testingId.value) return;
+  testingId.value = row.id;
+  testTarget.value = row;
+  testResult.value = null;
+  testError.value = '';
+  testResultModalApi.setData(row).open();
+  try {
+    testResult.value = await testModelConnection(row.id);
+  } catch (error) {
+    testError.value = readErrorMessage(error);
+    // HTTP 业务失败（模型不存在 / 供应商停用 / 密钥无法解密）的可读原因由拦截器统一弹出；
+    // 这里只对非 HTTP 异常再兜底弹一次，避免重复提示。
+    if (!isHandledHttpError(error)) {
+      message.error(testError.value);
+    }
+  } finally {
+    testingId.value = null;
+  }
+}
+
+/** 从错误里取可读线索；取不到时退化为通用文案，不向外抛原始异常 */
+function readErrorMessage(error: unknown): string {
+  const responseData = (error as { response?: { data?: unknown } })?.response
+    ?.data;
+  if (responseData && typeof responseData === 'object') {
+    const record = responseData as Record<string, unknown>;
+    const text = record.error ?? record.message;
+    if (typeof text === 'string' && text) return text;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 function onExport() {
   exportCsv(
     'agent-models',
@@ -316,6 +372,41 @@ function onProvidersChanged() {
         kind="model"
       />
     </DeleteModal>
+    <TestResultModal :class="MODAL_WIDTH.sm" title="测试连接">
+      <div class="flex flex-col gap-3">
+        <p class="text-sm text-muted-foreground">
+          「{{ testTarget?.modelId }}」（{{ testTarget?.key }}）
+        </p>
+        <div v-if="testingId" class="text-sm text-muted-foreground">
+          正在请求供应商 /models，超时 5 秒自动终止…
+        </div>
+        <Alert v-if="testError" type="error" show-icon :message="testError" />
+        <VbenDescriptions
+          v-if="testResult"
+          :column="{ xs: 1, sm: 1 }"
+          bordered
+          size="small"
+        >
+          <VbenDescriptionsItem label="连通状态">
+            <Tag :color="testResult.ok ? 'green' : 'red'">
+              {{ testResult.ok ? '连通成功' : '连接失败' }}
+            </Tag>
+          </VbenDescriptionsItem>
+          <VbenDescriptionsItem label="耗时">
+            <span class="font-mono text-xs">{{ testResult.latencyMs }} ms</span>
+          </VbenDescriptionsItem>
+          <VbenDescriptionsItem label="模型条数">
+            {{ testResult.modelCount }}
+          </VbenDescriptionsItem>
+          <VbenDescriptionsItem
+            v-if="!testResult.ok && testResult.error"
+            label="错误文案"
+          >
+            <span class="text-destructive">{{ testResult.error }}</span>
+          </VbenDescriptionsItem>
+        </VbenDescriptions>
+      </div>
+    </TestResultModal>
     <Grid table-title="模型配置">
       <template #toolbar-tools>
         <TableToolbar>
@@ -407,6 +498,16 @@ function onProvidersChanged() {
           @click="onEdit(row)"
         >
           编辑
+        </Button>
+        <Button
+          v-access:code="'Agent:Model:Edit'"
+          :disabled="Boolean(testingId) && testingId !== row.id"
+          :loading="testingId === row.id"
+          size="small"
+          type="link"
+          @click="onTestConnection(row)"
+        >
+          测试连接
         </Button>
         <Button
           v-access:code="'Agent:Model:Delete'"
