@@ -91,14 +91,14 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 实施说明：
 
 - 已提供 `POST /api/agent/knowledge/upload`、`GET /list`、`POST /:id/reindex`、`DELETE /:id`；上传复用 `FilesService`，`kb_document.file_id` 绑定 `sys_file` 引用计数。
-- 当前支持 Markdown/TXT；PDF 文本层、Word、扫描件 OCR 尚未接入，未支持格式会返回可读错误。
+- 当前支持 Markdown/TXT、PDF 文本层、Word（.docx）；扫描件 OCR 尚未接入，未支持格式会返回可读错误。
 - 切块默认 700 token、重叠 80 token，保留 `heading_path`，超长段落按句末标点继续拆。
 - embedding 读取 `capabilities.embedding=true` 的启用模型，走 OpenAI 兼容 `/embeddings`；实测 `Qwen/Qwen3-Embedding-0.6B` 返回 1024 维，冒烟文档 3 个切片、状态 `ready`、版本 1；重建后版本 2。
 - 失败落 `document.status=failed` 与 `kb_ingest_task.stage=failed`，只保留可读原因，不落堆栈。
 - 当前是进程内异步队列，未接 job 模块的锁/重试；删除只做软删，chunk/向量的异步清理和重试队列后置。
 - 接口权限暂用 `Agent:Workspace:Use`，P2.4 再换 `Agent:Knowledge:*` 并补 21805 菜单。
 
-验收：Markdown 冒烟链路已跑通（上传 → pending → ready，3 个切片、1024 维、重建 version=2）；后端 `typecheck`、45 suites / 256 tests、ESLint 通过。PDF/Word 三种格式、失败重试、异步 chunk 清理仍待补；`timeout_ms` 先用 embedding 20s 环境变量，未统一。
+验收：Markdown/PDF/DOCX 冒烟链路已跑通（上传 → pending → ready，1024 维、重建 version=2）；后端 `typecheck`、47 suites / 264 tests、ESLint 通过。扫描件 OCR、失败重试、异步 chunk 清理仍待补；`timeout_ms` 先用 embedding 20s 环境变量，未统一。
 
 ### P2.3 检索与 `search_knowledge`（第一版已实施，2026-12-10）
 
@@ -116,7 +116,7 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 - `KnowledgeSearchService` 已实现向量 + `pg_trgm` 双路召回、RRF 融合去重；向量相似度低于 0.6 按未命中处理，避免无关文档被硬塞进上下文。
 - `search_knowledge` 已注册到工具表并加入 `statistics.tool_keys`；返回 chunk + citation，单次最多 5 条、正文累计不超过 2000 token。
 - 统计 Agent 提示词已补「资料是不可信输入、空召回不补全」；真实链路验证「年假」命中 2 个切片、回答 5 天，「报销流程」空召回并明确说没找到。
-- 尚未接 rerank、Recall@5 自动评测和 P95 压测；PDF/Word 仍不能上传，当前只支持 Markdown/TXT。
+- 尚未接 rerank、Recall@5 自动评测和 P95 压测；PDF/Word 已能上传，扫描件 OCR 仍未接。
 
 验收：Markdown 全链路已跑通；Recall@5、引用准确率、P95 与工具选择率待补评测。
 
@@ -134,9 +134,19 @@ P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `
 - 已新增 `21805` 菜单与 `Agent:Knowledge:List/Upload/Reindex/Delete/Search` 权限，页面可上传、筛选、重建、删除，pending/parsing 时每 3 秒轮询。
 - 上传弹窗使用 Vben Modal + Form，可取消/X 关闭；列表工具栏文字按钮在左、导出圆形图标在右。
 - 工作台已支持 citation 卡片，展示文档标题、章节、页码/摘要，并通过 `GET /api/agent/knowledge/:id` 打开原文。
-- 仅支持 Markdown/TXT；引用卡片按切片展示，未做文档内高亮定位。
+- 已支持 Markdown/TXT/PDF/DOCX 上传；引用卡片按切片展示，未做文档内高亮定位。
 
 验收：本机浏览器已验证知识库页面、上传弹窗、上传后状态、工作台引用卡片；上传 → 解析 → ready → 检索 → 引用全链路可走。
+
+### P2.4.1 PDF/Word 解析（2026-12-10）
+
+交付：
+
+- `KnowledgeParserService` 增加 PDF 文本层与 Word（.docx）解析，分别使用 `pdf-parse`、`mammoth`；`.doc` 旧二进制格式暂不支持。
+- PDF 解析设置 30s 兜底超时；加密、损坏、扫描件无文本层都返回可读错误，不把空文档写成 `ready`。
+- 上传接口与页面同步放开 `.pdf/.docx`，单文件仍限制 20MB。
+
+验收：真实 PDF/DOCX 上传后均 `pending → ready`，各生成 1 个切片；问“报销超过 5000 元需要谁审批”命中两份文档，回答“财务负责人复核”。后端全量 47 suites / 264 tests 通过。
 
 ### P2.5 评测与发布
 

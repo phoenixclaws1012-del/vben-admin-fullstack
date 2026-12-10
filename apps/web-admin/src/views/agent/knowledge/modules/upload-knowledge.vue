@@ -58,7 +58,7 @@ const [Modal, modalApi] = useVbenModal({
       return;
     }
     if (!file.value) {
-      message.warning('请选择要上传的 Markdown/TXT 文件');
+      message.warning('请选择要上传的 Markdown/TXT/PDF/DOCX 文件');
       return;
     }
     const values = (await formApi.getValues()) as {
@@ -101,7 +101,7 @@ defineExpose({ modalApi });
     <div class="mx-4 mt-3 rounded-md border border-dashed p-3">
       <input
         ref="fileInput"
-        accept=".md,.markdown,.txt"
+        accept=".md,.markdown,.txt,.pdf,.docx"
         class="hidden"
         type="file"
         @change="onFileChange"
@@ -111,8 +111,8 @@ defineExpose({ modalApi });
         <Button size="small" @click="onSelectFile">选择文件</Button>
       </div>
       <p class="mt-2 text-xs text-foreground/50">
-        当前支持 Markdown/TXT，单文件不超过 20
-        MB；上传后会在后台解析并生成向量。
+        当前支持 Markdown/TXT/PDF/DOCX，单文件不超过 20 MB；扫描件 PDF 暂不支持
+        OCR，上传后会在后台解析并生成向量。
       </p>
     </div>
   </Modal>
