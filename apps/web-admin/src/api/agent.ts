@@ -59,6 +59,27 @@ export namespace AgentApi {
     name: string;
     timeoutMs?: number;
   };
+  export type KnowledgeDocument = {
+    aclScope: string;
+    chunkCount: number;
+    createdAt: string;
+    fileId: null | string;
+    fileUrl: null | string;
+    id: string;
+    lastError: null | string;
+    ownerDeptId: null | string;
+    sourceType: string;
+    status: 'failed' | 'parsing' | 'pending' | 'ready';
+    title: string;
+    updatedAt: string;
+    version: number;
+  };
+  export type KnowledgeListParams = {
+    keyword?: string;
+    page?: number;
+    pageSize?: number;
+    status?: string;
+  };
 }
 
 /** 定义列表（含所有版本） */
@@ -199,4 +220,47 @@ export function getRunSpans(runId: string) {
 /** artifact 全量数据 */
 export function getArtifact(id: string) {
   return requestClient.get<AgentApi.ArtifactData>(`/agent/artifact/${id}`);
+}
+
+/** 知识库文档列表 */
+export function getKnowledgeList(params: AgentApi.KnowledgeListParams) {
+  return requestClient.get<{
+    items: AgentApi.KnowledgeDocument[];
+    total: number;
+  }>('/agent/knowledge/list', { params });
+}
+
+/** 上传知识库文档 */
+export function uploadKnowledge(
+  file: File,
+  data: { aclScope?: string; title?: string },
+) {
+  return requestClient.upload<AgentApi.KnowledgeDocument>(
+    '/agent/knowledge/upload',
+    { ...data, file },
+  );
+}
+
+/** 重建知识库文档 */
+export function reindexKnowledge(id: string) {
+  return requestClient.post<{ queued: boolean }>(
+    `/agent/knowledge/${id}/reindex`,
+  );
+}
+
+/** 删除知识库文档 */
+export function deleteKnowledge(id: string) {
+  return requestClient.delete(`/agent/knowledge/${id}`);
+}
+
+/** 知识库文档详情 */
+export function getKnowledgeDocument(id: string) {
+  return requestClient.get<{
+    aclScope: string;
+    fileUrl: null | string;
+    id: string;
+    status: AgentApi.KnowledgeDocument['status'];
+    title: string;
+    version: number;
+  }>(`/agent/knowledge/${id}`);
 }

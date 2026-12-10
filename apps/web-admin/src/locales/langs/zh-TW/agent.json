@@ -22,5 +22,12 @@
   },
   "run": {
     "title": "執行記錄"
+  },
+  "knowledge": {
+    "title": "知識庫",
+    "upload": "上傳文件",
+    "reindex": "重建索引",
+    "delete": "刪除文件",
+    "search": "檢索知識庫"
   }
 }

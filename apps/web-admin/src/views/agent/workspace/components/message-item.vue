@@ -8,6 +8,7 @@ import { computed } from 'vue';
 import { Alert } from 'antdv-next';
 
 import ArtifactChart from './artifact-chart.vue';
+import ArtifactCitation from './artifact-citation.vue';
 import ArtifactTable from './artifact-table.vue';
 import ToolApproval from './tool-approval.vue';
 import ToolCall from './tool-call.vue';
@@ -27,6 +28,10 @@ type Block =
       name: string;
       output?: unknown;
       state: string;
+    }
+  | {
+      citations: Extract<AgentArtifact, { type: 'citation' }>[];
+      kind: 'citation';
     }
   | { kind: 'chart'; spec: Extract<AgentArtifact, { type: 'chart' }> }
   | { kind: 'error'; message: string }
@@ -48,6 +53,11 @@ function cleanText(text: string) {
 
 const blocks = computed<Block[]>(() => {
   const result: Block[] = [];
+  const citations: Block[] = [];
+  let lastCitation: null | {
+    citations: Extract<AgentArtifact, { type: 'citation' }>[];
+    kind: 'citation';
+  } = null;
   for (const raw of props.message.parts as unknown[]) {
     const part = raw as Record<string, unknown>;
     const type = String(part.type ?? '');
@@ -73,6 +83,13 @@ const blocks = computed<Block[]>(() => {
       if (artifact.type === 'chart')
         result.push({ kind: 'chart', spec: artifact });
       if (artifact.type === 'table') result.push({ kind: 'table', artifact });
+      if (artifact.type === 'citation') {
+        if (lastCitation) lastCitation.citations.push(artifact);
+        else {
+          lastCitation = { citations: [artifact], kind: 'citation' };
+          citations.push(lastCitation);
+        }
+      }
       continue;
     }
     if (type === 'data-error') {
@@ -83,7 +100,7 @@ const blocks = computed<Block[]>(() => {
       });
     }
   }
-  return result;
+  return [...result, ...citations];
 });
 </script>
 
@@ -124,6 +141,11 @@ const blocks = computed<Block[]>(() => {
           :columns="block.artifact.columns"
           :preview="block.artifact.preview"
           :row-count="block.artifact.rowCount"
+        />
+
+        <ArtifactCitation
+          v-else-if="block.kind === 'citation'"
+          :citations="block.citations"
         />
 
         <Alert

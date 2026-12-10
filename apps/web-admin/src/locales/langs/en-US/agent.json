@@ -22,5 +22,12 @@
   },
   "run": {
     "title": "Runs"
+  },
+  "knowledge": {
+    "title": "Knowledge Base",
+    "upload": "Upload document",
+    "reindex": "Reindex",
+    "delete": "Delete document",
+    "search": "Search knowledge"
   }
 }

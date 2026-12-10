@@ -22,5 +22,12 @@
   },
   "run": {
     "title": "运行记录"
+  },
+  "knowledge": {
+    "title": "知识库",
+    "upload": "上传文档",
+    "reindex": "重建索引",
+    "delete": "删除文档",
+    "search": "检索知识库"
   }
 }
