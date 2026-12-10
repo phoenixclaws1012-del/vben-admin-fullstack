@@ -19,14 +19,16 @@ apps/api/src/modules/
 ```
 
 - **Agent 是配置记录**（`sys_agent_definition`），不是 Nest 模块；新增 Agent 只在 21801 加一条定义，发布后自动进入统一工作台的路由候选，不需要新菜单或新会话入口。
+- 已发布版本不可原地改：编辑时派生下一个 `draft` 版本，发布后才生效；会话创建时锁定 `agent_key + agent_version`，后续消息不再重新路由。
+- 规则路由关键词存 `routing_keywords`，runtime 不出现具体 Agent 名；新会话才路由，老会话按锁定版本继续。
 - `agent-core` 与 `agent-tools` 的源码里不出现 `statistics` 之类的具体名字；统计相关字面量只存在于 `modules/agents/statistics`。
 - 子 Agent 只能以 **agent-as-tool** 的形式暴露给父 Agent，**最多一层委派**，不做多级编排。
 - 不引入 LangChain；P1 不做知识库，P2 按规范以 `search_knowledge` 工具接入；不做 Supervisor 自主规划。
 
 ## 2. 一次对话的时序
 
-1. `POST /api/agent/chat`：鉴权 → 取/建会话 → 落库用户消息 → 读 Redis `state / recent`。
-2. 路由：`agent-core/router` 按 `routing_keywords` 打分，唯一最高分直接命中；无命中或并列才调小模型（1200ms 超时），失败退回规则第一名并标记 `degraded`。
+1. `POST /api/agent/chat`：鉴权 → 新会话路由 / 老会话按锁定版本取定义 → 落库用户消息 → 读 Redis `state / recent`。
+2. 路由只发生在新建会话：`agent-core/router` 按 `routing_keywords` 打分，唯一最高分直接命中；无命中或并列才调小模型（1200ms 超时），失败退回规则第一名并标记 `degraded`。老会话的 route span 记 `matchedBy=session`。
 3. 上下文：system + 工具目录 + 指标目录 + 长期记忆 + 摘要 + 槽位 + 最近 N 轮，按 8k 预算组装，超预算丢最老轮次。
 4. 运行时：`streamText` + `stopWhen: stepCountIs(maxSteps)`，期间写 `data-stage`、`data-artifact`，工具结果强制过数值溯源。
 5. 结束：落库助手消息、artifact、run/span，刷新 Redis 热态，并向客户端补 `finish`。
@@ -41,6 +43,7 @@ apps/api/src/modules/
 | 摘要触发 | 轮次 > 12 **或** 估算 token > 6000，异步滚动摘要，原消息仍全量留在 PG |
 | 工具结果 | 不进历史上下文，只保留结论与溯源片段，避免预算被表格撑爆 |
 | 同一会话并发 | Redis `setIfAbsent` 抢锁，抢不到返回 409，避免两条流写乱消息序号 |
+| 版本锁定 | 会话创建时落 `agent_key + agent_version`；老会话不因新版本发布或路由变化而切换 Agent |
 
 Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态，最坏是丢一次摘要缓存。
 
@@ -92,7 +95,7 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 `views/agent/workspace` 是所有 Agent 的唯一会话入口，使用 `@ai-sdk/vue` 的 `useChat` + `DefaultChatTransport`：
 
 - 不按 Agent 拆页面；请求由后端 `router` 在已发布定义里选择，响应头回传 `x-agent-key/name` 供界面显示；
-- 新增 Agent 只新增定义并发布，工作台自动可见，不需要新增菜单、路由或会话入口；
+- 新增 Agent 只新增定义并发布，工作台自动可见，不需要新增菜单、路由或会话入口；已打开的会话仍走创建时锁定的 Agent 版本，要换 Agent 需新建会话；
 - 21801 的主模型、兜底模型从 21804 模型管理选择，工具白名单从 21802 工具注册表多选；
 
 - `data-stage` 驱动阶段条，`data-artifact` 触发图表/表格渲染；

@@ -2,7 +2,7 @@
 
 > 依据：《Agent 接入规范 v1》第 2、4、5、6、9、10、13 章
 > 仓库：`/Users/y2001/code/agent/vben`（Vben Admin Monorepo，NestJS + Vue3）
-> 状态：待确认，确认后才写代码
+> 状态：P1 已实施，正在按验收项完善（2026-12-10）
 
 ## 0. 结论
 
@@ -10,9 +10,9 @@ P1 交付「一个 runtime + 一个统计 Agent」：`modules/agent-core` 提供
 
 对话链路：浏览器 `useChat` → `POST /api/agent/chat`（UIMessageStream）→ runtime 组装 brief → 工具读库（只读账号、SQL 层注入 data-scope）→ `data-stage` / `data-artifact` 回传 → run/span 落库。
 
-## 1. 先要你确认的 7 处口径问题（文档 / 指令 / 现库不一致）
+## 1. 已处理的 7 处口径问题（决策记录）
 
-这些我没有自行改，按「先告诉你」处理。括号里是我的建议，默认按建议执行。
+下面 7 项已在实施中收口，保留作为决策记录；其中菜单、迁移、字段类型以实际迁移为准。
 
 | # | 冲突点 | 现状 | 建议 |
 | --- | --- | --- | --- |
