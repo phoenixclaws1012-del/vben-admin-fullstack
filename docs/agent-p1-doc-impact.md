@@ -2,6 +2,8 @@
 
 > 飞书原文：<https://my.feishu.cn/docx/TJX5dAYtro0CgGxnhKIcxAMcnwc>
 > 本文只列 P1 实现与原文不一致、需要回写的地方；飞书原文未改，等你确认后再动。
+>
+> 2026-12-10 已把第 1–5 节追加到飞书文末「15. P1 实现回写（2026-12-10）」；第 6、7 节仍待确认。
 
 ## 1. 定义表字段补 `routing_keywords`
 
