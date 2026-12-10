@@ -75,6 +75,16 @@ export class KnowledgeController {
   async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.knowledge.detail(id, user);
   }
+
+  /**
+   * 文档切片列表，用于页面内预览原文。
+   */
+  @ApiOperation({ summary: '知识库文档切片' })
+  @Get(':id/chunks')
+  @Permissions('Agent:Knowledge:List')
+  async chunks(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.knowledge.chunks(id, user);
+  }
   /* eslint-enable perfectionist/sort-classes */
 
   /**

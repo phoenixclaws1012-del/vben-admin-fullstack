@@ -33,6 +33,29 @@ export class KnowledgeService {
   ) {}
 
   /**
+   * 文档切片列表，用于页面内预览原文。
+   *
+   * 只返回已解析出的切片文本，不读磁盘文件：
+   * PDF/DOCX 前端无法直接渲染，切片才是真正参与检索、也是引用指向的内容。
+   *
+   * @param id 文档 ID
+   * @param user 当前用户
+   */
+  async chunks(id: string, user: AuthUser) {
+    const document = await this.findAccessible(id, user);
+    if (!document) throw new NotFoundException('文档不存在');
+    return this.dataSource.query(
+      `SELECT c.id AS "chunkId", c.seq, c.heading_path AS "headingPath",
+              c.content, c.token_count AS "tokenCount",
+              c.page_from AS "pageFrom", c.page_to AS "pageTo"
+       FROM "kb_chunk" c
+       WHERE c.document_id = $1
+       ORDER BY c.seq ASC`,
+      [id],
+    );
+  }
+
+  /**
    * 文档详情，用于引用回到原文。
    *
    * @param id 文档 ID
