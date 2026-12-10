@@ -79,6 +79,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       } else {
         message = exception.message;
       }
+      if (body?.details !== undefined) {
+        details = body.details;
+      }
       cause = exception.message;
     } else if (exception instanceof QueryFailedError) {
       const driverError = (exception as any).driverError ?? {};

@@ -9,11 +9,13 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { encryptSecret } from '../config/config-crypto.util';
+import { AgentDefinitionEntity } from './entities/agent-definition.entity';
 import { AgentModelProviderEntity } from './entities/agent-model-provider.entity';
 import { AgentModelEntity } from './entities/agent-model.entity';
 import { AgentToolEntity } from './entities/agent-tool.entity';
@@ -50,6 +52,8 @@ export class AgentConfigService {
     private readonly models: Repository<AgentModelEntity>,
     @InjectRepository(AgentModelProviderEntity)
     private readonly providers: Repository<AgentModelProviderEntity>,
+    @InjectRepository(AgentDefinitionEntity)
+    private readonly definitions: Repository<AgentDefinitionEntity>,
   ) {}
 
   /**
@@ -130,6 +134,34 @@ export class AgentConfigService {
       }),
     );
     return saved.id;
+  }
+
+  /**
+   * 物理删除模型。
+   *
+   * 被任意 Agent（草稿或已发布）的主模型或兜底模型引用时拒绝删除；
+   * 供应商不随模型删除。
+   *
+   * @param id 模型主键
+   */
+  async deleteModel(id: string): Promise<string> {
+    const model = await this.models.findOne({ where: { id } });
+    if (!model) throw new NotFoundException('模型不存在');
+
+    const defs = await this.definitions
+      .createQueryBuilder('d')
+      .where('d.model = :key OR d.fallbackModel = :key', { key: model.key })
+      .getMany();
+    const agents = [...new Set(defs.map((def) => def.key))].toSorted();
+    if (agents.length > 0) {
+      throw new UnprocessableEntityException({
+        message: `该模型被以下 Agent 引用：${agents.join('、')}，请先解除引用后再删除`,
+        details: { agents },
+      });
+    }
+
+    await this.models.delete(id);
+    return id;
   }
 
   /** 模型列表 */

@@ -153,6 +153,15 @@ export class AgentConfigController {
     return { id };
   }
 
+  /** 删除模型 */
+  @ApiOperation({ summary: '删除模型' })
+  @Delete('model/:id')
+  @Permissions('Agent:Model:Delete')
+  async removeModel(@Param('id') id: string) {
+    await this.configService.deleteModel(id);
+    return { id };
+  }
+
   /** 更新定义 */
   @ApiOperation({ summary: '更新 Agent 定义' })
   @Permissions('Agent:Definition:Edit')
