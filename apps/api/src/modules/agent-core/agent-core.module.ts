@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AgentToolsModule } from '../agent-tools/agent-tools.module';
+import { ToolReferenceService } from '../agent-tools/tool-reference.service';
+import { ToolTrialService } from '../agent-tools/tool-trial.service';
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { AgentConfigService } from './agent-config.service';
 import { AgentDefinitionService } from './agent-definition.service';
@@ -30,6 +32,7 @@ import { AgentRouterService } from './router/agent-router.service';
 import { AgentRuntimeService } from './runtime/agent-runtime.service';
 import { AgentModelFactory } from './runtime/model-factory';
 import { AgentSessionService } from './session/agent-session.service';
+import { AgentToolController } from './tool.controller';
 import { AgentTraceController } from './trace.controller';
 import { AgentTraceService } from './trace/trace.service';
 
@@ -44,6 +47,7 @@ import { AgentTraceService } from './trace/trace.service';
     AgentChatController,
     AgentConfigController,
     AgentEvalController,
+    AgentToolController,
     AgentTraceController,
   ],
   exports: [AgentArtifactService, AgentDefinitionService, AgentTraceService],
@@ -67,6 +71,8 @@ import { AgentTraceService } from './trace/trace.service';
   ],
   providers: [
     AgentArtifactService,
+    ToolReferenceService,
+    ToolTrialService,
     AgentChatService,
     AgentConfigService,
     AgentDefinitionService,

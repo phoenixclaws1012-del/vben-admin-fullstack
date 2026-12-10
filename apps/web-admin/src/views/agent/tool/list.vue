@@ -25,7 +25,9 @@ import { isHandledHttpError } from '#/utils/request-error';
 import { exportCsv } from '../shared/export-csv';
 import { DRAWER_WIDTH, MODAL_WIDTH } from '../shared/layout';
 import { ENABLED_META } from '../shared/status';
+import ReferenceDrawer from './components/reference-drawer.vue';
 import SchemaPanel from './components/schema-panel.vue';
+import TrialDrawer from './components/trial-drawer.vue';
 
 /**
  * 工具注册表。
@@ -58,6 +60,8 @@ const editing = ref<AgentApi.Tool | null>(null);
 const detail = ref<AgentApi.Tool | null>(null);
 /** 正在切换启停的工具 id，防止连点 */
 const toggling = ref<Set<string>>(new Set());
+const referenceDrawer = ref<InstanceType<typeof ReferenceDrawer> | null>(null);
+const trialDrawer = ref<InstanceType<typeof TrialDrawer> | null>(null);
 
 const kindOptions = [
   { label: '只读', value: 'read' },
@@ -108,7 +112,7 @@ const columns = [
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 130,
+    width: 210,
   },
 ];
 
@@ -246,6 +250,22 @@ function onDetail(row: AgentApi.Tool) {
   drawerApi.setData(row).open();
 }
 
+/** 非只读工具的试运行入口禁用原因，与后端拒绝文案对齐 */
+function trialDisabledReason(row: AgentApi.Tool): string {
+  if (row.kind === 'write') return '写入工具可能产生写操作，不支持试运行';
+  if (row.kind === 'interactive')
+    return '交互工具需要等待用户交互，不支持试运行';
+  return '';
+}
+
+function onReference(row: AgentApi.Tool) {
+  referenceDrawer.value?.show(row);
+}
+
+function onTrial(row: AgentApi.Tool) {
+  trialDrawer.value?.show(row);
+}
+
 /** 列表内直接启停：成功才落盘，失败回滚原状态并提示错误 */
 async function onToggle(row: AgentApi.Tool, next: boolean) {
   if (toggling.value.has(row.id)) return;
@@ -328,6 +348,24 @@ function onExport() {
           编辑
         </Button>
         <Button size="small" type="link" @click="onDetail(row)">详情</Button>
+        <Button
+          size="small"
+          type="link"
+          v-access:code="'Agent:Tool:List'"
+          @click="onReference(row)"
+        >
+          引用
+        </Button>
+        <Button
+          size="small"
+          :disabled="row.kind !== 'read'"
+          :title="trialDisabledReason(row)"
+          type="link"
+          v-access:code="'Agent:Tool:List'"
+          @click="onTrial(row)"
+        >
+          试运行
+        </Button>
       </template>
     </Grid>
 
@@ -371,5 +409,8 @@ function onExport() {
         <SchemaPanel title="出参 Schema" :schema="detail?.outputSchema" />
       </div>
     </Drawer>
+
+    <ReferenceDrawer ref="referenceDrawer" />
+    <TrialDrawer ref="trialDrawer" />
   </Page>
 </template>

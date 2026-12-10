@@ -87,6 +87,26 @@ export class ToolRegistryService {
   }
 
   /**
+   * 取单个工具实现构造出的 AI SDK Tool（试运行用）。
+   *
+   * 不改动 `build` 的批量构造与权限过滤语义；登记表里有实现才返回，
+   * 否则返回 `undefined`，由调用方给出稳定错误文案。
+   *
+   * @param key 工具 key
+   * @param context 试运行干跑上下文
+   * @param description 工具说明
+   */
+  buildOne(
+    key: string,
+    context: ToolRunContext,
+    description: string,
+  ): Tool | undefined {
+    const implementation = this.implementations.get(key);
+    if (!implementation) return undefined;
+    return implementation.build(context, description);
+  }
+
+  /**
    * 取工具说明，拼进上下文静态层。
    *
    * @param keys 白名单
