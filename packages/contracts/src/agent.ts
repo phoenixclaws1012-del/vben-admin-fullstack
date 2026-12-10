@@ -570,6 +570,8 @@ export interface AgentModelTestResult {
   latencyMs: number;
   /** 供应商返回的模型条数，取不到时为 0 */
   modelCount: number;
+  /** 探测方式：models 走 /models 列表，chat 为降级的最小对话探测 */
+  mode: 'chat' | 'models';
   /** 稳定错误文案，不含密钥、堆栈与响应体原文 */
   error: null | string;
 }
@@ -582,6 +584,8 @@ export interface AgentMetricPreviewInput {
   to: string;
   /** 分组维度，必须属于该指标的 dimensions */
   dimension?: string;
+  /** IANA 时区，非法或缺省回退 Asia/Shanghai */
+  timezone?: string;
 }
 
 /** 指标试算结果 */
