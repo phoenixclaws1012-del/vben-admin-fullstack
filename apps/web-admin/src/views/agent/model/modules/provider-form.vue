@@ -30,6 +30,7 @@ const schema: VbenFormSchema[] = [
     label: '供应商编码',
     rules: z
       .string()
+      .min(1, '请输入供应商编码')
       .regex(
         /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/,
         '只能由字母、数字、下划线和连字符组成',
@@ -48,11 +49,12 @@ const schema: VbenFormSchema[] = [
   {
     component: 'Input',
     componentProps: {
+      maxlength: 256,
       placeholder: '兼容 OpenAI 协议，例如 https://api.openai.com/v1',
     },
     fieldName: 'baseUrl',
     label: 'Base URL',
-    rules: z.string().url('请输入合法的 URL'),
+    rules: z.string().min(1, '请输入 Base URL').url('请输入合法的 URL'),
   },
   {
     component: 'VbenInputPassword',
@@ -78,7 +80,12 @@ const schema: VbenFormSchema[] = [
   },
   {
     component: 'InputNumber',
-    componentProps: { min: 1000, style: { width: '100%' } },
+    componentProps: {
+      min: 1000,
+      precision: 0,
+      step: 1000,
+      style: { width: '100%' },
+    },
     defaultValue: 20_000,
     fieldName: 'timeoutMs',
     label: '超时（毫秒）',
@@ -111,6 +118,20 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Provider | null>({
       return;
     }
     const values = (await formApi.getValues()) as AgentApi.ProviderInput;
+    const timeoutMs = Number(values.timeoutMs);
+    const maxRetries = Number(values.maxRetries);
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 1000) {
+      message.warning('超时需不小于 1000 毫秒');
+      return;
+    }
+    if (
+      !Number.isFinite(maxRetries) ||
+      maxRetries < 0 ||
+      !Number.isInteger(maxRetries)
+    ) {
+      message.warning('最大重试需为不小于 0 的整数');
+      return;
+    }
     modalApi.lock();
     try {
       const current = formData.value;
@@ -119,17 +140,17 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Provider | null>({
             apiKey: values.apiKey || undefined,
             baseUrl: values.baseUrl.trim(),
             enabled: values.enabled,
-            maxRetries: values.maxRetries,
-            timeoutMs: values.timeoutMs,
+            maxRetries,
+            timeoutMs,
           })
         : createProvider({
             apiKey: values.apiKey?.trim() || undefined,
             baseUrl: values.baseUrl.trim(),
             code: values.code.trim(),
             enabled: values.enabled,
-            maxRetries: values.maxRetries,
+            maxRetries,
             name: values.name.trim(),
-            timeoutMs: values.timeoutMs,
+            timeoutMs,
           }));
       modalApi.close();
       emit('success');

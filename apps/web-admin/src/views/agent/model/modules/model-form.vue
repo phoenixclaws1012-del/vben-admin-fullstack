@@ -51,6 +51,7 @@ const schema: VbenFormSchema[] = [
   {
     component: 'Input',
     componentProps: {
+      maxlength: 128,
       placeholder: '供应商侧的模型名，例如 gpt-4.1',
     },
     fieldName: 'modelId',
@@ -155,6 +156,25 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
       return;
     }
     const { capabilities: selected, ...rest } = values;
+    if (!rest.modelId?.trim()) {
+      message.warning('请填写供应商模型名');
+      return;
+    }
+    const contextK = Number(rest.contextWindow ?? 0);
+    const maxOutputK = Number(rest.maxOutput ?? 0);
+    if (!Number.isFinite(contextK) || contextK < 1) {
+      message.warning('上下文窗口需不小于 1K');
+      return;
+    }
+    if (!Number.isFinite(maxOutputK) || maxOutputK < 0.0625) {
+      message.warning('最大输出需不小于 0.0625K');
+      return;
+    }
+    const prices = [rest.priceIn, rest.priceCachedIn, rest.priceOut];
+    if (prices.some((p) => !Number.isFinite(Number(p)) || Number(p) < 0)) {
+      message.warning('单价不能为负数');
+      return;
+    }
     const capabilities = Object.fromEntries(
       capabilityOptions.map((item) => [
         item.value,
@@ -162,20 +182,21 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
       ]),
     );
     const initial = initialTokens.value;
-    const contextK = Number((rest.contextWindow ?? 0).toFixed(2));
-    const maxOutputK = Number((rest.maxOutput ?? 0).toFixed(2));
+    const contextKRounded = Number(contextK.toFixed(2));
+    const maxOutputKRounded = Number(maxOutputK.toFixed(2));
     const payload = {
       ...rest,
       capabilities,
       contextWindow:
         initial &&
-        contextK === Number((initial.contextWindow / 1024).toFixed(2))
+        contextKRounded === Number((initial.contextWindow / 1024).toFixed(2))
           ? initial.contextWindow
-          : Math.round(contextK * 1024),
+          : Math.round(contextKRounded * 1024),
       maxOutput:
-        initial && maxOutputK === Number((initial.maxOutput / 1024).toFixed(2))
+        initial &&
+        maxOutputKRounded === Number((initial.maxOutput / 1024).toFixed(2))
           ? initial.maxOutput
-          : Math.round(maxOutputK * 1024),
+          : Math.round(maxOutputKRounded * 1024),
       modelId: rest.modelId.trim(),
     };
 

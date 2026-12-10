@@ -2,14 +2,19 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
+import { h, ref } from 'vue';
+
 import { useVbenModal } from '@vben/common-ui';
 
-import { Button, Tag } from 'antdv-next';
+import { Button, Modal, Switch, Tag } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { getProviderList } from '#/api/agent';
+import { getProviderList, updateProvider } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
+import { message } from '#/utils/message';
 
+import { fetchModelList, modelsCountByProvider } from '../components/impact';
+import StopConfirmContent from '../components/stop-confirm-content.vue';
 import ProviderForm from './provider-form.vue';
 
 const emit = defineEmits<{
@@ -21,10 +26,15 @@ const [ProviderFormModal, providerFormModalApi] = useVbenModal({
   destroyOnClose: true,
 });
 
+const models = ref<AgentApi.Model[]>([]);
+const modelsLoaded = ref(true);
+/** 正在启停的供应商 id，防止重复提交 */
+const pendingId = ref<null | string>(null);
+
 const columns = [
-  { field: 'code', minWidth: 130, title: '编码' },
-  { field: 'name', minWidth: 140, title: '名称' },
-  { field: 'baseUrl', minWidth: 220, title: 'Base URL' },
+  { field: 'code', minWidth: 120, title: '编码' },
+  { field: 'name', minWidth: 130, title: '名称' },
+  { field: 'baseUrl', minWidth: 200, title: 'Base URL' },
   {
     field: 'apiKeyMask',
     slots: { default: 'mask' },
@@ -32,17 +42,24 @@ const columns = [
     width: 110,
   },
   {
+    field: 'timeoutMs',
+    slots: { default: 'timeout' },
+    title: '超时',
+    width: 90,
+  },
+  { field: 'maxRetries', title: '最大重试', width: 90 },
+  {
     field: 'enabled',
     slots: { default: 'enabled' },
     title: '状态',
-    width: 90,
+    width: 110,
   },
   {
     field: 'action',
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 90,
+    width: 80,
   },
 ];
 
@@ -54,8 +71,13 @@ const [Grid, gridApi] = useVbenVxeGrid({
     proxyConfig: {
       ajax: {
         query: async () => {
-          const list = await getProviderList();
-          return { items: list, total: list.length };
+          const [providers, modelResult] = await Promise.all([
+            getProviderList(),
+            fetchModelList(),
+          ]);
+          models.value = modelResult.items;
+          modelsLoaded.value = modelResult.loaded;
+          return { items: providers, total: providers.length };
         },
       },
     },
@@ -70,9 +92,17 @@ const [Grid, gridApi] = useVbenVxeGrid({
   } as VxeTableGridOptions<AgentApi.Provider>,
 });
 
-const [Modal, modalApi] = useVbenModal({
+const [ProviderModal, providerModalApi] = useVbenModal({
   footer: false,
 });
+
+function formatTimeout(ms: number) {
+  const value = Number(ms ?? 0);
+  if (value >= 1000) {
+    return `${Number((value / 1000).toFixed(1))}s`;
+  }
+  return `${value}ms`;
+}
 
 function onAdd() {
   providerFormModalApi.setData(null).open();
@@ -82,16 +112,58 @@ function onEdit(row: AgentApi.Provider) {
   providerFormModalApi.setData(row).open();
 }
 
+/** 列表直接启停；失败回滚到原状态并提示 */
+async function onToggleProvider(row: AgentApi.Provider) {
+  const willEnable = row.enabled;
+  if (willEnable) {
+    await applyProvider(row, true);
+    return;
+  }
+  const count = modelsCountByProvider(models.value, row.id);
+  Modal.confirm({
+    title: '停用供应商',
+    okText: '确认停用',
+    okButtonProps: { danger: true },
+    maskClosable: false,
+    content: h(StopConfirmContent, {
+      kind: 'provider',
+      modelCount: count,
+      modelCountLoaded: modelsLoaded.value,
+      name: row.name,
+    }),
+    async onOk() {
+      await applyProvider(row, false);
+    },
+  });
+}
+
+async function applyProvider(row: AgentApi.Provider, enabled: boolean) {
+  if (pendingId.value) return;
+  pendingId.value = row.id;
+  const previous = row.enabled;
+  try {
+    await updateProvider(row.id, { enabled });
+    row.enabled = enabled;
+    message.success(enabled ? '供应商已启用' : '供应商已停用');
+  } catch {
+    row.enabled = previous;
+    message.error('操作失败，供应商状态未变更');
+    gridApi.query();
+  } finally {
+    pendingId.value = null;
+  }
+}
+
 function onSaved() {
   gridApi.query();
   emit('changed');
 }
 
-defineExpose({ modalApi });
+defineExpose({ providerModalApi });
 </script>
 
 <template>
-  <Modal class="w-[900px]" title="供应商与密钥">
+  <ProviderModal class="w-[900px]" title="供应商与密钥">
     <ProviderFormModal @success="onSaved" />
     <Grid table-title="供应商">
       <template #toolbar-tools>
@@ -111,10 +183,20 @@ defineExpose({ modalApi });
         <Tag v-if="row.apiKeyMask" color="green">{{ row.apiKeyMask }}</Tag>
         <span v-else class="text-gray-400">未配置</span>
       </template>
+      <template #timeout="{ row }">
+        <span>{{ formatTimeout(row.timeoutMs) }}</span>
+      </template>
       <template #enabled="{ row }">
-        <Tag :color="row.enabled ? 'green' : 'default'">
-          {{ row.enabled ? '启用' : '停用' }}
-        </Tag>
+        <Switch
+          v-access:code="'Agent:Model:Edit'"
+          :checked="row.enabled"
+          :disabled="pendingId === row.id"
+          :loading="pendingId === row.id"
+          checked-children="启用"
+          un-checked-children="停用"
+          size="small"
+          @change="onToggleProvider(row)"
+        />
       </template>
       <template #action="{ row }">
         <Button
@@ -127,5 +209,5 @@ defineExpose({ modalApi });
         </Button>
       </template>
     </Grid>
-  </Modal>
+  </ProviderModal>
 </template>

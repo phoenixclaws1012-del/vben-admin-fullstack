@@ -2,18 +2,22 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
-import { ref } from 'vue';
+import { h, ref } from 'vue';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 
-import { Button, Tag } from 'antdv-next';
+import { Button, Modal, Switch } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { getModelList } from '#/api/agent';
+import { getModelList, updateModel } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
+import { message } from '#/utils/message';
 
 import { exportCsv } from '../shared/export-csv';
+import CapabilityTags from './components/capability-tags.vue';
+import { collectModelReferences } from './components/impact';
+import StopConfirmContent from './components/stop-confirm-content.vue';
 import EmbeddingForm from './modules/embedding-form.vue';
 import ModelForm from './modules/model-form.vue';
 import ProviderList from './modules/provider-list.vue';
@@ -23,6 +27,8 @@ import ProviderList from './modules/provider-list.vue';
  *
  * 单价用于成本折算，改价只影响之后的新请求，不回算历史 run。
  * 供应商的地址与密钥在「供应商与密钥」里维护，密钥入库即加密。
+ * 本轮只做启停（危险操作），不提供删除入口：仓库没有 Agent:Model:Delete
+ * 权限码，加删除需要动数据库迁移与种子数据，超出最小改动范围。
  */
 const capabilityLabels: Record<string, string> = {
   reasoning: '推理',
@@ -34,6 +40,8 @@ const capabilityLabels: Record<string, string> = {
 };
 
 const rows = ref<AgentApi.Model[]>([]);
+/** 正在启停的模型 id，防止重复提交与界面抖动 */
+const pendingId = ref<null | string>(null);
 
 function formatTokenCount(tokens: number) {
   const value = Number(tokens ?? 0);
@@ -41,6 +49,13 @@ function formatTokenCount(tokens: number) {
     return `${Number((value / (1024 * 1024)).toFixed(2))}M`;
   }
   return `${Number((value / 1024).toFixed(2))}K`;
+}
+
+function formatPrice(value: null | number | undefined) {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+    return '—';
+  }
+  return Number(value).toFixed(2);
 }
 
 const [ModelFormModal, modelFormModalApi] = useVbenModal({
@@ -60,8 +75,9 @@ const [ProviderListModal, providerListModalApi] = useVbenModal({
 });
 
 const columns = [
+  { field: 'key', minWidth: 150, title: '模型 Key' },
   { field: 'providerCode', minWidth: 110, title: '供应商' },
-  { field: 'modelId', minWidth: 130, title: '模型名' },
+  { field: 'modelId', minWidth: 130, title: '供应商模型名' },
   {
     field: 'contextWindow',
     slots: { default: 'contextWindow' },
@@ -74,26 +90,31 @@ const columns = [
     title: '最大输出',
     width: 100,
   },
-  { field: 'priceIn', title: '输入单价', width: 90 },
+  {
+    field: 'priceIn',
+    slots: { default: 'priceIn' },
+    title: '输入单价',
+    width: 100,
+  },
   {
     field: 'priceCachedIn',
     slots: { default: 'priceCachedIn' },
     title: '缓存单价',
-    width: 90,
+    width: 100,
   },
   {
     field: 'priceOut',
     slots: { default: 'priceOut' },
     title: '输出单价',
-    width: 90,
+    width: 100,
   },
   {
     field: 'capabilities',
     slots: { default: 'capabilities' },
     title: '能力',
-    width: 150,
+    width: 160,
   },
-  { field: 'status', slots: { default: 'status' }, title: '状态', width: 80 },
+  { field: 'status', slots: { default: 'status' }, title: '状态', width: 110 },
   {
     field: 'action',
     fixed: 'right',
@@ -132,7 +153,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
   } as VxeTableGridOptions<AgentApi.Model>,
 });
 
-function capabilityTags(row: AgentApi.Model) {
+function capabilityKeys(row: AgentApi.Model) {
   return Object.entries(row.capabilities ?? {})
     .filter(([, enabled]) => enabled)
     .map(([key]) => key);
@@ -150,6 +171,49 @@ function onEdit(row: AgentApi.Model) {
   (row.capabilities?.embedding ? embeddingFormModalApi : modelFormModalApi)
     .setData(row)
     .open();
+}
+
+/** 列表直接启停；失败回滚到原状态并提示 */
+async function onToggleModel(row: AgentApi.Model) {
+  const willEnable = row.status !== 1;
+  if (willEnable) {
+    await applyModelStatus(row, 1);
+    return;
+  }
+  // 停用前统计引用方；取不到定义列表时组件内降级为“无法获取引用信息”
+  const refs = await collectModelReferences(row.key);
+  Modal.confirm({
+    title: '停用模型',
+    okText: '确认停用',
+    okButtonProps: { danger: true },
+    maskClosable: false,
+    content: h(StopConfirmContent, {
+      agentKeys: refs.agentKeys,
+      kind: 'model',
+      loaded: refs.loaded,
+      name: row.modelId,
+    }),
+    async onOk() {
+      await applyModelStatus(row, 0);
+    },
+  });
+}
+
+async function applyModelStatus(row: AgentApi.Model, status: 0 | 1) {
+  if (pendingId.value) return;
+  pendingId.value = row.id;
+  const previous = row.status;
+  try {
+    await updateModel(row.id, { status });
+    row.status = status;
+    message.success(status === 1 ? '模型已启用' : '模型已停用');
+  } catch {
+    row.status = previous;
+    message.error('操作失败，模型状态未变更');
+    gridApi.query();
+  } finally {
+    pendingId.value = null;
+  }
 }
 
 function onExport() {
@@ -214,31 +278,40 @@ function onProvidersChanged() {
           }}
         </span>
       </template>
+      <template #priceIn="{ row }">
+        <span>{{ formatPrice(row.priceIn) }}</span>
+      </template>
       <template #priceCachedIn="{ row }">
-        <span>{{ row.capabilities?.embedding ? '—' : row.priceCachedIn }}</span>
+        <span>
+          {{
+            row.capabilities?.embedding ? '—' : formatPrice(row.priceCachedIn)
+          }}
+        </span>
       </template>
       <template #priceOut="{ row }">
-        <span>{{ row.capabilities?.embedding ? '—' : row.priceOut }}</span>
+        <span>
+          {{ row.capabilities?.embedding ? '—' : formatPrice(row.priceOut) }}
+        </span>
       </template>
       <template #capabilities="{ row }">
-        <template v-if="capabilityTags(row).length > 0">
-          <Tag
-            v-for="key in capabilityTags(row).slice(0, 1)"
-            :key="key"
-            class="mr-1"
-          >
-            {{ capabilityLabels[key] ?? key }}
-          </Tag>
-          <Tag v-if="capabilityTags(row).length > 1" class="mr-1">
-            +{{ capabilityTags(row).length - 1 }}
-          </Tag>
-        </template>
+        <CapabilityTags
+          v-if="capabilityKeys(row).length > 0"
+          :keys="capabilityKeys(row)"
+          :labels="capabilityLabels"
+        />
         <span v-else class="text-foreground/40">—</span>
       </template>
       <template #status="{ row }">
-        <Tag :color="row.status === 1 ? 'green' : 'default'">
-          {{ row.status === 1 ? '启用' : '停用' }}
-        </Tag>
+        <Switch
+          v-access:code="'Agent:Model:Edit'"
+          :checked="row.status === 1"
+          :disabled="pendingId === row.id"
+          :loading="pendingId === row.id"
+          checked-children="启用"
+          un-checked-children="停用"
+          size="small"
+          @change="onToggleModel(row)"
+        />
       </template>
       <template #action="{ row }">
         <Button

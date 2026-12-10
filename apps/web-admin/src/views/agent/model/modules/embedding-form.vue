@@ -45,6 +45,7 @@ const schema: VbenFormSchema[] = [
   {
     component: 'Input',
     componentProps: {
+      maxlength: 128,
       placeholder: '供应商侧的向量模型名，例如 BAAI/bge-m3',
     },
     fieldName: 'modelId',
@@ -119,14 +120,30 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Model | null>({
       message.warning('请选择供应商');
       return;
     }
-    const contextK = Number((values.contextWindow ?? 0).toFixed(2));
+    if (!values.modelId?.trim()) {
+      message.warning('请填写供应商模型名');
+      return;
+    }
+    const contextK = Number(values.contextWindow ?? 0);
+    if (!Number.isFinite(contextK) || contextK < 1) {
+      message.warning('输入上限需不小于 1K');
+      return;
+    }
+    if (
+      !Number.isFinite(Number(values.priceIn)) ||
+      Number(values.priceIn) < 0
+    ) {
+      message.warning('单价不能为负数');
+      return;
+    }
+    const contextKRounded = Number(contextK.toFixed(2));
     const payload = {
       capabilities: { embedding: true },
       contextWindow:
         initialContext.value !== null &&
-        contextK === Number((initialContext.value / 1024).toFixed(2))
+        contextKRounded === Number((initialContext.value / 1024).toFixed(2))
           ? initialContext.value
-          : Math.round(contextK * 1024),
+          : Math.round(contextKRounded * 1024),
       modelId: values.modelId.trim(),
       priceCachedIn: 0,
       priceIn: values.priceIn ?? 0,
