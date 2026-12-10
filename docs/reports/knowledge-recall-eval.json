@@ -1,6 +1,6 @@
 {
   "cases": 30,
-  "generatedAt": "2026-12-10T11:44:24.934Z",
+  "generatedAt": "2026-12-10T11:53:29.036Z",
   "minVectorScore": 0.4,
   "mrr": 0.9815,
   "negativeAccuracy": 1,
@@ -170,13 +170,7 @@
       "negative": false,
       "passed": true,
       "question": "系统账号密码有什么要求？",
-      "topDocs": [
-        "信息安全规范",
-        "简历",
-        "信息安全规范",
-        "新员工入职指引",
-        "新员工入职指引"
-      ]
+      "topDocs": ["信息安全规范", "简历", "信息安全规范", "新员工入职指引"]
     },
     {
       "hitRank": 1,
@@ -246,7 +240,7 @@
       "negative": false,
       "passed": true,
       "question": "生产环境什么时候可以发布？",
-      "topDocs": ["服务器运维手册", "简历", "简历", "简历", "采购管理制度"]
+      "topDocs": ["服务器运维手册", "简历", "采购管理制度", "服务器运维手册"]
     },
     {
       "hitRank": 1,
@@ -262,13 +256,7 @@
       "negative": false,
       "passed": true,
       "question": "接口错误率到多少会触发告警？",
-      "topDocs": [
-        "服务器运维手册",
-        "信息安全规范",
-        "服务器运维手册",
-        "简历",
-        "简历"
-      ]
+      "topDocs": ["服务器运维手册", "信息安全规范", "服务器运维手册", "简历"]
     },
     {
       "hitRank": 1,
@@ -276,7 +264,7 @@
       "negative": false,
       "passed": true,
       "question": "生产变更能不能直接改配置？",
-      "topDocs": ["服务器运维手册", "简历", "简历", "简历", "简历"]
+      "topDocs": ["服务器运维手册", "简历", "简历"]
     },
     {
       "hitRank": 1,
@@ -292,7 +280,7 @@
       "negative": false,
       "passed": true,
       "question": "他会 WebSocket 吗？",
-      "topDocs": ["简历", "简历", "简历", "简历", "项目履历-集成平台"]
+      "topDocs": ["简历", "简历", "项目履历-集成平台"]
     },
     {
       "hitRank": 1,
@@ -308,13 +296,7 @@
       "negative": false,
       "passed": true,
       "question": "供应商延期交付要赔多少？",
-      "topDocs": [
-        "采购管理制度",
-        "供应商合同摘要",
-        "采购管理制度",
-        "供应商合同摘要",
-        "供应商合同摘要"
-      ]
+      "topDocs": ["采购管理制度", "供应商合同摘要", "采购管理制度"]
     },
     {
       "hitRank": 1,
@@ -322,13 +304,7 @@
       "negative": false,
       "passed": true,
       "question": "质保期内一般故障多久响应？",
-      "topDocs": [
-        "供应商合同摘要",
-        "服务器运维手册",
-        "供应商合同摘要",
-        "采购管理制度",
-        "供应商合同摘要"
-      ]
+      "topDocs": ["供应商合同摘要", "服务器运维手册", "采购管理制度"]
     },
     {
       "hitRank": 0,
@@ -357,5 +333,5 @@
   ],
   "aclHiddenHits": 0,
   "aclPassed": true,
-  "aclVisibleHits": 5
+  "aclVisibleHits": 4
 }

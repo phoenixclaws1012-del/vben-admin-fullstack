@@ -1,4 +1,5 @@
 import {
+  expandHit,
   KNOWLEDGE_MIN_VECTOR_SCORE,
   mergeKnowledgeHits,
   resolveMinVectorScore,
@@ -77,6 +78,44 @@ describe('mergeKnowledgeHits', () => {
       one.map((hit) => hit.chunkId),
     );
     expect(two[0]?.score).toBeCloseTo(one[0]?.score ?? 0);
+  });
+});
+
+describe('expandHit', () => {
+  const hitOf = (chunkId: string, tokenCount = 100) => ({
+    ...row(chunkId, tokenCount),
+    expanded: false,
+    matchedContent: `内容 ${chunkId}`,
+    score: 0.03,
+  });
+  const siblings = ['1', '2', '3', '4'].map((id) => ({
+    chunkId: id,
+    content: `内容 ${id}`,
+    seq: Number(id),
+    tokenCount: 100,
+  }));
+
+  it('命中块在中部时向前后各带一块，按 seq 拼接', () => {
+    const hit = expandHit(hitOf('2'), siblings, 700);
+
+    expect(hit.expanded).toBe(true);
+    expect(hit.content).toBe('内容 1\n\n内容 2\n\n内容 3\n\n内容 4');
+    expect(hit.matchedContent).toBe('内容 2');
+    expect(hit.tokenCount).toBe(400);
+  });
+
+  it('预算不足时只带命中块，标记为未扩展', () => {
+    const hit = expandHit(hitOf('2'), siblings, 100);
+
+    expect(hit.expanded).toBe(false);
+    expect(hit.content).toBe('内容 2');
+  });
+
+  it('命中块不在该章节时原样返回', () => {
+    const hit = expandHit(hitOf('9'), siblings, 700);
+
+    expect(hit.expanded).toBe(false);
+    expect(hit.content).toBe('内容 9');
   });
 });
 

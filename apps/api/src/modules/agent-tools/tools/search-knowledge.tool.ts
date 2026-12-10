@@ -48,7 +48,7 @@ export class SearchKnowledgeTool implements ToolImplementation {
             offset: hit.seq,
             pageFrom: hit.pageFrom,
             pageTo: hit.pageTo,
-            snippet: hit.content.slice(0, 180),
+            snippet: hit.matchedContent.slice(0, 180),
             type: 'citation',
           });
         }
@@ -57,6 +57,8 @@ export class SearchKnowledgeTool implements ToolImplementation {
           results: hits.map((hit) => ({
             chunkId: hit.chunkId,
             content: hit.content,
+            /** 命中块本身，content 是补齐同章节后的整段 */
+            matched: hit.expanded ? hit.matchedContent : undefined,
             docTitle: hit.docTitle,
             headingPath: hit.headingPath,
             pageFrom: hit.pageFrom,

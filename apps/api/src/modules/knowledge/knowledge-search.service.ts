@@ -35,12 +35,28 @@ export function resolveMinVectorScore() {
  */
 const LEXICAL_MIN_WORD_SIMILARITY = 0.15;
 
+/**
+ * 单个命中回带章节上下文后的正文预算（含命中块本身）。
+ *
+ * 200 token 的切片适合算相似度，但直接交给模型容易缺上下文：
+ * 前一句「违约方应……」在上一块、后一句在下一块。命中后按章节补齐到
+ * 700 token，相当于 ParentDocumentRetriever 的 small-to-big。
+ */
+const PARENT_MAX_TOKENS = 700;
+
+/** 一次检索回带章节上下文后的正文总预算 */
+const PARENT_TOTAL_TOKENS = 3200;
+
 /** 检索命中的切片 */
 export interface KnowledgeSearchHit {
   /** 切片 ID */
   chunkId: string;
-  /** 切片正文 */
+  /** 切片正文，可能已回带同章节上下文 */
   content: string;
+  /** 命中块本身的正文，用于引用摘要与高亮定位 */
+  matchedContent: string;
+  /** 是否回带了同章节上下文 */
+  expanded: boolean;
   /** 所属文档 ID */
   documentId: string;
   /** 文档标题 */
@@ -141,7 +157,77 @@ export class KnowledgeSearchService {
       extraRounds.push({ lexicalRows: extraLexical, vectorRows: extraVector });
     }
 
-    return mergeKnowledgeHits(vectorRows, lexicalRows, topK, extraRounds);
+    return this.expandToParents(
+      mergeKnowledgeHits(vectorRows, lexicalRows, topK, extraRounds),
+    );
+  }
+
+  /**
+   * 命中切片按所属章节回带上下文。
+   *
+   * 200 token 的小块负责「算得准」，回带后的章节负责「读得懂」：
+   * 同 `heading_path` 的切片视为同一小节的兄弟块，从命中块向两侧扩到
+   * 单块 700 token、整体 3200 token 为止。同一小节有多块命中时只保留
+   * 分数最高的一条，避免几份几乎一样的上下文挤满结果。
+   *
+   * @param hits RRF 融合后的命中
+   */
+  private async expandToParents(
+    hits: KnowledgeSearchHit[],
+  ): Promise<KnowledgeSearchHit[]> {
+    if (hits.length === 0) return hits;
+
+    const docIds = [...new Set(hits.map((hit) => hit.documentId))];
+    const rows: Record<string, unknown>[] = await this.dataSource
+      .query(
+        `SELECT c.document_id AS "documentId", c.id AS "chunkId", c.seq,
+                c.heading_path AS "headingPath", c.content,
+                c.token_count AS "tokenCount"
+         FROM "kb_chunk" c
+         WHERE c.document_id = ANY($1::bigint[])
+         ORDER BY c.document_id ASC, c.seq ASC`,
+        [docIds],
+      )
+      .catch((error) => {
+        // 回带失败只是少上下文，不影响已召回的命中块。
+        this.logger.warn(`知识切片章节回带失败：${this.safeMessage(error)}`);
+        return [] as Record<string, unknown>[];
+      });
+    if (rows.length === 0) return hits;
+
+    const groups = new Map<string, SiblingChunk[]>();
+    for (const row of rows) {
+      const item: SiblingChunk = {
+        chunkId: toText(row.chunkId),
+        content: toText(row.content),
+        seq: Number(row.seq ?? 0),
+        tokenCount: Number(row.tokenCount ?? 0),
+      };
+      const key = sectionKey(toText(row.documentId), toText(row.headingPath));
+      const list = groups.get(key);
+      if (list) list.push(item);
+      else groups.set(key, [item]);
+    }
+
+    const output: KnowledgeSearchHit[] = [];
+    const used = new Set<string>();
+    let usedTokens = 0;
+    for (const hit of hits) {
+      const key = sectionKey(hit.documentId, hit.headingPath ?? '');
+      if (used.has(key)) continue;
+      const remaining = PARENT_TOTAL_TOKENS - usedTokens;
+      if (remaining <= 0) break;
+      used.add(key);
+      output.push(
+        expandHit(
+          hit,
+          groups.get(key) ?? [],
+          Math.min(PARENT_MAX_TOKENS, remaining),
+        ),
+      );
+      usedTokens += output.at(-1)?.tokenCount ?? hit.tokenCount;
+    }
+    return output;
   }
 
   /**
@@ -253,7 +339,9 @@ export function mergeKnowledgeHits(
     for (const [index, row] of rows.entries()) {
       const current = merged.get(row.chunkId) ?? {
         ...row,
+        expanded: false,
         lexicalScore: 0,
+        matchedContent: row.content,
         score: 0,
         vectorScore: row.vectorScore ?? 0,
       };
@@ -301,10 +389,77 @@ export function mergeKnowledgeHits(
       item.content.length > maxChars
         ? `${item.content.slice(0, maxChars)}…`
         : item.content;
-    output.push({ ...item, content, tokenCount });
+    output.push({
+      ...item,
+      content,
+      expanded: false,
+      matchedContent: item.content,
+      tokenCount,
+    });
     usedTokens += tokenCount;
   }
   return output;
+}
+
+/** 回带用的兄弟切片 */
+interface SiblingChunk {
+  chunkId: string;
+  content: string;
+  seq: number;
+  tokenCount: number;
+}
+
+/**
+ * 章节分组键：同文档同 `heading_path` 即为同一小节。
+ *
+ * @param documentId 文档 ID
+ * @param headingPath 章节路径，空串表示无标题正文
+ */
+function sectionKey(documentId: string, headingPath: string): string {
+  return `${documentId}::${headingPath}`;
+}
+
+/**
+ * 以命中块为锚，向两侧把同一小节的兄弟块拼回一段上下文。
+ *
+ * 先向后取（问题通常问「之后怎么做」），再向前补；命中块单独成块时
+ * 结果与原来一致，只是多带 `matchedContent` 标记。
+ *
+ * @param hit 命中
+ * @param siblings 同小节切片，按 seq 升序
+ * @param budget 本次回带允许的 token 上限
+ */
+export function expandHit(
+  hit: KnowledgeSearchHit,
+  siblings: SiblingChunk[],
+  budget: number,
+): KnowledgeSearchHit {
+  const anchor = siblings.findIndex((item) => item.chunkId === hit.chunkId);
+  if (anchor === -1) return hit;
+
+  const picked = [siblings[anchor]];
+  let used = picked[0].tokenCount;
+  const take = (item: SiblingChunk) => {
+    if (used + item.tokenCount > budget) return false;
+    picked.push(item);
+    used += item.tokenCount;
+    return true;
+  };
+  for (let i = anchor + 1; i < siblings.length; i += 1) {
+    if (!take(siblings[i])) break;
+  }
+  for (let i = anchor - 1; i >= 0; i -= 1) {
+    if (!take(siblings[i])) break;
+  }
+  if (picked.length === 1) return hit;
+
+  picked.sort((a, b) => a.seq - b.seq);
+  return {
+    ...hit,
+    content: picked.map((item) => item.content).join('\n\n'),
+    expanded: true,
+    tokenCount: used,
+  };
 }
 
 /**
