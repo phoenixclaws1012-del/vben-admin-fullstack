@@ -272,11 +272,13 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Definition | null>({
     editing.value = data ?? null;
 
     const [models, tools] = await Promise.all([getModelList(), getToolList()]);
-    modelOptions.value = models.map((item) => ({
-      disabled: item.status !== 1,
-      label: `${item.modelId}${item.status === 1 ? '' : ' · 停用'}`,
-      value: item.key,
-    }));
+    modelOptions.value = models
+      .filter((item) => !item.capabilities?.embedding)
+      .map((item) => ({
+        disabled: item.status !== 1,
+        label: `${item.modelId}${item.status === 1 ? '' : ' · 停用'}`,
+        value: item.key,
+      }));
     toolOptions.value = tools.map((item) => ({
       disabled: !item.enabled,
       label: `${item.name}（${item.key}）${item.enabled ? '' : ' · 停用'}`,

@@ -52,6 +52,8 @@
 
 P2 需要 1024 维 embedding，且必须在 `sys_agent_model.capabilities` 标 `embedding=true`。先确认供应商有 1024 维模型（如 BAAI/bge-m3 一类），再写摄取；维度不一致不能在线混用。
 
+补充（2026-12-10）：P1 模型表单原先没有 `embedding` 能力项，已补“向量（Embedding）”选项和列表“向量”标签；Agent 主模型/兜底模型下拉会过滤向量模型，后端 `validateReferences()` 也会拒绝，避免向量模型被误选为对话模型。知识库固定 1024 维，模型维度仍需在接入前确认。
+
 ### 1.6 21801 是否收紧
 
 单 Agent 阶段，`Agent 定义` 的完整 CRUD 不是必需。建议收成只读/超管入口；不影响运行，可以最后做。

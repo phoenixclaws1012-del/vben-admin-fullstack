@@ -29,6 +29,7 @@ const capabilityLabels: Record<string, string> = {
   structuredOutput: '结构化',
   toolCall: '工具',
   vision: '视觉',
+  embedding: '向量',
 };
 
 const rows = ref<AgentApi.Model[]>([]);

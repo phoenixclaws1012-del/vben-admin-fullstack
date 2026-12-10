@@ -271,6 +271,10 @@ export class AgentDefinitionService {
       });
       if (!model)
         throw new BadRequestException(`模型 ${input.model} 不存在或已停用`);
+      if (model.capabilities?.embedding)
+        throw new BadRequestException(
+          `模型 ${input.model} 是向量模型，不能作为 Agent 主模型`,
+        );
     }
     if (input.fallbackModel) {
       const fallback = await this.models.findOne({
@@ -279,6 +283,11 @@ export class AgentDefinitionService {
       if (!fallback) {
         throw new BadRequestException(
           `兜底模型 ${input.fallbackModel} 不存在或已停用`,
+        );
+      }
+      if (fallback.capabilities?.embedding) {
+        throw new BadRequestException(
+          `兜底模型 ${input.fallbackModel} 是向量模型，不能作为 Agent 模型`,
         );
       }
     }

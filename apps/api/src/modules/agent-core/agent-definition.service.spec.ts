@@ -88,6 +88,24 @@ describe('agentDefinitionService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('向量模型不能作为 Agent 主模型', async () => {
+    repo.findOne.mockResolvedValue(null);
+    models.findOne.mockResolvedValue({
+      capabilities: { embedding: true },
+      key: 'embed-1024',
+    });
+
+    await expect(
+      service.create({
+        description: '统计问题',
+        key: 'statistics',
+        model: 'embed-1024',
+        name: '统计助手',
+        systemPrompt: '只回答指标问题',
+      }),
+    ).rejects.toThrow('向量模型');
+  });
+
   it('工具超过 8 个时拒绝保存', async () => {
     repo.findOne.mockResolvedValue(null);
 
