@@ -24,7 +24,6 @@ const capabilityOptions = [
   { label: '视觉理解', value: 'vision' },
   { label: '深度推理', value: 'reasoning' },
   { label: '流式输出', value: 'streaming' },
-  { label: '向量（Embedding）', value: 'embedding' },
 ];
 
 const formData = ref<AgentApi.Model>();
@@ -34,7 +33,9 @@ const initialTokens = ref<null | {
 }>(null);
 const providerOptions = ref<Array<{ label: string; value: string }>>([]);
 
-const getTitle = computed(() => (formData.value ? '编辑模型' : '新增模型'));
+const getTitle = computed(() =>
+  formData.value ? '编辑对话模型' : '新增对话模型',
+);
 
 const schema: VbenFormSchema[] = [
   {
@@ -126,7 +127,7 @@ const schema: VbenFormSchema[] = [
     },
     fieldName: 'capabilities',
     formItemClass: 'col-span-2 md:col-span-2',
-    help: '勾选“向量”后仅用于知识库，不作为 Agent 主模型或兜底模型；知识库固定 1024 维',
+    help: '仅做配置记录；运行时按工具能力决定是否挂工具',
     label: '模型能力',
   },
 ];

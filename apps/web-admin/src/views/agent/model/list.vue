@@ -14,6 +14,7 @@ import { getModelList } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
 
 import { exportCsv } from '../shared/export-csv';
+import EmbeddingForm from './modules/embedding-form.vue';
 import ModelForm from './modules/model-form.vue';
 import ProviderList from './modules/provider-list.vue';
 
@@ -47,6 +48,11 @@ const [ModelFormModal, modelFormModalApi] = useVbenModal({
   destroyOnClose: true,
 });
 
+const [EmbeddingFormModal, embeddingFormModalApi] = useVbenModal({
+  connectedComponent: EmbeddingForm,
+  destroyOnClose: true,
+});
+
 const [ProviderListModal, providerListModalApi] = useVbenModal({
   connectedComponent: ProviderList,
   destroyOnClose: true,
@@ -69,8 +75,18 @@ const columns = [
     width: 100,
   },
   { field: 'priceIn', title: '输入单价', width: 90 },
-  { field: 'priceCachedIn', title: '缓存单价', width: 90 },
-  { field: 'priceOut', title: '输出单价', width: 90 },
+  {
+    field: 'priceCachedIn',
+    slots: { default: 'priceCachedIn' },
+    title: '缓存单价',
+    width: 90,
+  },
+  {
+    field: 'priceOut',
+    slots: { default: 'priceOut' },
+    title: '输出单价',
+    width: 90,
+  },
   {
     field: 'capabilities',
     slots: { default: 'capabilities' },
@@ -122,12 +138,18 @@ function capabilityTags(row: AgentApi.Model) {
     .map(([key]) => key);
 }
 
-function onAdd() {
+function onAddLlm() {
   modelFormModalApi.setData(null).open();
 }
 
+function onAddEmbedding() {
+  embeddingFormModalApi.setData(null).open();
+}
+
 function onEdit(row: AgentApi.Model) {
-  modelFormModalApi.setData(row).open();
+  (row.capabilities?.embedding ? embeddingFormModalApi : modelFormModalApi)
+    .setData(row)
+    .open();
 }
 
 function onExport() {
@@ -146,6 +168,7 @@ function onProvidersChanged() {
 <template>
   <Page auto-content-height>
     <ModelFormModal @success="gridApi.query()" />
+    <EmbeddingFormModal @success="gridApi.query()" />
     <ProviderListModal @changed="onProvidersChanged" />
     <Grid table-title="模型配置">
       <template #toolbar-tools>
@@ -154,9 +177,15 @@ function onProvidersChanged() {
             <Button
               v-access:code="'Agent:Model:Create'"
               type="primary"
-              @click="onAdd"
+              @click="onAddLlm"
             >
-              新增模型
+              新增对话模型
+            </Button>
+            <Button
+              v-access:code="'Agent:Model:Create'"
+              @click="onAddEmbedding"
+            >
+              新增向量模型
             </Button>
             <Button
               v-access:code="'Agent:Model:Edit'"
@@ -179,7 +208,17 @@ function onProvidersChanged() {
         <span>{{ formatTokenCount(row.contextWindow) }}</span>
       </template>
       <template #maxOutput="{ row }">
-        <span>{{ formatTokenCount(row.maxOutput) }}</span>
+        <span>
+          {{
+            row.capabilities?.embedding ? '—' : formatTokenCount(row.maxOutput)
+          }}
+        </span>
+      </template>
+      <template #priceCachedIn="{ row }">
+        <span>{{ row.capabilities?.embedding ? '—' : row.priceCachedIn }}</span>
+      </template>
+      <template #priceOut="{ row }">
+        <span>{{ row.capabilities?.embedding ? '—' : row.priceOut }}</span>
       </template>
       <template #capabilities="{ row }">
         <template v-if="capabilityTags(row).length > 0">
