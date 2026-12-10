@@ -151,3 +151,67 @@ describe('模型流异常时的用户可见行为', () => {
     expect(result.status).toBe('stopped');
   });
 });
+
+describe('tool span 状态记录', () => {
+  afterEach(() => {
+    mockStreamText.mockReset();
+  });
+
+  it('工具返回错误时 tool span 记 failed', async () => {
+    const { runtime, trace } = createRuntime();
+    const controller = new AbortController();
+    let captured: {
+      onToolExecutionEnd?: (event: never) => Promise<void>;
+    } = {};
+    mockStreamText.mockImplementation((config) => {
+      captured = config as never;
+      return failingResult(new Error('boom'));
+    });
+
+    await runtime.run(createInput(controller.signal, { write: jest.fn() }));
+
+    await captured.onToolExecutionEnd?.({
+      toolCall: { input: { q: 'x' }, toolName: 'search_metrics' },
+      toolExecutionMs: 5,
+      toolOutput: { type: 'tool-error', error: 'boom' },
+    } as never);
+
+    const toolCalls = (trace.recordSpan.mock.calls as unknown[][]).filter(
+      (call) => (call[0] as { type: string }).type === 'tool',
+    );
+    expect(toolCalls).toHaveLength(1);
+    expect(toolCalls[0][0]).toMatchObject({
+      name: 'tool:search_metrics',
+      status: 'failed',
+    });
+  });
+
+  it('工具返回结果时 tool span 记 succeeded', async () => {
+    const { runtime, trace } = createRuntime();
+    const controller = new AbortController();
+    let captured: {
+      onToolExecutionEnd?: (event: never) => Promise<void>;
+    } = {};
+    mockStreamText.mockImplementation((config) => {
+      captured = config as never;
+      return failingResult(new Error('boom'));
+    });
+
+    await runtime.run(createInput(controller.signal, { write: jest.fn() }));
+
+    await captured.onToolExecutionEnd?.({
+      toolCall: { input: { q: 'x' }, toolName: 'search_metrics' },
+      toolExecutionMs: 5,
+      toolOutput: { output: { rows: 3 }, type: 'tool-result' },
+    } as never);
+
+    const toolCalls = (trace.recordSpan.mock.calls as unknown[][]).filter(
+      (call) => (call[0] as { type: string }).type === 'tool',
+    );
+    expect(toolCalls).toHaveLength(1);
+    expect(toolCalls[0][0]).toMatchObject({
+      name: 'tool:search_metrics',
+      status: 'succeeded',
+    });
+  });
+});

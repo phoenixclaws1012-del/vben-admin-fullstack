@@ -35,6 +35,10 @@ export class AgentSessionEntity {
   @Column({ name: 'last_active_at', type: 'timestamptz' })
   lastActiveAt!: Date;
 
+  /** 由哪条运行记录重放而来，普通会话为空 */
+  @Column({ name: 'replay_of_run_id', nullable: true, type: 'uuid' })
+  replayOfRunId!: null | string;
+
   /** 槽位与上一轮结论 */
   @Column({ default: () => "'{}'::jsonb", type: 'jsonb' })
   state!: Record<string, unknown>;

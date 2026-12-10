@@ -4,27 +4,38 @@ import type { Dayjs } from 'dayjs';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
-import { computed, onMounted, ref } from 'vue';
+import { computed, h, onMounted, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
 
 import {
+  Modal as AntModal,
   Button,
   DateRangePicker,
   Input,
   Select,
+  Switch,
   Tag,
   Tooltip,
 } from 'antdv-next';
+import dayjs from 'dayjs';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { getDefinitionList, getRunList, getRunSummary } from '#/api/agent';
+import {
+  exportRunsCsv,
+  getDefinitionList,
+  getRunList,
+  getRunSummary,
+  replayRun,
+} from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
+import { downloadBlob } from '#/utils/download';
+import { message } from '#/utils/message';
+import { isHandledHttpError } from '#/utils/request-error';
 
-import { exportCsv } from '../shared/export-csv';
 import { DEGRADED_META, runStatusMeta } from '../shared/status';
 import TraceDrawer from './components/trace-drawer.vue';
 
@@ -33,10 +44,12 @@ import TraceDrawer from './components/trace-drawer.vue';
  *
  * 一行一次请求：状态、耗时、token、成本与降级标记；
  * 筛选条件与列表、汇总共用同一组参数，保证「汇总口径 = 列表口径」；
- * 点「链路」看 run → agent → llm / tool 的 span 树。
+ * 点「链路」看 run → agent → llm / tool 的 span 树；
+ * 「重放」沿用原输入新建会话再跑一次，需二次确认。
  */
 interface RunFilters {
   agentKey?: string;
+  failedSpanOnly?: boolean;
   range?: [Dayjs, Dayjs] | null;
   status?: AgentApi.Run['status'];
 }
@@ -46,6 +59,7 @@ const drawer = ref<InstanceType<typeof TraceDrawer>>();
 const summary = ref<AgentApi.RunSummary | null>(null);
 const agentOptions = ref<{ label: string; value: string }[]>([]);
 const filters = ref<RunFilters>({});
+const exporting = ref(false);
 
 const { hasAccessByCodes } = useAccess();
 /** 无 Agent:Definition:List 权限时，Agent 筛选降级为手工输入 key */
@@ -89,20 +103,27 @@ async function loadDefinitionOptions() {
   }
 }
 
-function buildParams(page: {
-  currentPage: number;
-  pageSize: number;
-}): AgentApi.RunListParams {
+function buildQuery(): Omit<AgentApi.RunListParams, 'page' | 'pageSize'> {
   const { endTime, startTime } = rangeCodec.encode({
     timeRange: filters.value.range ?? undefined,
   });
   return {
     agentKey: filters.value.agentKey || undefined,
     endTime,
-    page: page.currentPage,
-    pageSize: page.pageSize,
+    failedSpanOnly: filters.value.failedSpanOnly || undefined,
     startTime,
     status: filters.value.status,
+  };
+}
+
+function buildParams(page: {
+  currentPage: number;
+  pageSize: number;
+}): AgentApi.RunListParams {
+  return {
+    ...buildQuery(),
+    page: page.currentPage,
+    pageSize: page.pageSize,
   };
 }
 
@@ -126,6 +147,12 @@ const columns = [
     title: '降级',
     width: 80,
   },
+  {
+    field: 'failedSpanCount',
+    slots: { default: 'failedSpan' },
+    title: '失败节点',
+    width: 90,
+  },
   { field: 'sessionId', minWidth: 200, title: '会话 ID' },
   { field: 'errorCode', minWidth: 110, title: '错误码' },
   { field: 'model', minWidth: 130, title: '模型' },
@@ -139,13 +166,9 @@ const columns = [
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 90,
+    width: 140,
   },
 ];
-
-const exportColumns = columns.flatMap((item) =>
-  item.field ? [{ key: item.field, title: item.title }] : [],
-);
 
 const [Grid, gridApi] = useVbenVxeGrid({
   gridOptions: {
@@ -185,12 +208,70 @@ function onReset() {
   gridApi.reload({ currentPage: 1 });
 }
 
-function onExport() {
-  exportCsv(
-    'agent-runs',
-    exportColumns,
-    rows.value as unknown as Record<string, unknown>[],
-  );
+/** 非 HTTP 异常兜底：HTTP 错误的可读原因已由请求拦截器统一弹出 */
+function readErrorMessage(error: unknown): string {
+  const responseData = (error as { response?: { data?: unknown } })?.response
+    ?.data;
+  if (responseData && typeof responseData === 'object') {
+    const record = responseData as Record<string, unknown>;
+    const text = record.error ?? record.message;
+    if (typeof text === 'string' && text) return text;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** 短 ID：列表 / 提示里展示前 8 位即可 */
+function shortId(id: string) {
+  return id.length > 8 ? `${id.slice(0, 8)}…` : id;
+}
+
+/** 按当前筛选导出全部匹配记录（服务端全量，不是当前页）；导出中防连点 */
+async function onExport() {
+  if (exporting.value) return;
+  exporting.value = true;
+  try {
+    const blob = await exportRunsCsv(buildQuery());
+    downloadBlob(blob, `agent-runs-${dayjs().format('YYYYMMDD')}.csv`);
+    message.success('导出完成，已下载全部匹配记录');
+  } catch (error) {
+    if (!isHandledHttpError(error)) message.error(readErrorMessage(error));
+  } finally {
+    exporting.value = false;
+  }
+}
+
+function onReplay(row: AgentApi.Run) {
+  AntModal.confirm({
+    title: '重放本次运行',
+    content: h('div', { class: 'space-y-2 text-sm leading-6' }, [
+      h(
+        'p',
+        '将沿用本次运行的原输入、Agent 与版本重新调用模型和工具，并新建会话、生成新的运行记录。',
+      ),
+      h(
+        'p',
+        { class: 'text-destructive' },
+        '重放可能产生模型费用与副作用：例如再次查询数据、写入消息或触发其他工具操作，请确认后继续。',
+      ),
+      h(
+        'p',
+        { class: 'text-muted-foreground' },
+        `原运行：${row.agentKey}（v${row.agentVersion}），Trace ID：${row.id}`,
+      ),
+    ]),
+    okText: '确认重放',
+    maskClosable: false,
+    onOk: async () => {
+      try {
+        const result = await replayRun(row.id);
+        message.success(
+          `已新建会话 ${shortId(result.sessionId)} 与运行 ${shortId(result.runId)}`,
+        );
+      } catch (error) {
+        if (!isHandledHttpError(error)) message.error(readErrorMessage(error));
+      }
+    },
+  });
 }
 
 function onTrace(row: AgentApi.Run) {
@@ -282,6 +363,16 @@ onMounted(loadDefinitionOptions);
         placeholder="全部状态"
         @change="onFilterChange"
       />
+      <label
+        class="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+      >
+        <Switch
+          v-model:checked="filters.failedSpanOnly"
+          size="small"
+          @change="onFilterChange"
+        />
+        只看含失败节点
+      </label>
       <DateRangePicker
         v-model:value="filters.range"
         class="w-72"
@@ -313,8 +404,10 @@ onMounted(loadDefinitionOptions);
             <VxeButton
               v-access:code="'Agent:Run:List'"
               circle
+              :disabled="exporting"
+              :loading="exporting"
               icon="vxe-icon-download"
-              title="导出 CSV"
+              title="导出全部匹配记录 CSV"
               @click="onExport"
             />
           </template>
@@ -330,6 +423,15 @@ onMounted(loadDefinitionOptions);
           {{ DEGRADED_META.label }}
         </Tag>
         <span v-else class="text-xs text-muted-foreground">-</span>
+      </template>
+      <template #failedSpan="{ row }">
+        <span
+          v-if="row.failedSpanCount > 0"
+          class="font-medium text-destructive"
+        >
+          {{ row.failedSpanCount }}
+        </span>
+        <span v-else class="text-muted-foreground">0</span>
       </template>
       <template #sessionId="{ row }">
         <span class="font-mono text-xs">{{ row.sessionId || '—' }}</span>
@@ -351,6 +453,14 @@ onMounted(loadDefinitionOptions);
           @click="onTrace(row)"
         >
           链路
+        </Button>
+        <Button
+          v-access:code="'Agent:Workspace:Use'"
+          size="small"
+          type="link"
+          @click="onReplay(row)"
+        >
+          重放
         </Button>
       </template>
     </Grid>

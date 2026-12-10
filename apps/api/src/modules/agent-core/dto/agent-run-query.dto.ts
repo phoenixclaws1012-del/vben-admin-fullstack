@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
 
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
@@ -24,6 +25,13 @@ export class AgentRunQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsString()
   endTime?: string;
+
+  /** 只看含失败 span 的运行记录 */
+  @ApiPropertyOptional({ default: false })
+  @IsBoolean()
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  failedSpanOnly?: boolean;
 
   /** 开始时间（ISO 字符串，含） */
   @ApiPropertyOptional({ description: 'ISO 字符串，按 createdAt 闭区间含开始' })

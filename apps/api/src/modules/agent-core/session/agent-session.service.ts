@@ -87,17 +87,20 @@ export class AgentSessionService {
    * @param userId 当前用户
    * @param definition 命中的定义
    * @param question 首轮问题，用于生成标题
+   * @param replayOfRunId 重放溯源：由哪条原运行重放而来，普通会话为空
    */
   async create(
     userId: string,
     definition: AgentDefinitionEntity,
     question: string,
+    replayOfRunId?: null | string,
   ): Promise<AgentSessionEntity> {
     const created = await this.sessions.save(
       this.sessions.create({
         agentKey: definition.key,
         agentVersion: definition.version,
         lastActiveAt: new Date(),
+        replayOfRunId: replayOfRunId ?? null,
         state: {},
         title: this.toTitle(question),
         userId,

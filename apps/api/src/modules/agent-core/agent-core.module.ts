@@ -28,6 +28,7 @@ import { AgentUserMemoryEntity } from './entities/agent-user-memory.entity';
 import { MetricDefinitionEntity } from './entities/metric-definition.entity';
 import { AgentEvalController } from './eval.controller';
 import { AgentEvaluationService } from './eval/agent-evaluation.service';
+import { AgentReplayService } from './replay/agent-replay.service';
 import { AgentRouterService } from './router/agent-router.service';
 import { AgentRuntimeService } from './runtime/agent-runtime.service';
 import { AgentModelFactory } from './runtime/model-factory';
@@ -71,6 +72,7 @@ import { AgentTraceService } from './trace/trace.service';
   ],
   providers: [
     AgentArtifactService,
+    AgentReplayService,
     ToolReferenceService,
     ToolTrialService,
     AgentChatService,

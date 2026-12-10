@@ -1,3 +1,5 @@
+import type { AgentSpanStatus } from '@vben/contracts';
+
 import {
   Column,
   CreateDateColumn,
@@ -49,6 +51,10 @@ export class AgentSpanEntity {
   /** 开始时间 */
   @Column({ name: 'started_at', type: 'timestamptz' })
   startedAt!: Date;
+
+  /** running / succeeded / failed / stopped，默认 succeeded */
+  @Column({ default: 'succeeded', type: 'varchar', length: 16 })
+  status!: AgentSpanStatus;
 
   /** route / agent / llm / tool */
   @Column({ type: 'varchar', length: 16 })

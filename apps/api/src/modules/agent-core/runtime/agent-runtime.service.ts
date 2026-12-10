@@ -230,10 +230,10 @@ export class AgentRuntimeService {
       },
       onToolExecutionEnd: async (event) => {
         const endedAt = new Date();
-        const output =
-          event.toolOutput.type === 'tool-result'
-            ? event.toolOutput.output
-            : event.toolOutput.error;
+        const failed = event.toolOutput.type === 'tool-error';
+        const output = failed
+          ? event.toolOutput.error
+          : event.toolOutput.output;
         await this.trace.recordSpan({
           endedAt,
           name: `tool:${event.toolCall.toolName}`,
@@ -244,6 +244,7 @@ export class AgentRuntimeService {
           },
           runId: input.runId,
           startedAt: new Date(endedAt.getTime() - event.toolExecutionMs),
+          status: failed ? 'failed' : 'succeeded',
           type: 'tool',
         });
       },
@@ -366,6 +367,7 @@ export class AgentRuntimeService {
       },
       runId: input.runId,
       startedAt,
+      status: 'succeeded',
       type: 'agent',
     });
 
