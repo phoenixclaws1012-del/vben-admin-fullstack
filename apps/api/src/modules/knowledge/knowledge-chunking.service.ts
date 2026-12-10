@@ -96,21 +96,33 @@ export function chunkText(
     bufferTokens = 0;
   };
 
-  for (const rawLine of normalized.split('\n')) {
+  const lines = normalized.split('\n');
+  const pseudoHeadings = detectPseudoHeadings(lines);
+
+  for (const [lineIndex, rawLine] of lines.entries()) {
     const line = rawLine.trim();
     if (!line) continue;
 
     const heading = /^(#{1,6})\s+(.+?)\s*#*$/.exec(line);
-    if (heading) {
+    const pseudoTitle = heading ? null : pseudoHeadings.get(lineIndex);
+    if (heading || pseudoTitle) {
       // 标题变化时先收掉上一节，避免跨章节重叠。
       // 但上一节只有一行标题时不要收：H1 紧跟 H2 会切出纯标题的空壳切片，
       // 这类切片 token 极少却能与任何相关问题擦边命中，白白占用召回名额。
       if (buffer.length > 0 && !isHeadingOnly(buffer)) flush();
       buffer = [];
       carry = '';
-      const level = heading[1]?.length ?? 1;
-      headings.length = level - 1;
-      headings[level - 1] = heading[2] ?? '';
+      if (heading) {
+        const level = heading[1]?.length ?? 1;
+        headings.length = level - 1;
+        headings[level - 1] = heading[2] ?? '';
+      } else {
+        // Word 里的「工作经历」这类小标题转成纯文本后没有 `#`，
+        // 统一挂在二级；已有 H1 时保留它做前缀，没有就只留这一层。
+        headings.length = Math.max(1, headings.length);
+        headings[1] = pseudoTitle ?? '';
+        headings.length = 2;
+      }
       bufferHeading = headings.filter(Boolean).join(' > ') || null;
       buffer.push(line);
       bufferTokens = estimateTokens(line);
@@ -154,6 +166,37 @@ export function chunkText(
 }
 
 /**
+ * 找出没有 Markdown 标记的小标题。
+ *
+ * Word/PDF 转纯文本后，「工作经历」「专业技能」「采购内容与金额：」这类
+ * 独占一行的小标题不再有 `#`，只能按「前后都是空行 + 短 + 不像句子」来认。
+ * 认出来才能让切片对齐语义单元，否则一段简历会被按 200 token 硬切开，
+ * 标题信息也随之丢失。
+ *
+ * @param lines 文档行
+ */
+function detectPseudoHeadings(lines: string[]): Map<number, string> {
+  const result = new Map<number, string>();
+  for (const [index, raw] of lines.entries()) {
+    const line = raw.trim();
+    if (!line || line.length > 20) continue;
+    if (/^#{1,6}\s/u.test(line)) continue;
+    // 列表项与编号条款不是标题，它们是正文的一部分
+    if (/^[·\-*•]\s?/u.test(line)) continue;
+    if (/^\d+[.、)]/u.test(line)) continue;
+    // 句子一定带句末标点；允许「：」结尾的条款名
+    if (/[。！？；，、,]$/u.test(line)) continue;
+    if (!/[\u4E00-\u9FFF a-z]/iu.test(line)) continue;
+    const prevBlank = index === 0 || !(lines[index - 1] ?? '').trim();
+    const nextBlank =
+      index === lines.length - 1 || !(lines[index + 1] ?? '').trim();
+    if (!prevBlank || !nextBlank) continue;
+    result.set(index, line);
+  }
+  return result;
+}
+
+/**
  * 判断缓冲区是否只有标题行、没有正文。
  *
  * 用来跳过「H1 紧跟 H2」产生的纯标题块。
@@ -172,12 +215,18 @@ function isHeadingOnly(buffer: string[]): boolean {
  */
 function takeTail(content: string, overlapTokens: number): string {
   if (overlapTokens <= 0) return '';
-  const paragraphs = content.split(/\n{2,}/);
+  // 按整句往回取，不整段搬：整段重叠会让相邻切片重复半屏，
+  // 既白占 topK 名额，也让检索出来的内容看着像复制粘贴。
+  const sentences = content
+    .replaceAll(/\s*\n+\s*/gu, '\n')
+    .split(/(?<=[。！？；!?;])/u)
+    .map((item) => item.trim())
+    .filter(Boolean);
   let tail = '';
-  for (let index = paragraphs.length - 1; index >= 0; index -= 1) {
-    const candidate = paragraphs[index] ?? '';
-    const next = tail ? `${candidate}\n\n${tail}` : candidate;
-    if (tail && estimateTokens(next) > overlapTokens) break;
+  for (let index = sentences.length - 1; index >= 0; index -= 1) {
+    const candidate = sentences[index] ?? '';
+    const next = tail ? `${candidate}${tail}` : candidate;
+    if (estimateTokens(next) > overlapTokens && tail) break;
     tail = next;
     if (estimateTokens(tail) >= overlapTokens) break;
   }
