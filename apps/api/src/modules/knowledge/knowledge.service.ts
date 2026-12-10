@@ -154,7 +154,7 @@ export class KnowledgeService {
     input: UploadKnowledgeDto = {},
   ) {
     const savedFile = await this.files.upload(file, user, 'knowledge', {
-      allowedExts: ['md', 'markdown', 'txt'],
+      allowedExts: ['docx', 'md', 'markdown', 'pdf', 'txt'],
       maxSizeMb: 20,
     });
     const title =

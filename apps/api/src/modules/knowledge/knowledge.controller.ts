@@ -90,7 +90,7 @@ export class KnowledgeController {
   }
 
   /**
-   * 上传 Markdown/TXT，落 pending 后异步摄取。
+   * 上传 Markdown/TXT/PDF/DOCX，落 pending 后异步摄取。
    */
   @ApiBody({
     schema: {
