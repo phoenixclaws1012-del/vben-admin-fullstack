@@ -1,50 +1,38 @@
 <script lang="ts" setup>
-import { computed } from 'vue';
+import AgentJsonViewer from '../../shared/agent-json-viewer.vue';
 
-import { VxeButton } from 'vxe-pc-ui';
-
-import { message } from '#/utils/message';
-
-const props = defineProps<{
-  emptyText?: string;
-  title: string;
-  schema: null | Record<string, unknown> | undefined;
-}>();
-
-const json = computed(() => {
-  if (!props.schema || Object.keys(props.schema).length === 0) return '';
-  return JSON.stringify(props.schema, null, 2);
-});
-
-async function onCopy() {
-  if (!json.value) return;
-  try {
-    await navigator.clipboard.writeText(json.value);
-    message.success(`已复制${props.title}`);
-  } catch {
-    message.error('复制失败，请手动复制');
-  }
-}
+/**
+ * 工具入参 / 出参 Schema 只读面板。
+ *
+ * 统一走 shared 的 AgentJsonViewer（Vben JsonViewer）：带边框、可复制、可折叠，
+ * 长 schema 在面板内部滚动；空 schema 给可读占位，不渲染空白块。
+ */
+withDefaults(
+  defineProps<{
+    /** 空 schema 占位文案 */
+    emptyText?: string;
+    /** 内容区最大高度 */
+    maxHeight?: string;
+    /** 只读 Schema 声明 */
+    schema: null | Record<string, unknown> | undefined;
+    /** 面板标题 */
+    title: string;
+  }>(),
+  {
+    emptyText: '无参数声明',
+    maxHeight: '320px',
+  },
+);
 </script>
 
 <template>
-  <div class="rounded-md border p-3">
-    <div class="mb-2 flex items-center justify-between">
-      <span class="text-sm font-medium">{{ title }}</span>
-      <VxeButton
-        v-if="json"
-        circle
-        icon="vxe-icon-copy"
-        title="复制 JSON"
-        @click="onCopy"
-      />
-    </div>
-    <pre
-      v-if="json"
-      class="max-h-56 overflow-auto whitespace-pre-wrap break-all font-mono text-xs leading-5"
-      >{{ json }}</pre>
-    <p v-else class="text-xs text-foreground/40">
-      {{ emptyText ?? '无参数声明' }}
-    </p>
-  </div>
+  <section class="rounded-md border border-border bg-card p-3">
+    <div class="mb-2 text-sm font-medium">{{ title }}</div>
+    <AgentJsonViewer
+      :value="schema"
+      :empty-text="emptyText"
+      :max-height="maxHeight"
+      :expand-depth="1"
+    />
+  </section>
 </template>

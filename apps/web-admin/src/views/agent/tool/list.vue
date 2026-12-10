@@ -23,6 +23,8 @@ import { message } from '#/utils/message';
 import { isHandledHttpError } from '#/utils/request-error';
 
 import { exportCsv } from '../shared/export-csv';
+import { DRAWER_WIDTH, MODAL_WIDTH } from '../shared/layout';
+import { ENABLED_META } from '../shared/status';
 import SchemaPanel from './components/schema-panel.vue';
 
 /**
@@ -45,6 +47,11 @@ interface ToolFilterValues {
 
 const { hasAccessByCodes } = useAccess();
 const canEdit = computed(() => hasAccessByCodes(['Agent:Tool:Edit']));
+
+/** 启用 / 停用的文案与颜色统一走 shared/status.ts */
+function enabledMeta(enabled: boolean) {
+  return ENABLED_META[enabled ? 'enabled' : 'disabled'];
+}
 
 const rows = ref<AgentApi.Tool[]>([]);
 const editing = ref<AgentApi.Tool | null>(null);
@@ -296,10 +303,8 @@ function onExport() {
         </Tag>
       </template>
       <template #permissionCode="{ row }">
-        <Tag v-if="row.permissionCode" color="orange">
-          {{ row.permissionCode }}
-        </Tag>
-        <span v-else class="text-xs text-foreground/40">无额外权限</span>
+        <Tag v-if="row.permissionCode">{{ row.permissionCode }}</Tag>
+        <span v-else class="text-xs text-muted-foreground">无额外权限</span>
       </template>
       <template #enabled="{ row }">
         <Switch
@@ -309,8 +314,8 @@ function onExport() {
           :disabled="toggling.has(row.id)"
           @change="(checked) => onToggle(row, Boolean(checked))"
         />
-        <Tag v-else :color="row.enabled ? 'green' : 'default'">
-          {{ row.enabled ? '启用' : '停用' }}
+        <Tag v-else :color="enabledMeta(row.enabled).tag">
+          {{ enabledMeta(row.enabled).label }}
         </Tag>
       </template>
       <template #action="{ row }">
@@ -326,23 +331,23 @@ function onExport() {
       </template>
     </Grid>
 
-    <Modal class="w-[560px]" :title="editing ? '编辑工具' : '工具详情'">
+    <Modal :class="MODAL_WIDTH.md" :title="editing ? '编辑工具' : '工具详情'">
       <Form class="mx-4" />
     </Modal>
 
-    <Drawer :footer="false" class="w-[640px] max-w-[94vw]" title="工具详情">
+    <Drawer :footer="false" :class="DRAWER_WIDTH.md" title="工具详情">
       <div class="space-y-3 p-4">
         <div class="grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <span class="text-foreground/50">Key：</span>
+          <div class="min-w-0 break-all">
+            <span class="text-muted-foreground">Key：</span>
             {{ detail?.key }}
           </div>
-          <div>
-            <span class="text-foreground/50">名称：</span>
+          <div class="min-w-0 break-all">
+            <span class="text-muted-foreground">名称：</span>
             {{ detail?.name }}
           </div>
-          <div>
-            <span class="text-foreground/50">类型：</span>
+          <div class="min-w-0 break-all">
+            <span class="text-muted-foreground">类型：</span>
             {{
               detail?.kind === 'read'
                 ? '只读'
@@ -351,15 +356,17 @@ function onExport() {
                   : '交互'
             }}
           </div>
-          <div>
-            <span class="text-foreground/50">权限码：</span>
-            <Tag v-if="detail?.permissionCode" color="orange">
+          <div class="min-w-0 break-all">
+            <span class="text-muted-foreground">权限码：</span>
+            <Tag v-if="detail?.permissionCode">
               {{ detail.permissionCode }}
             </Tag>
-            <span v-else class="text-foreground/40">无额外权限</span>
+            <span v-else class="text-muted-foreground">无额外权限</span>
           </div>
         </div>
-        <p class="text-sm leading-6">{{ detail?.description || '—' }}</p>
+        <p class="min-w-0 break-all text-sm leading-6">
+          {{ detail?.description || '—' }}
+        </p>
         <SchemaPanel title="入参 Schema" :schema="detail?.inputSchema" />
         <SchemaPanel title="出参 Schema" :schema="detail?.outputSchema" />
       </div>
