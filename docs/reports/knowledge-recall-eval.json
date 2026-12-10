@@ -1,12 +1,12 @@
 {
-  "cases": 25,
-  "generatedAt": "2026-12-10T11:05:34.885Z",
+  "cases": 30,
+  "generatedAt": "2026-12-10T11:13:32.137Z",
   "minVectorScore": 0.4,
-  "mrr": 1,
+  "mrr": 0.8796,
   "negativeAccuracy": 1,
-  "recallAt1": 1,
-  "recallAt3": 1,
-  "recallAt5": 1,
+  "recallAt1": 0.8519,
+  "recallAt3": 0.8889,
+  "recallAt5": 0.9259,
   "results": [
     {
       "hitRank": 1,
@@ -52,10 +52,10 @@
       "question": "请假超过 3 天由谁审批？",
       "topDocs": [
         "员工请假制度",
-        "差旅报销制度",
-        "差旅报销制度",
         "员工请假制度",
-        "采购管理制度"
+        "员工请假制度",
+        "员工请假制度",
+        "服务器运维手册"
       ]
     },
     {
@@ -80,8 +80,8 @@
       "question": "单笔报销超过 5000 元需要谁审批？",
       "topDocs": [
         "差旅报销制度",
-        "差旅报销制度",
         "采购管理制度",
+        "差旅报销制度",
         "差旅报销制度",
         "员工请假制度"
       ]
@@ -283,6 +283,57 @@
       "passed": true,
       "question": "生产变更能不能直接改配置？",
       "topDocs": ["服务器运维手册"]
+    },
+    {
+      "hitRank": 1,
+      "id": "resume-projects",
+      "negative": false,
+      "passed": true,
+      "question": "这个人做过哪些项目？",
+      "topDocs": ["项目履历-集成平台", "简历", "简历"]
+    },
+    {
+      "hitRank": 4,
+      "id": "resume-skill",
+      "negative": false,
+      "passed": true,
+      "question": "他会 WebSocket 吗？",
+      "topDocs": ["简历", "简历", "简历", "项目履历-集成平台", "简历"]
+    },
+    {
+      "hitRank": 0,
+      "id": "resume-city",
+      "negative": false,
+      "passed": false,
+      "question": "他现在在哪个城市工作？",
+      "topDocs": []
+    },
+    {
+      "hitRank": 0,
+      "id": "contract-penalty",
+      "negative": false,
+      "passed": false,
+      "question": "供应商延期交付要赔多少？",
+      "topDocs": [
+        "采购管理制度",
+        "采购管理制度",
+        "供应商合同摘要",
+        "差旅报销制度"
+      ]
+    },
+    {
+      "hitRank": 2,
+      "id": "contract-response",
+      "negative": false,
+      "passed": true,
+      "question": "质保期内一般故障多久响应？",
+      "topDocs": [
+        "服务器运维手册",
+        "供应商合同摘要",
+        "采购管理制度",
+        "差旅报销制度",
+        "服务器运维手册"
+      ]
     },
     {
       "hitRank": 0,

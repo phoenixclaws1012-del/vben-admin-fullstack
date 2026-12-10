@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "知识库召回评测集：问题 → 期望文档 + 关键片段。用例修改后重新跑 knowledge:recall-eval 即可。",
+  "description": "知识库召回评测集：问题 → 期望文档 + 关键片段。覆盖制度类短切片与无标题长文档（履历、合同）两类。用例修改后重新跑 knowledge:recall-eval 即可。",
   "cases": [
     {
       "id": "leave-annual-days",
@@ -133,6 +133,36 @@
       "question": "生产变更能不能直接改配置？",
       "doc": "服务器运维手册",
       "contains": ["禁止直接登录"]
+    },
+    {
+      "id": "resume-projects",
+      "question": "这个人做过哪些项目？",
+      "doc": "项目履历-集成平台",
+      "contains": ["集成门户"]
+    },
+    {
+      "id": "resume-skill",
+      "question": "他会 WebSocket 吗？",
+      "doc": "项目履历-集成平台",
+      "contains": ["WebSocket"]
+    },
+    {
+      "id": "resume-city",
+      "question": "他现在在哪个城市工作？",
+      "doc": "项目履历-集成平台",
+      "contains": ["厦门"]
+    },
+    {
+      "id": "contract-penalty",
+      "question": "供应商延期交付要赔多少？",
+      "doc": "供应商合同摘要",
+      "contains": ["千分之三"]
+    },
+    {
+      "id": "contract-response",
+      "question": "质保期内一般故障多久响应？",
+      "doc": "供应商合同摘要",
+      "contains": ["4 小时"]
     },
     {
       "id": "negative-stock",
