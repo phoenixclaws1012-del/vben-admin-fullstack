@@ -2,11 +2,18 @@ import type { AgentDefinition } from '@vben/contracts';
 
 import type { AuthUser } from '../../common/current-user.decorator';
 
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import { AgentDefinitionEntity } from './entities/agent-definition.entity';
+import { AgentModelEntity } from './entities/agent-model.entity';
+import { AgentToolEntity } from './entities/agent-tool.entity';
 
 /**
  * Agent 定义服务。
@@ -19,6 +26,10 @@ export class AgentDefinitionService {
   constructor(
     @InjectRepository(AgentDefinitionEntity)
     private readonly repo: Repository<AgentDefinitionEntity>,
+    @InjectRepository(AgentModelEntity)
+    private readonly models: Repository<AgentModelEntity>,
+    @InjectRepository(AgentToolEntity)
+    private readonly tools: Repository<AgentToolEntity>,
   ) {}
 
   /**
@@ -44,6 +55,12 @@ export class AgentDefinitionService {
     if (exists) {
       throw new ConflictException(`Agent ${input.key} 已存在`);
     }
+    await this.validateReferences({
+      fallbackModel: input.fallbackModel,
+      model: input.model,
+      permissionScope: input.permissionScope,
+      toolKeys: input.toolKeys,
+    });
     return this.repo.save(
       this.repo.create({
         ...input,
@@ -103,7 +120,7 @@ export class AgentDefinitionService {
    */
   async publish(id: string): Promise<AgentDefinitionEntity> {
     const found = await this.repo.findOne({ where: { id } });
-    if (!found) throw new Error('定义不存在');
+    if (!found) throw new NotFoundException('定义不存在');
     await this.repo.update({ key: found.key }, { status: 'draft' });
     found.status = 'published';
     return this.repo.save(found);
@@ -121,6 +138,18 @@ export class AgentDefinitionService {
     });
     if (!found) throw new Error(`Agent ${key} 未发布`);
     return found;
+  }
+
+  /**
+   * 取某个 key 当前生效的版本。
+   *
+   * @param key Agent key
+   */
+  async resolveVersion(
+    key: string,
+    version: number,
+  ): Promise<AgentDefinitionEntity | null> {
+    return this.repo.findOne({ where: { key, version } });
   }
 
   /**
@@ -161,9 +190,104 @@ export class AgentDefinitionService {
     patch: Partial<AgentDefinitionEntity>,
   ): Promise<AgentDefinitionEntity> {
     const found = await this.repo.findOne({ where: { id } });
-    if (!found) throw new Error('定义不存在');
+    if (!found) throw new NotFoundException('定义不存在');
+
+    const next = { ...found, ...patch };
+    await this.validateReferences({
+      fallbackModel: next.fallbackModel,
+      model: next.model,
+      permissionScope: next.permissionScope,
+      toolKeys: next.toolKeys,
+    });
+
+    // 已发布版本不可原地改：编辑时派生下一个草稿版本，运行中的会话仍锁旧版本。
+    if (found.status === 'published') {
+      const latest = await this.repo.maximum('version', { key: found.key });
+      return this.repo.save(
+        this.repo.create({
+          description: found.description,
+          fallbackModel: found.fallbackModel,
+          knowledgeDomains: found.knowledgeDomains,
+          key: found.key,
+          maxSteps: found.maxSteps,
+          model: found.model,
+          name: found.name,
+          permissionScope: found.permissionScope,
+          routingKeywords: found.routingKeywords,
+          systemPrompt: found.systemPrompt,
+          timeoutMs: found.timeoutMs,
+          tokenBudget: found.tokenBudget,
+          toolKeys: found.toolKeys,
+          ...patch,
+          status: 'draft',
+          version: (latest ?? found.version) + 1,
+        }),
+      );
+    }
+
     Object.assign(found, patch);
     return this.repo.save(found);
+  }
+
+  /**
+   * 校验模型、工具与可见范围引用，避免保存出无法运行的配置。
+   *
+   * @param input 待校验字段
+   */
+  private async validateReferences(input: {
+    fallbackModel?: null | string;
+    model?: string;
+    permissionScope?: string;
+    toolKeys?: string[];
+  }): Promise<void> {
+    if (input.model) {
+      const model = await this.models.findOne({
+        where: { key: input.model, status: 1 },
+      });
+      if (!model)
+        throw new BadRequestException(`模型 ${input.model} 不存在或已停用`);
+    }
+    if (input.fallbackModel) {
+      const fallback = await this.models.findOne({
+        where: { key: input.fallbackModel, status: 1 },
+      });
+      if (!fallback) {
+        throw new BadRequestException(
+          `兜底模型 ${input.fallbackModel} 不存在或已停用`,
+        );
+      }
+    }
+    if (input.permissionScope !== undefined) {
+      const scope = input.permissionScope.trim();
+      const valid =
+        scope === 'all' ||
+        /^(?:role|dept):[^,]+(?:,(?:role|dept):[^,]+)*$/.test(scope);
+      if (!valid) {
+        throw new BadRequestException(
+          '可见范围只支持 all、role:xxx 或 dept:xxx（逗号分隔）',
+        );
+      }
+    }
+    if (input.toolKeys) {
+      const keys = [
+        ...new Set(input.toolKeys.map((item) => item.trim())),
+      ].filter(Boolean);
+      if (keys.length > 8) {
+        throw new BadRequestException('单个 Agent 的工具不能超过 8 个');
+      }
+      if (keys.length > 0) {
+        const rows = await this.tools.find({
+          where: { enabled: true, key: In(keys) },
+        });
+        if (rows.length !== keys.length) {
+          const found = new Set(rows.map((row) => row.key));
+          const missing = keys.filter((key) => !found.has(key));
+          throw new BadRequestException(
+            `工具不存在或已停用：${missing.join(', ')}`,
+          );
+        }
+      }
+    }
   }
 }
 
