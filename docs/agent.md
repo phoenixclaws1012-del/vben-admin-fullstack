@@ -21,7 +21,7 @@ apps/api/src/modules/
 - **Agent 是配置记录**（`sys_agent_definition`），不是 Nest 模块；新增 Agent 只在 21801 加一条定义，发布后自动进入统一工作台的路由候选，不需要新菜单或新会话入口。
 - `agent-core` 与 `agent-tools` 的源码里不出现 `statistics` 之类的具体名字；统计相关字面量只存在于 `modules/agents/statistics`。
 - 子 Agent 只能以 **agent-as-tool** 的形式暴露给父 Agent，**最多一层委派**，不做多级编排。
-- 不引入 LangChain，不做知识库，不做 Supervisor 自主规划。
+- 不引入 LangChain；P1 不做知识库，P2 按规范以 `search_knowledge` 工具接入；不做 Supervisor 自主规划。
 
 ## 2. 一次对话的时序
 
