@@ -1,5 +1,6 @@
 import type { Tool } from 'ai';
 
+import type { AuthUser } from '../../common/current-user.decorator';
 import type { ToolRunContext } from './tool-context';
 import type { ToolImplementation } from './tools/search-metrics.tool';
 
@@ -8,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
 import { AgentToolEntity } from '../agent-core/entities/agent-tool.entity';
+import { MenuService } from '../menu/menu.service';
 import { ClarifyTool } from './tools/clarify.tool';
 import { DescribeMetricTool } from './tools/describe-metric.tool';
 import { QueryMetricTool } from './tools/query-metric.tool';
@@ -30,6 +32,7 @@ export class ToolRegistryService {
   constructor(
     @InjectRepository(AgentToolEntity)
     private readonly repo: Repository<AgentToolEntity>,
+    private readonly menus: MenuService,
     searchMetrics: SearchMetricsTool,
     describeMetric: DescribeMetricTool,
     queryMetric: QueryMetricTool,
@@ -64,12 +67,10 @@ export class ToolRegistryService {
     const rows = await this.repo.find({
       where: { enabled: true, key: In(keys) },
     });
+    const codes = await this.menus.codesForUser(context.user.roles ?? []);
     const tools: Record<string, Tool> = {};
     for (const row of rows) {
-      if (
-        row.permissionCode &&
-        !context.user.roles.includes(row.permissionCode)
-      ) {
+      if (row.permissionCode && !codes.includes(row.permissionCode)) {
         continue;
       }
       const implementation = this.implementations.get(row.key);
@@ -88,6 +89,7 @@ export class ToolRegistryService {
    * @param keys 白名单
    */
   async describe(
+    user: AuthUser,
     keys: string[],
   ): Promise<{ description: string; key: string }[]> {
     if (keys.length === 0) return [];
@@ -95,6 +97,11 @@ export class ToolRegistryService {
       order: { key: 'ASC' },
       where: { enabled: true, key: In(keys) },
     });
-    return rows.map((row) => ({ description: row.description, key: row.key }));
+    const codes = await this.menus.codesForUser(user.roles ?? []);
+    return rows
+      .filter(
+        (row) => !row.permissionCode || codes.includes(row.permissionCode),
+      )
+      .map((row) => ({ description: row.description, key: row.key }));
   }
 }
