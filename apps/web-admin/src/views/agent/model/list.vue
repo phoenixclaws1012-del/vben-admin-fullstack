@@ -16,6 +16,8 @@ import { message } from '#/utils/message';
 import { isHandledHttpError } from '#/utils/request-error';
 
 import { exportCsv } from '../shared/export-csv';
+import { MODAL_WIDTH } from '../shared/layout';
+import { ENABLED_META } from '../shared/status';
 import CapabilityTags from './components/capability-tags.vue';
 import { collectModelReferences } from './components/impact';
 import StopConfirmContent from './components/stop-confirm-content.vue';
@@ -300,7 +302,11 @@ function onProvidersChanged() {
     <ModelFormModal @success="gridApi.query()" />
     <EmbeddingFormModal @success="gridApi.query()" />
     <ProviderListModal @changed="onProvidersChanged" />
-    <DeleteModal class="w-[480px]" confirm-text="确认删除" title="删除模型">
+    <DeleteModal
+      :class="MODAL_WIDTH.sm"
+      confirm-text="确认删除"
+      title="删除模型"
+    >
       <StopConfirmContent
         action="delete"
         :agent-keys="deleteAgentKeys"
@@ -345,27 +351,31 @@ function onProvidersChanged() {
         </TableToolbar>
       </template>
       <template #contextWindow="{ row }">
-        <span>{{ formatTokenCount(row.contextWindow) }}</span>
+        <span class="font-mono text-xs text-muted-foreground">{{
+          formatTokenCount(row.contextWindow)
+        }}</span>
       </template>
       <template #maxOutput="{ row }">
-        <span>
+        <span class="font-mono text-xs text-muted-foreground">
           {{
             row.capabilities?.embedding ? '—' : formatTokenCount(row.maxOutput)
           }}
         </span>
       </template>
       <template #priceIn="{ row }">
-        <span>{{ formatPrice(row.priceIn) }}</span>
+        <span class="font-mono text-xs text-muted-foreground">{{
+          formatPrice(row.priceIn)
+        }}</span>
       </template>
       <template #priceCachedIn="{ row }">
-        <span>
+        <span class="font-mono text-xs text-muted-foreground">
           {{
             row.capabilities?.embedding ? '—' : formatPrice(row.priceCachedIn)
           }}
         </span>
       </template>
       <template #priceOut="{ row }">
-        <span>
+        <span class="font-mono text-xs text-muted-foreground">
           {{ row.capabilities?.embedding ? '—' : formatPrice(row.priceOut) }}
         </span>
       </template>
@@ -375,7 +385,7 @@ function onProvidersChanged() {
           :keys="capabilityKeys(row)"
           :labels="capabilityLabels"
         />
-        <span v-else class="text-foreground/40">—</span>
+        <span v-else class="text-muted-foreground">—</span>
       </template>
       <template #status="{ row }">
         <Switch
@@ -383,8 +393,8 @@ function onProvidersChanged() {
           :checked="row.status === 1"
           :disabled="pendingId === row.id"
           :loading="pendingId === row.id"
-          checked-children="启用"
-          un-checked-children="停用"
+          :checked-children="ENABLED_META.enabled.label"
+          :un-checked-children="ENABLED_META.disabled.label"
           size="small"
           @change="onToggleModel(row)"
         />

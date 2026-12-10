@@ -33,9 +33,15 @@ const showKey = (key: string) =>
     <Popover v-if="overflowCount > 0" trigger="hover">
       <template #content>
         <div class="flex max-w-64 flex-col gap-1">
-          <div v-for="key in keys" :key="key" class="text-xs leading-5">
+          <div
+            v-for="key in keys"
+            :key="key"
+            class="break-all text-xs leading-5"
+          >
             {{ labelOf(key) }}
-            <span v-if="showKey(key)" class="text-foreground/40">（{{ key }}）</span>
+            <span v-if="showKey(key)" class="text-muted-foreground">
+              （{{ key }}）
+            </span>
           </div>
         </div>
       </template>

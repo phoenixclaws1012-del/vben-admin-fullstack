@@ -13,6 +13,8 @@ import { getProviderList, updateProvider } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { message } from '#/utils/message';
 
+import { MODAL_WIDTH } from '../../shared/layout';
+import { ENABLED_META } from '../../shared/status';
 import { fetchModelList, modelsCountByProvider } from '../components/impact';
 import StopConfirmContent from '../components/stop-confirm-content.vue';
 import ProviderForm from './provider-form.vue';
@@ -34,7 +36,12 @@ const pendingId = ref<null | string>(null);
 const columns = [
   { field: 'code', minWidth: 120, title: '编码' },
   { field: 'name', minWidth: 130, title: '名称' },
-  { field: 'baseUrl', minWidth: 200, title: 'Base URL' },
+  {
+    field: 'baseUrl',
+    slots: { default: 'baseUrl' },
+    minWidth: 200,
+    title: 'Base URL',
+  },
   {
     field: 'apiKeyMask',
     slots: { default: 'mask' },
@@ -47,7 +54,12 @@ const columns = [
     title: '超时',
     width: 90,
   },
-  { field: 'maxRetries', title: '最大重试', width: 90 },
+  {
+    field: 'maxRetries',
+    slots: { default: 'maxRetries' },
+    title: '最大重试',
+    width: 90,
+  },
   {
     field: 'enabled',
     slots: { default: 'enabled' },
@@ -163,7 +175,7 @@ defineExpose({ providerModalApi });
 </script>
 
 <template>
-  <ProviderModal class="w-[900px]" title="供应商与密钥">
+  <ProviderModal :class="MODAL_WIDTH.lg" title="供应商与密钥">
     <ProviderFormModal @success="onSaved" />
     <Grid table-title="供应商">
       <template #toolbar-tools>
@@ -179,12 +191,24 @@ defineExpose({ providerModalApi });
           </template>
         </TableToolbar>
       </template>
+      <template #baseUrl="{ row }">
+        <span class="block truncate" :title="row.baseUrl">{{
+          row.baseUrl
+        }}</span>
+      </template>
       <template #mask="{ row }">
-        <Tag v-if="row.apiKeyMask" color="green">{{ row.apiKeyMask }}</Tag>
-        <span v-else class="text-gray-400">未配置</span>
+        <Tag v-if="row.apiKeyMask">{{ row.apiKeyMask }}</Tag>
+        <span v-else class="text-muted-foreground">未配置</span>
       </template>
       <template #timeout="{ row }">
-        <span>{{ formatTimeout(row.timeoutMs) }}</span>
+        <span class="font-mono text-xs text-muted-foreground">
+          {{ formatTimeout(row.timeoutMs) }}
+        </span>
+      </template>
+      <template #maxRetries="{ row }">
+        <span class="font-mono text-xs text-muted-foreground">
+          {{ row.maxRetries }}
+        </span>
       </template>
       <template #enabled="{ row }">
         <Switch
@@ -192,8 +216,8 @@ defineExpose({ providerModalApi });
           :checked="row.enabled"
           :disabled="pendingId === row.id"
           :loading="pendingId === row.id"
-          checked-children="启用"
-          un-checked-children="停用"
+          :checked-children="ENABLED_META.enabled.label"
+          :un-checked-children="ENABLED_META.disabled.label"
           size="small"
           @change="onToggleProvider(row)"
         />

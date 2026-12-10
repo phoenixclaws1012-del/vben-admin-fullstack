@@ -10,6 +10,8 @@ import { useVbenForm } from '#/adapter/form';
 import { createProvider, updateProvider } from '#/api/agent';
 import { message } from '#/utils/message';
 
+import { MODAL_WIDTH } from '../../shared/layout';
+
 const emit = defineEmits<{
   success: [];
 }>();
@@ -205,7 +207,7 @@ defineExpose({ modalApi });
 </script>
 
 <template>
-  <Modal class="w-[760px]" :title="getTitle">
+  <Modal :class="MODAL_WIDTH.lg" :title="getTitle">
     <Form class="mx-4" />
   </Modal>
 </template>

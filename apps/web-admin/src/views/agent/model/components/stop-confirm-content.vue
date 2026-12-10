@@ -42,7 +42,7 @@ const isDelete = computed(() => props.action === 'delete');
     <template #description>
       <div class="flex flex-col gap-2">
         <template v-if="kind === 'model'">
-          <p v-if="!loaded" class="text-foreground/60">
+          <p v-if="!loaded" class="text-muted-foreground">
             {{
               isDelete
                 ? '当前账号无法获取 Agent 引用信息（权限不足或接口异常），无法确认引用情况，删除可能失败。请确认没有 Agent 正在使用该模型后再删除。'
@@ -57,21 +57,21 @@ const isDelete = computed(() => props.action === 'delete');
             <div class="flex flex-wrap gap-1">
               <Tag v-for="key in agentKeys" :key="key">{{ key }}</Tag>
             </div>
-            <p v-if="isDelete" class="text-foreground/60">
+            <p v-if="isDelete" class="text-muted-foreground">
               需先解除这些 Agent 的引用后才能删除。
             </p>
           </template>
           <p v-else>当前没有 Agent 把该模型作为主模型或兜底模型。</p>
-          <p v-if="isDelete" class="text-foreground/60">
+          <p v-if="isDelete" class="text-muted-foreground">
             物理删除后模型配置不可恢复；被引用的模型后端会拒绝删除。
           </p>
-          <p v-else class="text-foreground/60">
+          <p v-else class="text-muted-foreground">
             停用后，引用该模型的 Agent 调用会失败；已配置兜底模型的 Agent
             会走兜底模型。
           </p>
         </template>
         <template v-else>
-          <p v-if="!modelCountLoaded" class="text-foreground/60">
+          <p v-if="!modelCountLoaded" class="text-muted-foreground">
             无法获取该供应商下的模型数量，请确认相关模型已迁移或停用后再操作。
           </p>
           <p v-else-if="modelCount > 0">
