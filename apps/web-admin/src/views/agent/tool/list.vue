@@ -1,45 +1,107 @@
 <script lang="ts" setup>
+import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
-import { Page, useVbenForm, useVbenModal } from '@vben/common-ui';
+import { useAccess } from '@vben/access';
+import {
+  Page,
+  useVbenDrawer,
+  useVbenForm,
+  useVbenModal,
+} from '@vben/common-ui';
 
-import { Button, message, Tag } from 'antdv-next';
+import { Button, Switch, Tag } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { getToolList, updateTool } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
+import { message } from '#/utils/message';
+import { isHandledHttpError } from '#/utils/request-error';
 
 import { exportCsv } from '../shared/export-csv';
+import SchemaPanel from './components/schema-panel.vue';
 
 /**
  * 工具注册表。
  *
  * 只允许改说明与启用状态；工具行为在代码里，配置页改不了。
+ * inputSchema / outputSchema / permissionCode 为只读契约，详情抽屉里查看。
  */
 interface ToolFormValues {
   description: string;
   enabled: boolean;
 }
 
+/** 列表前端筛选条件（接口返回全量数组，筛选在页面内完成） */
+interface ToolFilterValues {
+  enabled?: '' | boolean;
+  keyword?: string;
+  kind?: '' | AgentApi.Tool['kind'];
+}
+
+const { hasAccessByCodes } = useAccess();
+const canEdit = computed(() => hasAccessByCodes(['Agent:Tool:Edit']));
+
 const rows = ref<AgentApi.Tool[]>([]);
 const editing = ref<AgentApi.Tool | null>(null);
+const detail = ref<AgentApi.Tool | null>(null);
+/** 正在切换启停的工具 id，防止连点 */
+const toggling = ref<Set<string>>(new Set());
+
+const kindOptions = [
+  { label: '只读', value: 'read' },
+  { label: '写入', value: 'write' },
+  { label: '交互', value: 'interactive' },
+];
+
+const enabledOptions = [
+  { label: '启用', value: true },
+  { label: '停用', value: false },
+];
+
+const filterSchema: VbenFormSchema[] = [
+  {
+    component: 'Input',
+    componentProps: { allowClear: true, placeholder: '按 Key / 名称搜索' },
+    fieldName: 'keyword',
+    label: '关键字',
+  },
+  {
+    component: 'Select',
+    componentProps: { allowClear: true, options: kindOptions },
+    fieldName: 'kind',
+    label: '类型',
+  },
+  {
+    component: 'Select',
+    componentProps: { allowClear: true, options: enabledOptions },
+    fieldName: 'enabled',
+    label: '状态',
+  },
+];
 
 const columns = [
   { field: 'key', minWidth: 150, title: 'Key' },
   { field: 'name', minWidth: 120, title: '名称' },
   { field: 'kind', slots: { default: 'kind' }, title: '类型', width: 90 },
-  { field: 'description', minWidth: 320, title: '说明' },
+  { field: 'description', minWidth: 280, title: '说明' },
+  {
+    field: 'permissionCode',
+    slots: { default: 'permissionCode' },
+    title: '权限码',
+    width: 150,
+  },
   { field: 'enabled', slots: { default: 'enabled' }, title: '启用', width: 90 },
   {
     field: 'action',
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 90,
+    width: 130,
   },
 ];
 
@@ -47,17 +109,46 @@ const exportColumns = columns.flatMap((item) =>
   item.field ? [{ key: item.field, title: item.title }] : [],
 );
 
-const [Grid, gridApi] = useVbenVxeGrid({
+function filterTools(list: AgentApi.Tool[], values: ToolFilterValues) {
+  const keyword = (values.keyword ?? '').trim().toLowerCase();
+  return list.filter((item) => {
+    if (
+      keyword &&
+      !(
+        item.key.toLowerCase().includes(keyword) ||
+        item.name.toLowerCase().includes(keyword)
+      )
+    ) {
+      return false;
+    }
+    if (values.kind && item.kind !== values.kind) return false;
+    if (
+      values.enabled !== undefined &&
+      values.enabled !== '' &&
+      item.enabled !== values.enabled
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
+const [Grid, gridApi] = useVbenVxeGrid<AgentApi.Tool, ToolFilterValues>({
+  formOptions: {
+    schema: filterSchema,
+    submitOnChange: true,
+  },
   gridOptions: {
     columns,
     height: 'auto',
     keepSource: true,
     proxyConfig: {
       ajax: {
-        query: async () => {
+        query: async (_params, formValues: ToolFilterValues) => {
           const list = await getToolList();
-          rows.value = list;
-          return { items: list, total: list.length };
+          const filtered = filterTools(list, formValues ?? {});
+          rows.value = filtered;
+          return { items: filtered, total: filtered.length };
         },
       },
     },
@@ -66,7 +157,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
       custom: true,
       export: false,
       refresh: true,
-      search: false,
+      search: true,
       zoom: true,
     },
   } as VxeTableGridOptions<AgentApi.Tool>,
@@ -133,8 +224,40 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Tool>({
   },
 });
 
+const [Drawer, drawerApi] = useVbenDrawer<AgentApi.Tool>({
+  onOpenChange(isOpen) {
+    if (!isOpen) return;
+    detail.value = drawerApi.getData() ?? null;
+  },
+});
+
 function onEdit(row: AgentApi.Tool) {
   modalApi.setData(row).open();
+}
+
+function onDetail(row: AgentApi.Tool) {
+  drawerApi.setData(row).open();
+}
+
+/** 列表内直接启停：成功才落盘，失败回滚原状态并提示错误 */
+async function onToggle(row: AgentApi.Tool, next: boolean) {
+  if (toggling.value.has(row.id)) return;
+  const previous = row.enabled;
+  toggling.value.add(row.id);
+  try {
+    await updateTool(row.id, { enabled: next });
+    row.enabled = next;
+    message.success(next ? '已启用' : '已停用');
+  } catch (error) {
+    row.enabled = previous;
+    // HTTP 错误由请求拦截器统一弹出可读原因，这里只兜底非 HTTP 异常
+    if (!isHandledHttpError(error)) {
+      message.error('操作失败，状态未变更');
+    }
+    gridApi.query();
+  } finally {
+    toggling.value.delete(row.id);
+  }
 }
 
 function onExport() {
@@ -172,8 +295,21 @@ function onExport() {
           }}
         </Tag>
       </template>
+      <template #permissionCode="{ row }">
+        <Tag v-if="row.permissionCode" color="orange">
+          {{ row.permissionCode }}
+        </Tag>
+        <span v-else class="text-xs text-foreground/40">无额外权限</span>
+      </template>
       <template #enabled="{ row }">
-        <Tag :color="row.enabled ? 'green' : 'default'">
+        <Switch
+          v-if="canEdit"
+          :checked="row.enabled"
+          :loading="toggling.has(row.id)"
+          :disabled="toggling.has(row.id)"
+          @change="(checked) => onToggle(row, Boolean(checked))"
+        />
+        <Tag v-else :color="row.enabled ? 'green' : 'default'">
           {{ row.enabled ? '启用' : '停用' }}
         </Tag>
       </template>
@@ -186,11 +322,47 @@ function onExport() {
         >
           编辑
         </Button>
+        <Button size="small" type="link" @click="onDetail(row)">详情</Button>
       </template>
     </Grid>
 
     <Modal class="w-[560px]" :title="editing ? '编辑工具' : '工具详情'">
       <Form class="mx-4" />
     </Modal>
+
+    <Drawer :footer="false" class="w-[640px] max-w-[94vw]" title="工具详情">
+      <div class="space-y-3 p-4">
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <span class="text-foreground/50">Key：</span>
+            {{ detail?.key }}
+          </div>
+          <div>
+            <span class="text-foreground/50">名称：</span>
+            {{ detail?.name }}
+          </div>
+          <div>
+            <span class="text-foreground/50">类型：</span>
+            {{
+              detail?.kind === 'read'
+                ? '只读'
+                : detail?.kind === 'write'
+                  ? '写入'
+                  : '交互'
+            }}
+          </div>
+          <div>
+            <span class="text-foreground/50">权限码：</span>
+            <Tag v-if="detail?.permissionCode" color="orange">
+              {{ detail.permissionCode }}
+            </Tag>
+            <span v-else class="text-foreground/40">无额外权限</span>
+          </div>
+        </div>
+        <p class="text-sm leading-6">{{ detail?.description || '—' }}</p>
+        <SchemaPanel title="入参 Schema" :schema="detail?.inputSchema" />
+        <SchemaPanel title="出参 Schema" :schema="detail?.outputSchema" />
+      </div>
+    </Drawer>
   </Page>
 </template>
