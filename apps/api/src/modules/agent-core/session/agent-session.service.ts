@@ -82,6 +82,32 @@ export class AgentSessionService {
   }
 
   /**
+   * 新建会话并锁定 Agent 版本。
+   *
+   * @param userId 当前用户
+   * @param definition 命中的定义
+   * @param question 首轮问题，用于生成标题
+   */
+  async create(
+    userId: string,
+    definition: AgentDefinitionEntity,
+    question: string,
+  ): Promise<AgentSessionEntity> {
+    const created = await this.sessions.save(
+      this.sessions.create({
+        agentKey: definition.key,
+        agentVersion: definition.version,
+        lastActiveAt: new Date(),
+        state: {},
+        title: this.toTitle(question),
+        userId,
+      }),
+    );
+    this.logger.log(`创建会话 ${created.id}，agent=${definition.key}`);
+    return created;
+  }
+
+  /**
    * 按 ID 取会话，同时校验归属。
    *
    * @param id 会话 ID

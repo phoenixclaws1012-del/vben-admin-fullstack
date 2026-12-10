@@ -2,12 +2,15 @@ import type { AgentStopResult } from '@vben/contracts';
 
 import type { AuthUser } from '../../../common/current-user.decorator';
 import type { ContextTurn } from '../context/context-builder';
+import type { AgentDefinitionEntity } from '../entities/agent-definition.entity';
+import type { AgentSessionEntity } from '../entities/agent-session.entity';
 import type { AgentUIMessage } from '../runtime/agent-runtime.service';
 import type { AgentChatDto } from './dto/agent-chat.dto';
 
 import { randomUUID } from 'node:crypto';
 
 import {
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -21,7 +24,7 @@ import { Repository } from 'typeorm';
 import { MetricCatalogService } from '../../agent-tools/metric-catalog.service';
 import { ToolRegistryService } from '../../agent-tools/tool-registry.service';
 import { DataScopeService } from '../../data-scope/data-scope.service';
-import { AgentDefinitionService } from '../agent-definition.service';
+import { AgentDefinitionService, canSee } from '../agent-definition.service';
 import { AgentArtifactService } from '../artifact.service';
 import { AgentSummarizerService } from '../context/summarizer.service';
 import { estimateTokens } from '../context/token-estimate';
@@ -183,19 +186,39 @@ export class AgentChatService {
     stream: ReadableStream<unknown>;
   }> {
     const question = extractQuestion(dto.messages);
-    const agents = await this.definitions.listVisible(user);
-    const route = await this.router.route({
-      agents,
-      modelKey: this.config.get('AGENT_ROUTER_MODEL', 'router-mini'),
-      question,
-    });
-    const definition = route.agent;
-    const session = await this.sessions.resolve(
-      dto.sessionId,
-      user.id,
-      definition,
-      question,
-    );
+    let definition: AgentDefinitionEntity;
+    let session: AgentSessionEntity;
+    let routeInfo: { matchedBy: string; score: number } = {
+      matchedBy: 'session',
+      score: 0,
+    };
+
+    // 已有会话锁定启动时的 Agent 版本，避免同一会话中途被路由到另一个 Agent。
+    if (dto.sessionId) {
+      session = await this.sessions.findOwned(dto.sessionId, user.id);
+      const pinned = await this.definitions.resolveVersion(
+        session.agentKey,
+        session.agentVersion,
+      );
+      if (!pinned) {
+        throw new NotFoundException('会话绑定的 Agent 版本不存在');
+      }
+      if (!canSee(pinned.permissionScope, user)) {
+        throw new ForbiddenException('没有该 Agent 的访问权限');
+      }
+      definition = pinned;
+      await this.sessions.touch(session.id);
+    } else {
+      const agents = await this.definitions.listVisible(user);
+      const route = await this.router.route({
+        agents,
+        modelKey: this.config.get('AGENT_ROUTER_MODEL', 'router-mini'),
+        question,
+      });
+      definition = route.agent;
+      routeInfo = { matchedBy: route.matchedBy, score: route.score };
+      session = await this.sessions.create(user.id, definition, question);
+    }
     const locked = await this.sessions.lock(
       session.id,
       `${user.id}:${Date.now()}`,
@@ -220,9 +243,9 @@ export class AgentChatService {
         name: 'route',
         parentId: runId,
         payload: {
-          matchedBy: route.matchedBy,
+          matchedBy: routeInfo.matchedBy,
           question,
-          score: route.score,
+          score: routeInfo.score,
         },
         runId,
         startedAt,
@@ -247,6 +270,7 @@ export class AgentChatService {
         where: { userId: user.id },
       });
       const toolCatalog = await this.buildToolCatalog(
+        user,
         definition.toolKeys ?? [],
       );
       const metricCatalog = await this.metricCatalog.summary();
@@ -352,8 +376,11 @@ export class AgentChatService {
    *
    * @param keys 白名单
    */
-  private async buildToolCatalog(keys: string[]): Promise<string> {
-    const tools = await this.toolRegistry.describe(keys);
+  private async buildToolCatalog(
+    user: AuthUser,
+    keys: string[],
+  ): Promise<string> {
+    const tools = await this.toolRegistry.describe(user, keys);
     return tools.map((tool) => `- ${tool.key}：${tool.description}`).join('\n');
   }
 
