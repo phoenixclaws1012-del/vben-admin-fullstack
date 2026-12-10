@@ -8,7 +8,7 @@ import { DataScopeService } from '../data-scope/data-scope.service';
 /** 可直接拼进检索 SQL 的 ACL 片段 */
 export interface KnowledgeAclClause {
   /** 参数值，按 SQL 里的 $n 顺序 */
-  params: string[][];
+  params: (string | string[])[];
   /** 带括号的条件，使用 `d` 作为 kb_document 别名 */
   sql: string;
 }
@@ -57,7 +57,7 @@ export function buildKnowledgeAclClause(
 
   if (scope.selfOnly) {
     return {
-      params: [[scope.userId]],
+      params: [scope.userId],
       sql: `d.created_by = $${startIndex}`,
     };
   }
@@ -74,7 +74,7 @@ export function buildKnowledgeAclClause(
   }
 
   const conditions = [`d.acl_scope = 'all'`];
-  const params: string[][] = [];
+  const params: (string | string[])[] = [];
   let index = startIndex;
 
   if (deptIds.length > 0) {

@@ -13,6 +13,7 @@ import { KnowledgeChunkingService } from './knowledge-chunking.service';
 import { KnowledgeEmbeddingService } from './knowledge-embedding.service';
 import { KnowledgeIngestService } from './knowledge-ingest.service';
 import { KnowledgeParserService } from './knowledge-parser.service';
+import { KnowledgeSearchService } from './knowledge-search.service';
 import { KnowledgeController } from './knowledge.controller';
 import { KnowledgeService } from './knowledge.service';
 
@@ -22,7 +23,7 @@ import { KnowledgeService } from './knowledge.service';
  * 知识库不是 Agent，也不新增会话入口；检索工具在 P2.3 挂到统计 Agent。
  */
 @Module({
-  exports: [KnowledgeAclService, KnowledgeService],
+  exports: [KnowledgeAclService, KnowledgeSearchService, KnowledgeService],
   imports: [
     DataScopeModule,
     FilesModule,
@@ -41,6 +42,7 @@ import { KnowledgeService } from './knowledge.service';
     KnowledgeEmbeddingService,
     KnowledgeIngestService,
     KnowledgeParserService,
+    KnowledgeSearchService,
     KnowledgeService,
   ],
 })

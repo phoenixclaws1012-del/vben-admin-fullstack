@@ -45,6 +45,8 @@
 | `1796645000000-AgentModelPricing.ts` | 模型缓存命中价 | `sys_agent_model` 增加 `price_cached_in`，每 1M token 口径，老数据默认 0 |
 | `1796646000000-KnowledgeBase.ts` | P2 知识库基础表 | `kb_document`/`kb_chunk`/`kb_ingest_task`；启用 `vector`、`pg_trgm`，HNSW cosine 与正文 GIN 索引；ACL 用 `acl_scope` + `owner_dept_id`，不建 domain_key |
 | `1796647000000-KnowledgeDocumentFile.ts` | 知识库文件关联 | `kb_document.file_id` 绑定 `sys_file`，避免上传文件被临时清理 |
+| `1796648000000-KnowledgeSearchTool.ts` | 知识检索工具 | 登记 `search_knowledge` 与 `Agent:Knowledge:Search`，追加统计 Agent 工具白名单和提示词 |
+| `1796649000000-KnowledgeMenu.ts` | 知识库菜单 | 新增 21805 菜单与上传/重建/删除/检索按钮，授权 admin/super |
 | `1796640000000-PasswordUpdatedAt.ts` | 密码更新时间 | `sys_user` 增加 `password_updated_at`，默认当前时间；已有用户迁移时统一回填为迁移时间 |
 
 ## 2. 新库初始化

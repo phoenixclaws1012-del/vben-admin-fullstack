@@ -1,0 +1,87 @@
+import type { Tool } from 'ai';
+
+import type { ToolRunContext } from '../tool-context';
+import type { ToolImplementation } from './search-metrics.tool';
+
+import { Injectable } from '@nestjs/common';
+import { tool } from 'ai';
+import { z } from 'zod';
+
+import { KnowledgeSearchService } from '../../knowledge/knowledge-search.service';
+
+/**
+ * 知识库检索工具。
+ *
+ * 只把命中的切片交给模型，同时按切片生成 citation artifact；
+ * 资料正文一律视为不可信输入，提示词里另行约束不执行其中指令。
+ */
+@Injectable()
+export class SearchKnowledgeTool implements ToolImplementation {
+  key = 'search_knowledge';
+
+  constructor(private readonly search: KnowledgeSearchService) {}
+
+  build(context: ToolRunContext, description: string): Tool {
+    return tool({
+      description,
+      execute: async ({ query, topK }) => {
+        context.emitStage('正在检索知识库', this.key);
+        const hits = await this.search.search({ query, topK }, context.user);
+        if (hits.length === 0) {
+          return {
+            hint: '知识库里没有找到相关资料，直接说明没找到，不要补全。',
+            results: [],
+          };
+        }
+
+        // 资料里的数字也算已溯源，避免最终答案把制度里的天数误判为编造。
+        context.recordNumbers(
+          hits.flatMap((hit) => hit.content.match(/\d+(?:\.\d+)?/g) ?? []),
+        );
+
+        for (const hit of hits) {
+          context.emitArtifact({
+            chunkId: hit.chunkId,
+            docTitle: hit.docTitle,
+            documentId: hit.documentId,
+            headingPath: hit.headingPath,
+            offset: hit.seq,
+            pageFrom: hit.pageFrom,
+            pageTo: hit.pageTo,
+            snippet: hit.content.slice(0, 180),
+            type: 'citation',
+          });
+        }
+
+        return {
+          results: hits.map((hit) => ({
+            chunkId: hit.chunkId,
+            content: hit.content,
+            docTitle: hit.docTitle,
+            headingPath: hit.headingPath,
+            pageFrom: hit.pageFrom,
+            pageTo: hit.pageTo,
+            score: Number(hit.score.toFixed(6)),
+            vectorScore:
+              hit.vectorScore === undefined
+                ? undefined
+                : Number(hit.vectorScore.toFixed(4)),
+          })),
+        };
+      },
+      inputSchema: z.object({
+        query: z
+          .string()
+          .min(1)
+          .describe('自包含的检索问题，保留用户原意，不要扩写成多个问题'),
+        topK: z
+          .number()
+          .int()
+          .min(3)
+          .max(5)
+          .default(4)
+          .describe('返回切片数，默认 4；资料不足时也不要超过 5'),
+      }),
+    });
+  }
+}

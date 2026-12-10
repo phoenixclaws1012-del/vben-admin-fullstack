@@ -1,0 +1,286 @@
+import type { AuthUser } from '../../common/current-user.decorator';
+
+import { Injectable, Logger } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+
+import { KnowledgeAclService } from './knowledge-acl.service';
+import { KnowledgeEmbeddingService } from './knowledge-embedding.service';
+
+/** 向量召回最低相似度，低于该值按未命中处理 */
+export const KNOWLEDGE_MIN_VECTOR_SCORE = 0.6;
+
+/** 检索命中的切片 */
+export interface KnowledgeSearchHit {
+  /** 切片 ID */
+  chunkId: string;
+  /** 切片正文 */
+  content: string;
+  /** 所属文档 ID */
+  documentId: string;
+  /** 文档标题 */
+  docTitle: string;
+  /** 章节路径 */
+  headingPath: null | string;
+  /** 页码起点 */
+  pageFrom: null | number;
+  /** 页码终点 */
+  pageTo: null | number;
+  /** 融合后的分数 */
+  score: number;
+  /** 文档内顺序 */
+  seq: number;
+  /** 估算 token 数 */
+  tokenCount: number;
+  /** 向量相似度，仅用于召回阈值 */
+  vectorScore?: number;
+}
+
+/** 单路召回的原始行 */
+interface SearchRow {
+  chunkId: string;
+  content: string;
+  documentId: string;
+  docTitle: string;
+  headingPath: null | string;
+  pageFrom: null | number;
+  pageTo: null | number;
+  seq: number;
+  tokenCount: number;
+  vectorScore?: number;
+}
+
+/** 单次检索入参 */
+export interface KnowledgeSearchInput {
+  /** 检索问题 */
+  query: string;
+  /** 返回条数，3–5 */
+  topK?: number;
+}
+
+/**
+ * 知识库检索。
+ *
+ * 向量召回与 pg_trgm 子串召回各取一批，再用 RRF 融合去重。
+ * 两路都在 SQL 里先做 ACL 过滤，不把不可见文档取回内存。
+ */
+@Injectable()
+export class KnowledgeSearchService {
+  private readonly logger = new Logger(KnowledgeSearchService.name);
+
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly acl: KnowledgeAclService,
+    private readonly embedding: KnowledgeEmbeddingService,
+  ) {}
+
+  /**
+   * 检索当前用户可见的知识切片。
+   *
+   * @param input 检索入参
+   * @param user 当前用户
+   */
+  async search(
+    input: KnowledgeSearchInput,
+    user: AuthUser,
+  ): Promise<KnowledgeSearchHit[]> {
+    const query = input.query.trim().slice(0, 500);
+    if (!query) return [];
+    const topK = Math.min(5, Math.max(3, Math.trunc(input.topK ?? 4)));
+
+    const clause = await this.acl.buildClause(user, 2);
+    const limit = topK * 4;
+
+    const vectorRows = await this.vectorSearch(query, clause, limit).catch(
+      (error) => {
+        this.logger.warn(`知识库向量召回失败：${this.safeMessage(error)}`);
+        return [];
+      },
+    );
+    const lexicalRows = await this.lexicalSearch(query, clause, limit).catch(
+      (error) => {
+        this.logger.warn(`知识库字面召回失败：${this.safeMessage(error)}`);
+        return [];
+      },
+    );
+
+    return mergeKnowledgeHits(vectorRows, lexicalRows, topK);
+  }
+
+  /**
+   * 字面召回，走 pg_trgm 的 GIN 索引。
+   *
+   * @param query 问题
+   * @param clause ACL
+   * @param limit 条数
+   */
+  private async lexicalSearch(
+    query: string,
+    clause: { params: (string | string[])[]; sql: string },
+    limit: number,
+  ): Promise<SearchRow[]> {
+    const params: unknown[] = [query, ...clause.params, limit];
+    const rows = await this.dataSource.query(
+      `SELECT c.id AS "chunkId", c.document_id AS "documentId",
+              c.seq, c.heading_path AS "headingPath", c.content,
+              c.token_count AS "tokenCount", c.page_from AS "pageFrom",
+              c.page_to AS "pageTo", d.title AS "docTitle"
+       FROM "kb_chunk" c
+       INNER JOIN "kb_document" d ON d.id = c.document_id
+       WHERE d.deleted_at IS NULL AND d.status = 'ready' AND ${clause.sql}
+         AND (c.content ILIKE '%' || $1 || '%' OR c.content % $1)
+       ORDER BY similarity(c.content, $1) DESC, c.id ASC
+       LIMIT $${params.length}`,
+      params,
+    );
+    return rows.map((row: Record<string, unknown>) => toSearchRow(row));
+  }
+
+  /**
+   * 只保留可读原因。
+   *
+   * @param error 异常
+   */
+  private safeMessage(error: unknown): string {
+    return error instanceof Error ? error.message.slice(0, 200) : '未知错误';
+  }
+
+  /**
+   * 向量召回。
+   *
+   * @param query 问题
+   * @param clause ACL
+   * @param limit 条数
+   */
+  private async vectorSearch(
+    query: string,
+    clause: { params: (string | string[])[]; sql: string },
+    limit: number,
+  ): Promise<SearchRow[]> {
+    const vectors = await this.embedding.embed([query]);
+    const vector = vectors[0];
+    if (!vector) return [];
+    const params: unknown[] = [
+      `[${vector.join(',')}]`,
+      ...clause.params,
+      limit,
+    ];
+    const rows = await this.dataSource.query(
+      `SELECT c.id AS "chunkId", c.document_id AS "documentId",
+              c.seq, c.heading_path AS "headingPath", c.content,
+              c.token_count AS "tokenCount", c.page_from AS "pageFrom",
+              c.page_to AS "pageTo", d.title AS "docTitle",
+              1 - (c.embedding <=> $1::vector) AS "vectorScore"
+       FROM "kb_chunk" c
+       INNER JOIN "kb_document" d ON d.id = c.document_id
+       WHERE d.deleted_at IS NULL AND d.status = 'ready' AND ${clause.sql}
+       ORDER BY c.embedding <=> $1::vector
+       LIMIT $${params.length}`,
+      params,
+    );
+    const mapped: SearchRow[] = rows.map((row: Record<string, unknown>) =>
+      toSearchRow(row),
+    );
+    return mapped.filter(
+      (row) => (row.vectorScore ?? 0) >= KNOWLEDGE_MIN_VECTOR_SCORE,
+    );
+  }
+}
+
+/**
+ * 两路结果做 RRF 融合，按 chunkId 去重。
+ *
+ * @param vectorRows 向量召回
+ * @param lexicalRows 字面召回
+ * @param topK 返回条数
+ */
+export function mergeKnowledgeHits(
+  vectorRows: SearchRow[],
+  lexicalRows: SearchRow[],
+  topK: number,
+): KnowledgeSearchHit[] {
+  const merged = new Map<
+    string,
+    KnowledgeSearchHit & { lexicalScore: number; vectorScore: number }
+  >();
+  const add = (rows: SearchRow[], kind: 'lexical' | 'vector') => {
+    for (const [index, row] of rows.entries()) {
+      const current = merged.get(row.chunkId) ?? {
+        ...row,
+        lexicalScore: 0,
+        score: 0,
+        vectorScore: row.vectorScore ?? 0,
+      };
+      const rrf = 1 / (60 + index + 1);
+      if (kind === 'vector') {
+        current.vectorScore = Math.max(
+          current.vectorScore,
+          row.vectorScore ?? 0,
+        );
+      } else {
+        current.lexicalScore += rrf;
+      }
+      current.score += rrf;
+      merged.set(row.chunkId, current);
+    }
+  };
+  add(vectorRows, 'vector');
+  add(lexicalRows, 'lexical');
+
+  const sorted = [...merged.values()].toSorted(
+    (a, b) => b.score - a.score || Number(a.chunkId) - Number(b.chunkId),
+  );
+
+  const output: KnowledgeSearchHit[] = [];
+  let usedTokens = 0;
+  const maxTokens = 2000;
+  for (const item of sorted) {
+    if (output.length >= topK) break;
+    const remaining = maxTokens - usedTokens;
+    if (remaining <= 0) break;
+
+    // 单块超预算时截断，保证一次注入不超过 2000 token。
+    const tokenCount = Math.min(item.tokenCount, remaining);
+    const maxChars = Math.max(200, tokenCount * 4);
+    const content =
+      item.content.length > maxChars
+        ? `${item.content.slice(0, maxChars)}…`
+        : item.content;
+    output.push({ ...item, content, tokenCount });
+    usedTokens += tokenCount;
+  }
+  return output;
+}
+
+/**
+ * 数据库行转为命中。
+ *
+ * @param row 原始行
+ */
+function toSearchRow(row: Record<string, unknown>): SearchRow {
+  const headingPath = toText(row.headingPath);
+  return {
+    chunkId: toText(row.chunkId),
+    content: toText(row.content),
+    documentId: toText(row.documentId),
+    docTitle: toText(row.docTitle, '未命名文档'),
+    headingPath: headingPath || null,
+    pageFrom: row.pageFrom === null ? null : Number(row.pageFrom),
+    pageTo: row.pageTo === null ? null : Number(row.pageTo),
+    seq: Number(row.seq ?? 0),
+    tokenCount: Number(row.tokenCount ?? 0),
+    vectorScore:
+      row.vectorScore === undefined ? undefined : Number(row.vectorScore),
+  };
+}
+
+/**
+ * 只接受字符串和数字，避免把数据库对象转成 `[object Object]`。
+ *
+ * @param value 原始值
+ * @param fallback 兜底文案
+ */
+function toText(value: unknown, fallback = ''): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number') return String(value);
+  return fallback;
+}

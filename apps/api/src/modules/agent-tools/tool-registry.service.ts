@@ -14,6 +14,7 @@ import { ClarifyTool } from './tools/clarify.tool';
 import { DescribeMetricTool } from './tools/describe-metric.tool';
 import { QueryMetricTool } from './tools/query-metric.tool';
 import { RenderChartTool } from './tools/render-chart.tool';
+import { SearchKnowledgeTool } from './tools/search-knowledge.tool';
 import { SearchMetricsTool } from './tools/search-metrics.tool';
 
 /**
@@ -38,6 +39,7 @@ export class ToolRegistryService {
     queryMetric: QueryMetricTool,
     renderChart: RenderChartTool,
     clarify: ClarifyTool,
+    searchKnowledge: SearchKnowledgeTool,
   ) {
     for (const implementation of [
       searchMetrics,
@@ -45,6 +47,7 @@ export class ToolRegistryService {
       queryMetric,
       renderChart,
       clarify,
+      searchKnowledge,
     ]) {
       this.implementations.set(implementation.key, implementation);
     }

@@ -20,7 +20,7 @@ describe('buildKnowledgeAclClause', () => {
       'user',
     ]);
     expect(clause.sql).toBe('d.created_by = $1');
-    expect(clause.params).toEqual([['user-1']]);
+    expect(clause.params).toEqual(['user-1']);
   });
 
   it('部门与角色命中走 acl_scope，同时保留归属部门', () => {

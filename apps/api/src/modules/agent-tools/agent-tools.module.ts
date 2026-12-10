@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgentToolEntity } from '../agent-core/entities/agent-tool.entity';
 import { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
 import { DataScopeModule } from '../data-scope/data-scope.module';
+import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { MenuModule } from '../menu/menu.module';
 import { MetricCatalogService } from './metric-catalog.service';
 import { ReadonlyQueryService } from './readonly-query.service';
@@ -12,6 +13,7 @@ import { ClarifyTool } from './tools/clarify.tool';
 import { DescribeMetricTool } from './tools/describe-metric.tool';
 import { QueryMetricTool } from './tools/query-metric.tool';
 import { RenderChartTool } from './tools/render-chart.tool';
+import { SearchKnowledgeTool } from './tools/search-knowledge.tool';
 import { SearchMetricsTool } from './tools/search-metrics.tool';
 
 /**
@@ -24,6 +26,7 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
   imports: [
     TypeOrmModule.forFeature([AgentToolEntity, MetricDefinitionEntity]),
     DataScopeModule,
+    KnowledgeModule,
     MenuModule,
   ],
   providers: [
@@ -33,6 +36,7 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
     QueryMetricTool,
     ReadonlyQueryService,
     RenderChartTool,
+    SearchKnowledgeTool,
     SearchMetricsTool,
     ToolRegistryService,
   ],

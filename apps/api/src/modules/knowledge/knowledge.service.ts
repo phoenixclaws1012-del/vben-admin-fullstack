@@ -33,6 +33,31 @@ export class KnowledgeService {
   ) {}
 
   /**
+   * 文档详情，用于引用回到原文。
+   *
+   * @param id 文档 ID
+   * @param user 当前用户
+   */
+  async detail(id: string, user: AuthUser) {
+    const clause = await this.acl.buildClause(user);
+    const params = [...clause.params, id];
+    const rows = await this.dataSource.query(
+      `SELECT d.id, d.title, d.status, d.version, d.acl_scope AS "aclScope",
+              d.owner_dept_id AS "ownerDeptId", d.file_id AS "fileId",
+              d.created_at AS "createdAt", d.updated_at AS "updatedAt",
+              f.url AS "fileUrl"
+       FROM "kb_document" d
+       LEFT JOIN "sys_file" f ON f.id = d.file_id
+       WHERE d.deleted_at IS NULL AND ${clause.sql}
+         AND d.id = $${params.length}
+       LIMIT 1`,
+      params,
+    );
+    if (!rows[0]) throw new NotFoundException('文档不存在');
+    return rows[0];
+  }
+
+  /**
    * 分页查询可见文档。
    *
    * @param query 查询参数
@@ -67,7 +92,13 @@ export class KnowledgeService {
       `SELECT d.id, d.title, d.source_type AS "sourceType", d.status,
               d.acl_scope AS "aclScope", d.owner_dept_id AS "ownerDeptId",
               d.version, d.created_at AS "createdAt", d.updated_at AS "updatedAt",
-              d.file_id AS "fileId", f.url AS "fileUrl"
+              d.file_id AS "fileId", f.url AS "fileUrl",
+              (SELECT count(*)::int FROM "kb_chunk" c
+                WHERE c.document_id = d.id) AS "chunkCount",
+              (SELECT t.error FROM "kb_ingest_task" t
+                WHERE t.document_id = d.id
+                ORDER BY t.started_at DESC NULLS LAST, t.id DESC
+                LIMIT 1) AS "lastError"
        ${fromSql}
        LEFT JOIN "sys_file" f ON f.id = d.file_id
        ${whereSql}

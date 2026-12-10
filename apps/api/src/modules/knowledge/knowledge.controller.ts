@@ -32,7 +32,7 @@ import { KnowledgeService } from './knowledge.service';
  * 知识库接口。
  *
  * P2.2 先提供上传、列表、重建和软删；菜单与页面在 P2.4 接入。
- * 权限暂用工作台权限，P2.4 换成 `Agent:Knowledge:*` 后前端入口再收紧。
+ * 权限走 `Agent:Knowledge:*`，页面入口与按钮在 P2.4 接入。
  */
 @ApiBearerAuth()
 @ApiTags('Agent-知识库')
@@ -48,7 +48,7 @@ export class KnowledgeController {
   /* eslint-disable perfectionist/sort-decorators */
   @ScopedList()
   @Get('list')
-  @Permissions('Agent:Workspace:Use')
+  @Permissions('Agent:Knowledge:List')
   /* eslint-enable perfectionist/sort-decorators */
   async list(
     @Query() query: KnowledgeListQueryDto,
@@ -57,11 +57,23 @@ export class KnowledgeController {
     return this.knowledge.list(query, user);
   }
 
+  /* eslint-disable perfectionist/sort-classes */
+  /**
+   * 文档详情。
+   */
+  @ApiOperation({ summary: '知识库文档详情' })
+  @Get(':id')
+  @Permissions('Agent:Knowledge:List')
+  async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.knowledge.detail(id, user);
+  }
+  /* eslint-enable perfectionist/sort-classes */
+
   /**
    * 重建文档切片与向量。
    */
   @ApiOperation({ summary: '重建知识库文档' })
-  @Permissions('Agent:Workspace:Use')
+  @Permissions('Agent:Knowledge:Reindex')
   @Post(':id/reindex')
   async reindex(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.knowledge.reindex(id, user);
@@ -72,7 +84,7 @@ export class KnowledgeController {
    */
   @ApiOperation({ summary: '删除知识库文档' })
   @Delete(':id')
-  @Permissions('Agent:Workspace:Use')
+  @Permissions('Agent:Knowledge:Delete')
   async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.knowledge.remove(id, user);
   }
@@ -92,7 +104,7 @@ export class KnowledgeController {
   })
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: '上传知识库文档' })
-  @Permissions('Agent:Workspace:Use')
+  @Permissions('Agent:Knowledge:Upload')
   @Post('upload')
   @UseInterceptors(
     FileInterceptor('file', {

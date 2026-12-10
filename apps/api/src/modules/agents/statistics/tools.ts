@@ -10,6 +10,7 @@ export const STATISTICS_TOOL_KEYS = [
   'query_metric',
   'render_chart',
   'clarify',
+  'search_knowledge',
 ] as const;
 
 /** 工具 key 类型 */
@@ -32,4 +33,10 @@ export const STATISTICS_ROUTING_KEYWORDS = [
   '同比',
   '用户数',
   '失败',
+  '知识库',
+  '文档',
+  '制度',
+  '流程',
+  '政策',
+  '资料',
 ];

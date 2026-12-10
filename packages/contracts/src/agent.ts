@@ -59,10 +59,22 @@ export interface AgentTableArtifact {
 export interface AgentCitationArtifact {
   /** 切片 ID */
   chunkId: string;
+  /** 文档 ID */
+  documentId?: string;
   /** 文档标题 */
   docTitle: string;
-  /** 原文偏移 */
+  /** 章节路径 */
+  headingPath?: null | string;
+  /** 原文偏移；当前按切片序号占位，P2.4 渲染时按 chunk 打开 */
   offset: number;
+  /** 页码起点 */
+  pageFrom?: null | number;
+  /** 页码终点 */
+  pageTo?: null | number;
+  /** 命中分数，仅用于调试与排序 */
+  score?: number;
+  /** 片段摘要 */
+  snippet?: string;
 }
 
 /** 文件 artifact */
