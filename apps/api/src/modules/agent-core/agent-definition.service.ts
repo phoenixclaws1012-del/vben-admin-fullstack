@@ -15,6 +15,7 @@ import { In, Repository } from 'typeorm';
 
 import { AgentDefinitionEntity } from './entities/agent-definition.entity';
 import { AgentModelEntity } from './entities/agent-model.entity';
+import { AgentRunEntity } from './entities/agent-run.entity';
 import { AgentToolEntity } from './entities/agent-tool.entity';
 import {
   AgentEvaluationService,
@@ -39,6 +40,8 @@ export class AgentDefinitionService {
     @InjectRepository(AgentToolEntity)
     private readonly tools: Repository<AgentToolEntity>,
     private readonly evaluations: AgentEvaluationService,
+    @InjectRepository(AgentRunEntity)
+    private readonly runs: Repository<AgentRunEntity>,
   ) {}
 
   /**
@@ -152,6 +155,38 @@ export class AgentDefinitionService {
   }
 
   /**
+   * 删除指定版本：仅草稿可删；已发布版本需先下线，被运行中会话占用时拦截。
+   *
+   * @param id 主键
+   */
+  async remove(id: string): Promise<{ id: string }> {
+    const found = await this.repo.findOne({ where: { id } });
+    if (!found) throw new NotFoundException('定义不存在');
+
+    if (found.status === 'published') {
+      throw new UnprocessableEntityException(
+        '已发布版本不能直接删除，请先下线',
+      );
+    }
+
+    const running = await this.runs.findOne({
+      where: {
+        agentKey: found.key,
+        agentVersion: found.version,
+        status: 'running',
+      },
+    });
+    if (running) {
+      throw new UnprocessableEntityException(
+        '该版本有运行中的会话，请稍后再删除',
+      );
+    }
+
+    await this.repo.delete(id);
+    return { id };
+  }
+
+  /**
    * 取某个 key 当前生效的版本。
    *
    * @param key Agent key
@@ -202,6 +237,25 @@ export class AgentDefinitionService {
       updateTime: row.updatedAt.toISOString(),
       version: row.version,
     };
+  }
+
+  /**
+   * 下线：同 key 的所有已发布版本转回草稿；本身已是草稿时幂等返回。
+   *
+   * 下线不是发布，不走发布门槛，不触发 evaluate。
+   *
+   * @param id 主键
+   */
+  async unpublish(id: string): Promise<AgentDefinitionEntity> {
+    const found = await this.repo.findOne({ where: { id } });
+    if (!found) throw new NotFoundException('定义不存在');
+
+    // 目标已是草稿：幂等返回，不改动其它行。
+    if (found.status !== 'published') return found;
+
+    await this.repo.update({ key: found.key }, { status: 'draft' });
+    found.status = 'draft';
+    return this.repo.save(found);
   }
 
   /**

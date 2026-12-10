@@ -6,11 +6,13 @@ describe('agentDefinitionService', () => {
   let models: { findOne: jest.Mock };
   let repo: {
     create: jest.Mock;
+    delete: jest.Mock;
     findOne: jest.Mock;
     maximum: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
   };
+  let runs: { findOne: jest.Mock };
   let service: AgentDefinitionService;
   let tools: { find: jest.Mock };
   let evaluations: { evaluate: jest.Mock };
@@ -37,6 +39,7 @@ describe('agentDefinitionService', () => {
   beforeEach(() => {
     repo = {
       create: jest.fn((value) => value),
+      delete: jest.fn(),
       findOne: jest.fn(),
       maximum: jest.fn(),
       save: jest.fn(async (value) => ({ ...value, id: 'def-2' })),
@@ -53,11 +56,13 @@ describe('agentDefinitionService', () => {
         total: 5,
       })),
     };
+    runs = { findOne: jest.fn() };
     service = new AgentDefinitionService(
       repo as never,
       models as never,
       tools as never,
       evaluations as never,
+      runs as never,
     );
   });
 

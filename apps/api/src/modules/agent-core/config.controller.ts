@@ -144,6 +144,15 @@ export class AgentConfigController {
     return this.definitions.toDto(published);
   }
 
+  /** 删除指定定义版本（已发布版本需先下线） */
+  @ApiOperation({ summary: '删除 Agent 定义版本' })
+  @Delete('definition/:id')
+  @Permissions('Agent:Definition:Edit')
+  async removeDefinition(@Param('id') id: string) {
+    await this.definitions.remove(id);
+    return { id };
+  }
+
   /** 删除指标 */
   @ApiOperation({ summary: '删除指标' })
   @Delete('metric/:id')
@@ -160,6 +169,15 @@ export class AgentConfigController {
   async removeModel(@Param('id') id: string) {
     await this.configService.deleteModel(id);
     return { id };
+  }
+
+  /** 下线指定版本：同 key 的已发布版本转回草稿 */
+  @ApiOperation({ summary: '下线 Agent 定义' })
+  @Permissions('Agent:Definition:Edit')
+  @Post('definition/:id/unpublish')
+  async unpublishDefinition(@Param('id') id: string) {
+    const row = await this.definitions.unpublish(id);
+    return this.definitions.toDto(row);
   }
 
   /** 更新定义 */

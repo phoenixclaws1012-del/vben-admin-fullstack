@@ -12,13 +12,15 @@ import { Plus } from '@vben/icons';
 import { Alert, Modal as AntModal, Button, Tag } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { useVbenVxeGrid, VbenTableAction } from '#/adapter/vxe-table';
 import {
   createDefinition,
+  deleteDefinition,
   getDefinitionList,
   getModelList,
   getToolList,
   publishDefinition,
+  unpublishDefinition,
   updateDefinition,
 } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
@@ -28,6 +30,7 @@ import { isHandledHttpError } from '#/utils/request-error';
 import { exportCsv } from '../shared/export-csv';
 import { MODAL_WIDTH } from '../shared/layout';
 import { DEFINITION_STATUS_META } from '../shared/status';
+import EvalDrawer from './components/eval-drawer.vue';
 import VersionHistoryModal from './components/version-history-modal.vue';
 
 /**
@@ -75,10 +78,13 @@ interface DefinitionGroup {
 
 const groups = ref<DefinitionGroup[]>([]);
 const editing = ref<AgentApi.Definition | null>(null);
+/** 复制为草稿的模板版本；非空时表单按新增提交，Key 可改 */
+const copyOf = ref<AgentApi.Definition | null>(null);
 const modelOptions = ref<SelectOption[]>([]);
 const toolOptions = ref<SelectOption[]>([]);
 
 const modalTitle = computed(() => {
+  if (copyOf.value) return '复制为草稿';
   if (!editing.value) return '新增 Agent';
   if (editing.value.status === 'published') {
     return `编辑线上 v${editing.value.version}`;
@@ -109,7 +115,7 @@ const columns = [
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 170,
+    width: 240,
   },
 ];
 
@@ -307,16 +313,30 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Definition | null>({
       return;
     }
     const base = editing.value;
+    const source = copyOf.value;
     const values = (await formApi.getValues()) as DefinitionFormValues;
     const payload = buildPayload(values);
 
     const persist = async () => {
       modalApi.lock();
       try {
-        const saved = base
-          ? await updateDefinition(base.id, payload)
-          : await createDefinition({ ...payload, key: values.key.trim() });
-        if (base?.status === 'published') {
+        let saved: AgentApi.Definition;
+        if (source) {
+          saved = await createDefinition({
+            ...payload,
+            key: values.key.trim(),
+          });
+        } else if (base) {
+          saved = await updateDefinition(base.id, payload);
+        } else {
+          saved = await createDefinition({
+            ...payload,
+            key: values.key.trim(),
+          });
+        }
+        if (source) {
+          message.success('已创建草稿副本');
+        } else if (base?.status === 'published') {
           message.success(
             `已派生 v${saved.version} 草稿，线上 v${base.version} 保持不变`,
           );
@@ -350,9 +370,13 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Definition | null>({
     }
   },
   async onOpenChange(isOpen) {
-    if (!isOpen) return;
+    if (!isOpen) {
+      copyOf.value = null;
+      return;
+    }
     const data = modalApi.getData();
     editing.value = data ?? null;
+    const source = copyOf.value;
 
     const [models, tools] = await Promise.all([getModelList(), getToolList()]);
     modelOptions.value = models
@@ -370,7 +394,7 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Definition | null>({
     formApi.updateSchema([
       {
         componentProps: {
-          disabled: Boolean(data),
+          disabled: Boolean(data) && !source,
         },
         fieldName: 'key',
       },
@@ -394,7 +418,23 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Definition | null>({
       },
     ]);
 
-    if (data) {
+    if (source) {
+      // 复制为草稿：继承模板配置，但 Key / 名称派生副本标识，不带 id、时间与发布状态
+      formApi.setValues({
+        description: source.description,
+        fallbackModel: source.fallbackModel ?? undefined,
+        key: `${source.key}-copy`,
+        maxSteps: source.maxSteps,
+        model: source.model,
+        name: `${source.name} 副本`,
+        permissionScope: source.permissionScope,
+        routingKeywords: source.routingKeywords.join(','),
+        systemPrompt: source.systemPrompt,
+        timeoutMs: source.timeoutMs,
+        tokenBudget: source.tokenBudget,
+        tools: source.tools,
+      });
+    } else if (data) {
       formApi.setValues({
         description: data.description,
         fallbackModel: data.fallbackModel ?? undefined,
@@ -433,6 +473,10 @@ const [HistoryModal, historyModalApi] = useVbenModal({
   connectedComponent: VersionHistoryModal,
   destroyOnClose: true,
 });
+
+const evalDrawerRef = ref<{
+  show: (definition: AgentApi.Definition) => void;
+}>();
 
 function groupByKey(list: AgentApi.Definition[]): DefinitionGroup[] {
   const byKey = new Map<string, AgentApi.Definition[]>();
@@ -528,6 +572,134 @@ function onHistory(group: DefinitionGroup) {
   historyModalApi.setData({ key: group.key, versions: group.versions }).open();
 }
 
+function onEval(group: DefinitionGroup) {
+  evalDrawerRef.value?.show(group.editTarget);
+}
+
+/** 可删除目标：仅草稿版本；已发布版本需先下线 */
+function deleteTarget(group: DefinitionGroup): AgentApi.Definition | null {
+  return group.editTarget.status === 'draft' ? group.editTarget : null;
+}
+
+function onDelete(group: DefinitionGroup) {
+  const target = deleteTarget(group);
+  if (!target) return;
+  const statusLabel =
+    DEFINITION_STATUS_META[target.status as AgentApi.Definition['status']]
+      .label;
+  AntModal.confirm({
+    title: '删除定义版本',
+    content: `确定删除 Key「${group.key}」的 v${target.version}（${statusLabel}）？删除后不可恢复，历史运行记录仍会保留。`,
+    okText: '删除',
+    okButtonProps: { danger: true },
+    maskClosable: false,
+    onOk: async () => {
+      try {
+        await deleteDefinition(target.id);
+        message.success(`已删除 v${target.version}`);
+        gridApi.query();
+      } catch (error) {
+        // 422（已发布 / 运行中会话）等后端可读原因由拦截器统一弹出
+        if (!isHandledHttpError(error)) {
+          message.error(readErrorMessage(error));
+        }
+      }
+    },
+  });
+}
+
+function onUnpublish(group: DefinitionGroup) {
+  const target = group.published;
+  if (!target) return;
+  AntModal.confirm({
+    title: '下线 Agent',
+    content: `下线后「${group.name}」v${target.version} 将不再参与路由，工作台新建会话不会再命中它；已进行中的历史会话不受影响。`,
+    okText: '下线',
+    maskClosable: false,
+    onOk: async () => {
+      try {
+        const saved = await unpublishDefinition(target.id);
+        message.success(`已下线 v${saved.version}`);
+        applySavedDefinition(saved);
+        gridApi.query();
+      } catch (error) {
+        if (!isHandledHttpError(error)) {
+          message.error(readErrorMessage(error));
+        }
+      }
+    },
+  });
+}
+
+function onCopy(group: DefinitionGroup) {
+  copyOf.value = group.editTarget;
+  editing.value = null;
+  modalApi.setData(group.editTarget).open();
+}
+
+/** 用下线接口返回的整条定义 DTO 刷新本地对应版本 */
+function applySavedDefinition(saved: AgentApi.Definition) {
+  const group = groups.value.find((item) => item.key === saved.key);
+  const version = group?.versions.find((item) => item.id === saved.id);
+  if (version) Object.assign(version, saved);
+}
+
+/**
+ * 行操作：高频（编辑 / 发布 / 下线 / 删除）行内展示，
+ * 低频（评测 / 复制为草稿 / 历史）收进「更多」下拉。
+ */
+function rowActions(row: DefinitionGroup) {
+  const deletable = deleteTarget(row);
+  return {
+    actions: [
+      {
+        text: '编辑',
+        auth: ['Agent:Definition:Edit'],
+        onClick: () => onEdit(row),
+      },
+      {
+        text: '发布',
+        auth: ['Agent:Definition:Publish'],
+        ifShow: Boolean(row.publishTarget),
+        onClick: () => onPublish(row),
+      },
+      {
+        text: '下线',
+        auth: ['Agent:Definition:Edit'],
+        ifShow: Boolean(row.published),
+        onClick: () => onUnpublish(row),
+      },
+      {
+        text: '删除',
+        icon: 'lucide:trash-2',
+        danger: true,
+        auth: ['Agent:Definition:Edit'],
+        disabled: !deletable,
+        tooltip: deletable ? undefined : '已发布版本不能删除，请先下线',
+        onClick: () => onDelete(row),
+      },
+    ],
+    dropdownActions: [
+      {
+        text: '评测',
+        auth: ['Agent:Definition:List'],
+        onClick: () => onEval(row),
+      },
+      {
+        text: '复制为草稿',
+        icon: 'lucide:copy',
+        auth: ['Agent:Definition:Edit'],
+        onClick: () => onCopy(row),
+      },
+      {
+        text: '历史',
+        icon: 'lucide:history',
+        onClick: () => onHistory(row),
+      },
+    ],
+  };
+}
+
 function splitList(text: string) {
   return text
     .split(',')
@@ -582,7 +754,7 @@ function onExport() {
 
       <template #published="{ row }">
         <Tag v-if="row.published" :color="DEFINITION_STATUS_META.published.tag">
-          v{{ row.published.version }}
+          已发布 v{{ row.published.version }}
         </Tag>
         <span v-else class="text-xs text-muted-foreground">未发布</span>
       </template>
@@ -596,24 +768,7 @@ function onExport() {
         <span v-else class="text-xs text-muted-foreground">—</span>
       </template>
       <template #action="{ row }">
-        <Button
-          v-access:code="'Agent:Definition:Edit'"
-          size="small"
-          type="link"
-          @click="onEdit(row)"
-        >
-          编辑
-        </Button>
-        <Button
-          v-if="row.publishTarget"
-          v-access:code="'Agent:Definition:Publish'"
-          size="small"
-          type="link"
-          @click="onPublish(row)"
-        >
-          发布
-        </Button>
-        <Button size="small" type="link" @click="onHistory(row)">历史</Button>
+        <VbenTableAction v-bind="rowActions(row)" align="center" />
       </template>
     </Grid>
 
@@ -631,5 +786,7 @@ function onExport() {
     </Modal>
 
     <HistoryModal />
+
+    <EvalDrawer ref="evalDrawerRef" />
   </Page>
 </template>
