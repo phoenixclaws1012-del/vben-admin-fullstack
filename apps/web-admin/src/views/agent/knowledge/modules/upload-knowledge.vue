@@ -15,8 +15,14 @@ const emit = defineEmits<{
   success: [];
 }>();
 
+/** 与后端 files.upload 校验保持一致：扩展名白名单 + 20MB */
+const ALLOWED_EXTS = new Set(['docx', 'markdown', 'md', 'pdf', 'txt']);
+const MAX_SIZE = 20 * 1024 * 1024;
+
 const file = ref<File>();
 const fileInput = ref<HTMLInputElement>();
+const fileError = ref('');
+const submitting = ref(false);
 
 const schema: VbenFormSchema[] = [
   {
@@ -61,26 +67,56 @@ const [Modal, modalApi] = useVbenModal({
       message.warning('请选择要上传的 Markdown/TXT/PDF/DOCX 文件');
       return;
     }
+    const fileErr = validateFile(file.value);
+    if (fileErr) {
+      fileError.value = fileErr;
+      return;
+    }
     const values = (await formApi.getValues()) as {
       aclScope?: string;
       title?: string;
     };
+    submitting.value = true;
     modalApi.lock();
     try {
       await uploadKnowledge(file.value, values);
       modalApi.close();
       emit('success');
+    } catch {
+      // 拦截器已展示后端真实原因；保留弹窗便于调整后重试
     } finally {
+      submitting.value = false;
       modalApi.lock(false);
     }
   },
   onOpenChange(isOpen) {
     if (!isOpen) return;
     file.value = undefined;
+    fileError.value = '';
+    submitting.value = false;
     formApi.reset();
     formApi.setValues({ aclScope: 'all' });
   },
 });
+
+function extOf(name: string) {
+  return name.split('.').pop()?.toLowerCase() ?? '';
+}
+
+/**
+ * 校验文件类型与大小，返回错误文案；通过返回空串。
+ *
+ * @param f 选中的文件
+ */
+function validateFile(f: File): string {
+  if (!ALLOWED_EXTS.has(extOf(f.name))) {
+    return '仅支持 Markdown（.md/.markdown）、TXT、PDF、DOCX 文件';
+  }
+  if (f.size > MAX_SIZE) {
+    return `文件大小不能超过 20 MB（当前 ${(f.size / 1024 / 1024).toFixed(1)} MB）`;
+  }
+  return '';
+}
 
 function onSelectFile() {
   fileInput.value?.click();
@@ -88,8 +124,12 @@ function onSelectFile() {
 
 function onFileChange(event: Event) {
   const input = event.target as HTMLInputElement;
-  file.value = input.files?.[0];
+  const f = input.files?.[0];
   input.value = '';
+  if (!f) return;
+  const err = validateFile(f);
+  fileError.value = err;
+  file.value = err ? undefined : f;
 }
 
 defineExpose({ modalApi });
@@ -108,8 +148,13 @@ defineExpose({ modalApi });
       />
       <div class="flex items-center justify-between gap-3">
         <span class="truncate text-sm text-foreground/70">{{ fileName }}</span>
-        <Button size="small" @click="onSelectFile">选择文件</Button>
+        <Button :loading="submitting" size="small" @click="onSelectFile">
+          选择文件
+        </Button>
       </div>
+      <p v-if="fileError" class="mt-2 text-xs text-red-500">
+        {{ fileError }}
+      </p>
       <p class="mt-2 text-xs text-foreground/50">
         当前支持 Markdown/TXT/PDF/DOCX，单文件不超过 20 MB；扫描件 PDF 暂不支持
         OCR，上传后会在后台解析并生成向量。

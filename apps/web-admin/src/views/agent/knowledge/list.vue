@@ -8,6 +8,7 @@ import type { AgentApi } from '#/api/agent';
 import { onUnmounted, ref } from 'vue';
 
 import { Page, useVbenModal } from '@vben/common-ui';
+import { Plus } from '@vben/icons';
 
 import { Button, Modal, Tag } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
@@ -18,11 +19,11 @@ import {
   getKnowledgeList,
   reindexKnowledge,
 } from '#/api/agent';
-import DocumentPreview from '#/components/document-preview.vue';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { message } from '#/utils/message';
 
 import { exportCsv } from '../shared/export-csv';
+import KnowledgeDocumentDetail from './components/knowledge-document-detail.vue';
 import SearchKnowledge from './modules/search-knowledge.vue';
 import UploadKnowledge from './modules/upload-knowledge.vue';
 
@@ -35,12 +36,16 @@ import UploadKnowledge from './modules/upload-knowledge.vue';
 const rows = ref<AgentApi.KnowledgeDocument[]>([]);
 const refreshTimer = ref<null | ReturnType<typeof setTimeout>>(null);
 
+/** 行内动作进行中的文档 ID，用于按钮 loading；null 表示空闲 */
+const reindexingId = ref<null | string>(null);
+const deletingId = ref<null | string>(null);
+
 const [UploadModal, uploadModalApi] = useVbenModal({
   connectedComponent: UploadKnowledge,
   destroyOnClose: true,
 });
 
-const previewRef = ref<InstanceType<typeof DocumentPreview>>();
+const detailRef = ref<InstanceType<typeof KnowledgeDocumentDetail>>();
 
 const [SearchModal, searchModalApi] = useVbenModal({
   connectedComponent: SearchKnowledge,
@@ -103,6 +108,12 @@ const columns = [
     title: '状态',
     width: 100,
   },
+  {
+    field: 'lastError',
+    minWidth: 180,
+    slots: { default: 'lastError' },
+    title: '失败原因',
+  },
   { field: 'version', title: '版本', width: 70 },
   { field: 'chunkCount', title: '切片', width: 70 },
   {
@@ -122,7 +133,7 @@ const columns = [
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 130,
+    width: 180,
   },
 ];
 
@@ -193,38 +204,56 @@ function onExport() {
   );
 }
 
+function openDetail(row: AgentApi.KnowledgeDocument) {
+  detailRef.value?.show(row);
+}
+
 function onReindex(row: AgentApi.KnowledgeDocument) {
-  Modal.confirm({
-    async onOk() {
-      await reindexKnowledge(row.id);
-      message.success('已加入重建队列');
-      gridApi.query();
-    },
-    content: `将重新解析「${row.title}」并替换现有切片，期间检索可能短暂不可用。`,
+  const modal = Modal.confirm({
     title: '重建索引',
+    content: `将重新解析「${row.title}」并替换现有切片，期间检索可能短暂不可用。`,
+    okButtonProps: { loading: false },
+    async onOk() {
+      reindexingId.value = row.id;
+      modal.update({ okButtonProps: { loading: true } });
+      try {
+        await reindexKnowledge(row.id);
+        message.success('已加入重建队列');
+        await gridApi.query();
+      } catch {
+        // 拦截器已展示后端真实原因；失败不刷新列表
+      } finally {
+        reindexingId.value = null;
+        modal.update({ okButtonProps: { loading: false } });
+      }
+    },
   });
 }
 
 function onDelete(row: AgentApi.KnowledgeDocument) {
-  Modal.confirm({
-    async onOk() {
-      await deleteKnowledge(row.id);
-      message.success('已删除');
-      gridApi.query();
-    },
-    content: `删除后「${row.title}」不再参与检索；原始文件仍可在文件管理中处理。`,
-    okButtonProps: { danger: true },
+  const modal = Modal.confirm({
     title: '删除文档',
+    content: `删除后「${row.title}」不再参与检索；原始文件仍可在文件管理中处理。`,
+    okButtonProps: { danger: true, loading: false },
+    async onOk() {
+      deletingId.value = row.id;
+      modal.update({ okButtonProps: { danger: true, loading: true } });
+      try {
+        await deleteKnowledge(row.id);
+        message.success('已删除');
+        await gridApi.query();
+      } catch {
+        // 拦截器已展示后端真实原因；失败不刷新列表
+      } finally {
+        deletingId.value = null;
+        modal.update({ okButtonProps: { danger: true, loading: false } });
+      }
+    },
   });
 }
 
 function formatTime(value: string) {
   return value ? new Date(value).toLocaleString('zh-CN') : '—';
-}
-
-// 在抽屉里看切片内容，不再跳出后台去打开上传目录里的裸文件
-function openFile(row: AgentApi.KnowledgeDocument) {
-  previewRef.value?.show(row.id);
 }
 
 function aclItemLabel(item: string) {
@@ -246,7 +275,7 @@ function aclLabel(scope: string) {
   <Page auto-content-height>
     <UploadModal @success="gridApi.query()" />
     <SearchModal />
-    <DocumentPreview ref="previewRef" />
+    <KnowledgeDocumentDetail ref="detailRef" />
     <Grid table-title="知识库">
       <template #toolbar-tools>
         <TableToolbar>
@@ -256,6 +285,7 @@ function aclLabel(scope: string) {
               type="primary"
               @click="onUpload"
             >
+              <Plus class="size-4" />
               上传文档
             </Button>
           </template>
@@ -281,7 +311,7 @@ function aclLabel(scope: string) {
         <button
           class="text-left text-blue-600 hover:underline"
           type="button"
-          @click="openFile(row)"
+          @click="openDetail(row)"
         >
           {{ row.title }}
         </button>
@@ -291,13 +321,18 @@ function aclLabel(scope: string) {
         <Tag :color="statusColors[row.status] ?? 'default'">
           {{ statusLabels[row.status] ?? row.status }}
         </Tag>
-        <span
+      </template>
+
+      <template #lastError="{ row }">
+        <button
           v-if="row.status === 'failed' && row.lastError"
-          class="ml-1 cursor-help text-red-500"
-          :title="row.lastError"
+          class="block max-w-[220px] truncate text-left text-red-500 hover:underline"
+          type="button"
+          @click="openDetail(row)"
         >
-          ?
-        </span>
+          {{ row.lastError }}
+        </button>
+        <span v-else class="text-foreground/30">—</span>
       </template>
 
       <template #aclScope="{ row }">
@@ -309,9 +344,13 @@ function aclLabel(scope: string) {
       </template>
 
       <template #action="{ row }">
+        <Button size="small" type="link" @click="openDetail(row)">
+          详情
+        </Button>
         <Button
           v-access:code="'Agent:Knowledge:Reindex'"
-          :disabled="row.status === 'parsing'"
+          :disabled="row.status === 'parsing' || reindexingId === row.id"
+          :loading="reindexingId === row.id"
           size="small"
           type="link"
           @click="onReindex(row)"
@@ -321,6 +360,7 @@ function aclLabel(scope: string) {
         <Button
           v-access:code="'Agent:Knowledge:Delete'"
           danger
+          :loading="deletingId === row.id"
           size="small"
           type="link"
           @click="onDelete(row)"
