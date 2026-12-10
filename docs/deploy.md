@@ -249,3 +249,17 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
   - 公告图片上传 `bizType=notice` 成功，`/uploads/...` 带 token 200、无凭证 401；
   - 首页与 JS 资源 200，SPA 路由回退正常。
 - **遗留**：线上 `admin` 口令与文档默认 `123456` 不一致（未改动，冒烟时临时重置后已还原）；公告示例图片 70B 留在上传目录；`backup` provider 仍指向 OpenAI 且无 key，仅作占位。
+
+### 9.8 2026-12-10 Agent 管理页完善上线记录
+
+- **发布包**：`vben-2c2g-20261210-agent-admin.tar.gz`，45 MB / 19791 个文件；压缩包与包内 `SHA256SUMS` 全量校验通过。
+- **备份**：`/opt/vben/shared/backup/vben_admin-20261210-233722-pre-agent-admin.dump`，`pg_restore -l` 校验可读。
+- **迁移**：执行 1 个（`1796650000000-AgentModelDelete`），插入 `2180403 / AgentModelDelete / Agent:Model:Delete`，只追加给 `code='super'` 角色；`admin` 保持无该权限。
+- **内容**：定义页按 key 归并版本、版本历史、发布失败透出 golden set 原因；工具页 schema 详情与列表启停；运行页筛选、汇总与详情定位（后端 `run/list` 新增 agentKey/status/startTime/endTime，新增 `run/summary`，SQL 聚合）；模型页能力全展示、启停与物理删除（被定义引用时 422 并返回 Agent key 清单）；指标页启停与口径说明；知识库失败原因直显与详情抽屉。
+- **验证**：
+  - `vben-api` / nginx / PostgreSQL / Redis 均 active，5320 仍只监听 `127.0.0.1`，本机与公网 `/api/health` 均 200；
+  - `GET /api/agent/model/list`、`GET /api/agent/knowledge/list` 200；`GET /api/agent/run/summary` 返回 `successRate/avgLatencyMs/totalCost/inputTokens/outputTokens`，当前 1 条成功 run：成功率 1、平均 9762ms、成本 0.040728；
+  - `GET /api/agent/run/list?agentKey=statistics&status=succeeded` 过滤生效；
+  - 未登录 `DELETE /api/agent/model/:id` 401，`admin` 调用 403（权限码生效），删除成功与 422 引用保护由 315 条后端测试覆盖；
+  - 首页与 6 个 Agent 管理路由均 200，5 分钟内 API 零错误。
+- **遗留**：`admin` 角色看不到模型删除入口；需要时由超管操作，或显式把 `2180403` 加入 admin 权限数组。本次未改线上账号口令，冒烟用的临时重置已还原。
