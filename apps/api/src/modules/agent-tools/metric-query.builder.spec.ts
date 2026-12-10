@@ -31,3 +31,39 @@ describe('指标 SQL 组装', () => {
     expect(sql).not.toContain('GROUP BY 1');
   });
 });
+
+describe('log 分支维度列解析', () => {
+  function logMetric(): MetricDefinitionEntity {
+    return {
+      dimensions: ['dept_id', 'username'],
+      expression: 'COUNT(*)',
+      key: 'logins',
+      name: '登录次数',
+      scopeTag: 'log',
+      sourceTable: 'sys_login_log',
+      timeField: 'login_time',
+    } as MetricDefinitionEntity;
+  }
+
+  const common = {
+    from: '2026-12-01',
+    limit: 100,
+    metric: logMetric(),
+    scope: { all: true, deptIds: [], selfOnly: false, userId: '' },
+    timeZone: 'Asia/Shanghai',
+    to: '2026-12-31',
+  };
+
+  it('dept_id 解析到关联用户表 u."dept_id"，并带出 sys_user JOIN', () => {
+    const { sql } = buildMetricSql({ ...common, dimension: 'dept_id' });
+    expect(sql).toContain('JOIN "sys_user" u ON u."username" = t."username"');
+    expect(sql).toContain(', u."dept_id" AS dimension');
+    expect(sql).not.toContain('t."dept_id"');
+  });
+
+  it('username 解析到取数表 t."username"，不走用户表别名', () => {
+    const { sql } = buildMetricSql({ ...common, dimension: 'username' });
+    expect(sql).toContain(', t."username" AS dimension');
+    expect(sql).not.toContain('u."username" AS dimension');
+  });
+});

@@ -113,6 +113,8 @@ export class MetricPreviewService {
 
     const scope = await this.dataScope.resolve(user);
 
+    const timeZone = resolveTimeZone(input.timezone);
+
     let built;
     try {
       built = buildMetricSql({
@@ -121,7 +123,7 @@ export class MetricPreviewService {
         limit: PREVIEW_LIMIT,
         metric,
         scope,
-        timeZone: DEFAULT_TIME_ZONE,
+        timeZone,
         to,
       });
     } catch (error) {
@@ -160,6 +162,23 @@ function pgErrorCode(error: unknown): string {
     driverError?: { code?: string };
   };
   return String(record?.code ?? record?.driverError?.code ?? '');
+}
+
+/**
+ * 解析试算时区：只接受 IANA 时区标识；缺省或非法一律回退默认时区，不报错。
+ *
+ * @param timezone 前端传来的时区，可空
+ */
+function resolveTimeZone(timezone?: string): string {
+  const raw = String(timezone ?? '').trim();
+  if (!raw) return DEFAULT_TIME_ZONE;
+  try {
+    // 构造即校验时区合法性，非法值会抛 RangeError
+    const probe = new Intl.DateTimeFormat('en-CA', { timeZone: raw });
+    return probe.resolvedOptions().timeZone ? raw : DEFAULT_TIME_ZONE;
+  } catch {
+    return DEFAULT_TIME_ZONE;
+  }
 }
 
 /** 白名单断言失败的人话文案兜底 */

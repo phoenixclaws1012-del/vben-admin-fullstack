@@ -76,10 +76,12 @@ async function onRun() {
   result.value = null;
   loading.value = true;
   try {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     result.value = await previewMetric(metric.value.id, {
       from: range.value[0].format('YYYY-MM-DD'),
       to: range.value[1].format('YYYY-MM-DD'),
       ...(dimension.value ? { dimension: dimension.value } : {}),
+      ...(timezone ? { timezone } : {}),
     });
   } catch (error) {
     runError.value = extractError(error);

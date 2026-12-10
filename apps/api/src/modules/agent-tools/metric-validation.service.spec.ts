@@ -150,6 +150,95 @@ describe('metricValidationService 保存期校验', () => {
   });
 });
 
+describe('log 分支维度校验：按解析后的表分别比对元数据', () => {
+  /**
+   * log 分支解析规则：
+   * - dept_id → u."dept_id"（关联的 sys_user）
+   * - username → t."username"（取数表 sys_login_log / sys_log）
+   * 元数据必须按别名分别查 information_schema，不能一律拿取数表去查。
+   */
+  function createLogValidation(
+    options: {
+      loginLogColumns?: string[];
+      userColumns?: string[];
+    } = {},
+  ) {
+    const loginLogColumns = options.loginLogColumns ?? [
+      'login_time',
+      'username',
+    ];
+    const userColumns = options.userColumns ?? [
+      'create_time',
+      'dept_id',
+      'username',
+    ];
+    const query = jest.fn(async (sql: string, params: unknown[]) => {
+      const table = typeof params[0] === 'string' ? params[0] : '';
+      if (sql.includes('information_schema.tables')) return [{ exists: true }];
+      const columns = table === 'sys_user' ? userColumns : loginLogColumns;
+      return columns.map((column_name) => ({ column_name }));
+    });
+    const validation = new MetricValidationService({ query } as never);
+    return { query, validation };
+  }
+
+  function logDraft(overrides: Record<string, unknown> = {}) {
+    return draft({
+      dimensions: ['username', 'dept_id'],
+      scopeTag: 'log',
+      sourceTable: 'sys_login_log',
+      timeField: 'login_time',
+      ...overrides,
+    });
+  }
+
+  it('sys_login_log + dept_id：sys_user 有 dept_id 时通过校验', async () => {
+    const { validation } = createLogValidation();
+    await expect(validation.validate(logDraft())).resolves.toBeUndefined();
+  });
+
+  it('sys_login_log + dept_id：sys_user 没有 dept_id 时报 dimensions 问题', async () => {
+    const { validation } = createLogValidation({
+      userColumns: ['create_time', 'username'],
+    });
+
+    const error = await validation
+      .validate(logDraft())
+      .catch((error_: unknown) => error_);
+
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    const issues = (error as UnprocessableEntityException).getResponse() as {
+      details: { issues: { field: string; message: string }[] };
+    };
+    const dimensionIssues = issues.details.issues.filter(
+      (item) => item.field === 'dimensions',
+    );
+    expect(dimensionIssues).toHaveLength(1);
+    expect(dimensionIssues[0]?.message).toContain('dept_id');
+  });
+
+  it('username 解析到取数表：取数表缺 username 时即使 sys_user 有也报问题', async () => {
+    const { validation } = createLogValidation({
+      loginLogColumns: ['login_time'],
+      userColumns: ['create_time', 'dept_id', 'username'],
+    });
+
+    const error = await validation
+      .validate(logDraft())
+      .catch((error_: unknown) => error_);
+
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    const issues = (error as UnprocessableEntityException).getResponse() as {
+      details: { issues: { field: string; message: string }[] };
+    };
+    const dimensionIssues = issues.details.issues.filter(
+      (item) => item.field === 'dimensions',
+    );
+    expect(dimensionIssues).toHaveLength(1);
+    expect(dimensionIssues[0]?.message).toContain('username');
+  });
+});
+
 describe('metricCatalogService.upsert 保存收口', () => {
   function createCatalog(validation: MetricValidationService) {
     const repo = {

@@ -63,5 +63,5 @@ export function resolveDimensionColumn(
   }
   if (dimension === 'dept_id') return 't."dept_id"';
   if (dimension === 'username') return 't."username"';
-  throw new Error(`未知维度：${dimension}`);
+  throw new Error(`未知维度：${dimension}，当前仅支持 dept_id / username`);
 }

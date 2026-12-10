@@ -147,6 +147,40 @@ describe('metricPreviewService 指标试算', () => {
     expect((params as unknown[]).length).toBeGreaterThan(0);
   });
 
+  it('合法 IANA 时区透传到 SQL 的时区参数', async () => {
+    const { repo, readonlyQuery, service } = createPreviewService();
+    repo.findOne.mockResolvedValue(metric());
+
+    await service.preview('m1', user, {
+      from: '2026-12-01',
+      timezone: 'America/New_York',
+      to: '2026-12-07',
+    });
+
+    const calls = readonlyQuery.queryWithColumns.mock.calls as unknown[][];
+    const params = ((calls[0] ?? [])[1] ?? []) as unknown[];
+    expect(params[2]).toBe('America/New_York');
+  });
+
+  it('非法时区或缺省一律回退 Asia/Shanghai，不报错', async () => {
+    const { repo, readonlyQuery, service } = createPreviewService();
+    repo.findOne.mockResolvedValue(metric());
+
+    await service.preview('m1', user, {
+      from: '2026-12-01',
+      timezone: 'Mars/Phobos',
+      to: '2026-12-07',
+    });
+    let calls = readonlyQuery.queryWithColumns.mock.calls as unknown[][];
+    let params = ((calls[0] ?? [])[1] ?? []) as unknown[];
+    expect(params[2]).toBe('Asia/Shanghai');
+
+    await service.preview('m1', user, { from: '2026-12-01', to: '2026-12-07' });
+    calls = readonlyQuery.queryWithColumns.mock.calls;
+    params = ((calls[1] ?? [])[1] ?? []) as unknown[];
+    expect(params[2]).toBe('Asia/Shanghai');
+  });
+
   it('0 行时 rowCount 为 0', async () => {
     const { repo, readonlyQuery, service } = createPreviewService();
     repo.findOne.mockResolvedValue(metric());

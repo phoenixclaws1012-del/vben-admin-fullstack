@@ -113,9 +113,11 @@ export class MetricValidationService {
     for (const item of resolvedDimensions) {
       const columns = item.alias === 'u' ? userColumns : tableColumns;
       if (columns.size > 0 && !columns.has(item.column)) {
+        const ownerTable =
+          item.alias === 'u' ? '关联用户表 sys_user' : '取数表';
         issues.push({
           field: 'dimensions',
-          message: `维度列 ${item.dimension} 对应的列 ${item.column} 不存在`,
+          message: `维度 ${item.dimension} 解析到${ownerTable}的 ${item.column}，该列在元数据中不存在；可改用 dept_id / username 或检查关联表`,
         });
       }
     }
