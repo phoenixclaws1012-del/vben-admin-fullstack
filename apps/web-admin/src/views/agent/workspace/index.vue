@@ -24,7 +24,6 @@ const sessionsLoading = ref(false);
 
 const {
   addToolApprovalResponse,
-  agentKey,
   agentName,
   busy,
   error,
@@ -98,8 +97,8 @@ function onApproval(payload: { approved: boolean; id: string }) {
           </h2>
           <p class="text-xs text-gray-400">
             {{
-              agentKey
-                ? `当前会话由 ${agentKey} 处理，所有 Agent 共用一个入口；每个请求都有 traceId`
+              agentName
+                ? `当前会话由「${agentName}」处理，所有 Agent 共用一个入口；每个请求都有 traceId`
                 : '所有已发布 Agent 共用一个入口，按问题自动选择；每个请求都有 traceId'
             }}
           </p>
