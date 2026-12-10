@@ -348,7 +348,7 @@ P95 ≤ 800ms 的门槛在 50 并发下仍有余量，远高于内网单人使�
 
 #### 飞书规范回写（2026-12-10）
 
-《Agent 接入规范 v1》补第 17 章「P2 实现回写」，8 个小节：摄取与解析、检索与 `search_knowledge`、前端与引用、切片质量、提示注入、压测与缓存、P2.5 验收（工具选对率与容错）、结论与遗留。OCR 与 `.doc` 在第 17 章明确记为不做；LangChain 对照实验保留为可选项，并写明父块回带已用一条 SQL 覆盖 `ParentDocumentRetriever` 的核心能力。
+《Agent 接入规范 v1》补第 17 章「P2 实现回写」，8 个小节：摄取与解析、检索与 `search_knowledge`、前端与引用、切片质量、提示注入、压测与缓存、P2.5 验收（工具选对率与容错）、结论与遗留。OCR 与 `.doc` 在第 17 章明确记为不做；LangChain 对照实验与本地 embedding 部署也已决定不做，理由见第 4 节。
 
 ## 3. P3 触发条件
 
@@ -366,6 +366,8 @@ P3 做法：按领域拆子 Agent，子 Agent 仅以 **agent-as-tool** 暴露，
 - 不做 skill 按需加载（P2 阶段）。
 - 不做知识库独立 Agent/独立会话入口。
 - 不做 LangChain、MCP、A2A、OTel 映射。
+- 不做 LangChain 对照实验：父块回带用一条 SQL 已覆盖 `ParentDocumentRetriever` 的核心能力，PoC 只会多一层 docstore 往返；不再保留为悬案。
+- 不做本地 embedding 部署（BGE 等）：外部 embedding 在 50 并发下 P95 347.5ms、零错误，同句缓存后 20.3ms；没有数据不出域要求，不为此维护一套模型服务。
 - 不做写工具。
 
 ## 5. 建议提交拆分
