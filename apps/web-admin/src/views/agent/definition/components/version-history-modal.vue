@@ -10,6 +10,9 @@ import { Tag } from 'antdv-next';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 
+import { MODAL_WIDTH } from '../../shared/layout';
+import { DEFINITION_STATUS_META, unknownMeta } from '../../shared/status';
+
 /**
  * 版本历史弹窗。
  *
@@ -23,6 +26,11 @@ interface HistoryData {
 
 const currentKey = ref('');
 const versions = ref<AgentApi.Definition[]>([]);
+
+/** 状态文案与颜色统一走 shared/status.ts，未知状态降级为中性样式 */
+function statusMeta(status: AgentApi.Definition['status']) {
+  return DEFINITION_STATUS_META[status] ?? unknownMeta(status);
+}
 
 const columns = [
   { field: 'version', title: '版本', width: 90 },
@@ -70,11 +78,11 @@ const [Modal, modalApi] = useVbenModal<HistoryData>({
 </script>
 
 <template>
-  <Modal class="w-[680px]" :title="`版本历史 · ${currentKey}`">
+  <Modal :class="MODAL_WIDTH.lg" :title="`版本历史 · ${currentKey}`">
     <Grid>
       <template #status="{ row }">
-        <Tag :color="row.status === 'published' ? 'green' : 'default'">
-          {{ row.status === 'published' ? '已发布' : '草稿' }}
+        <Tag :color="statusMeta(row.status).tag">
+          {{ statusMeta(row.status).label }}
         </Tag>
       </template>
     </Grid>

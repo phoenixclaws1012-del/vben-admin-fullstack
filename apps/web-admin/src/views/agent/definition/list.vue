@@ -26,6 +26,8 @@ import { message } from '#/utils/message';
 import { isHandledHttpError } from '#/utils/request-error';
 
 import { exportCsv } from '../shared/export-csv';
+import { MODAL_WIDTH } from '../shared/layout';
+import { DEFINITION_STATUS_META } from '../shared/status';
 import VersionHistoryModal from './components/version-history-modal.vue';
 
 /**
@@ -579,16 +581,19 @@ function onExport() {
       </template>
 
       <template #published="{ row }">
-        <Tag v-if="row.published" color="green">
+        <Tag v-if="row.published" :color="DEFINITION_STATUS_META.published.tag">
           v{{ row.published.version }}
         </Tag>
-        <Tag v-else>未发布</Tag>
+        <span v-else class="text-xs text-muted-foreground">未发布</span>
       </template>
       <template #draftCount="{ row }">
-        <Tag v-if="row.draftCount > 0" color="orange">
+        <Tag
+          v-if="row.draftCount > 0"
+          :color="DEFINITION_STATUS_META.draft.tag"
+        >
           草稿 {{ row.draftCount }}
         </Tag>
-        <span v-else class="text-xs text-gray-400">—</span>
+        <span v-else class="text-xs text-muted-foreground">—</span>
       </template>
       <template #action="{ row }">
         <Button
@@ -612,7 +617,7 @@ function onExport() {
       </template>
     </Grid>
 
-    <Modal class="w-[780px]" :title="modalTitle">
+    <Modal :class="MODAL_WIDTH.lg" :title="modalTitle">
       <Alert
         v-if="editing?.status === 'published'"
         class="mb-3"
