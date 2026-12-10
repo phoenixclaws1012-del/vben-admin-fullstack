@@ -3,7 +3,7 @@ import type { Tool } from 'ai';
 import type { ToolRunContext } from '../tool-context';
 import type { ToolImplementation } from './search-metrics.tool';
 
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { tool } from 'ai';
 import { z } from 'zod';
 
@@ -26,7 +26,20 @@ export class SearchKnowledgeTool implements ToolImplementation {
       description,
       execute: async ({ query, topK }) => {
         context.emitStage('正在检索知识库', this.key);
-        const hits = await this.search.search({ query, topK }, context.user);
+        let hits: Awaited<ReturnType<KnowledgeSearchService['search']>>;
+        try {
+          hits = await this.search.search({ query, topK }, context.user);
+        } catch (error) {
+          if (error instanceof ServiceUnavailableException) {
+            // 检索链路异常（embedding 超时、依赖不可用）不能当成空召回，
+            // 否则模型会回答「没找到」，把故障说成事实。
+            return {
+              error: 'RETRIEVAL_UNAVAILABLE',
+              hint: '知识库检索暂时不可用，请告诉用户稍后重试；不要说没找到，也不要凭常识补全。',
+            };
+          }
+          throw error;
+        }
         if (hits.length === 0) {
           return {
             hint: '知识库里没有找到相关资料，直接说明没找到，不要补全。',

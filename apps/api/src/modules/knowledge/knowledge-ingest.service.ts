@@ -117,6 +117,8 @@ export class KnowledgeIngestService implements OnModuleInit {
         finishedAt: new Date(),
         stage: 'done',
       });
+      // 切片换了，旧的查询向量不再对应当前语料，缓存整体作废。
+      this.embedding.invalidateQueryCache();
     } catch (error) {
       const message = this.safeMessage(error);
       await this.documents.update(documentId, { status: 'failed' });

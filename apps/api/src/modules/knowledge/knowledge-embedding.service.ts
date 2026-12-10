@@ -20,6 +20,31 @@ export const KNOWLEDGE_EMBEDDING_DIM = 1024;
 /** 失败重试的基准退避时长，按 2 的幂次放大 */
 const RETRY_BASE_MS = 200;
 
+/** 查询向量缓存上限，超出按最久未用淘汰 */
+const QUERY_CACHE_MAX_ENTRIES = 500;
+
+/** 查询向量缓存有效期 */
+const QUERY_CACHE_TTL_MS = 30 * 60 * 1000;
+
+/** 缓存的查询向量 */
+interface QueryVectorEntry {
+  /** 写入时间，用于 TTL */
+  createdAt: number;
+  /** 1024 维向量 */
+  vector: number[];
+}
+
+/**
+ * 归一化问题文本。
+ *
+ * 全角转半角、合并空白、英文小写，同义不同写法落到同一个缓存键上。
+ *
+ * @param text 问题
+ */
+function normalizeQueryText(text: string) {
+  return text.normalize('NFKC').replaceAll(/\s+/g, ' ').trim().toLowerCase();
+}
+
 /**
  * 等一会儿再重试。
  *
@@ -46,6 +71,15 @@ interface EmbeddingResponse {
 @Injectable()
 export class KnowledgeEmbeddingService {
   private readonly logger = new Logger(KnowledgeEmbeddingService.name);
+
+  /**
+   * 查询向量缓存。
+   *
+   * 进程内 LRU：键是归一化后的问题文本，只缓存单条查询，
+   * 文档切片批量向量化不进缓存。Map 的插入顺序当作 LRU 顺序，
+   * 命中时重新插入到队尾。
+   */
+  private readonly queryCache = new Map<string, QueryVectorEntry>();
 
   constructor(
     @InjectRepository(ModelEntity)
@@ -118,6 +152,47 @@ export class KnowledgeEmbeddingService {
       result.push(...(await this.embed(texts.slice(index, index + size))));
     }
     return result;
+  }
+
+  /**
+   * 查询向量：同一问句在 TTL 内只真实调用一次外部接口。
+   *
+   * 检索时用户经常连着追问同一句话，每打一次都过一次外部 embedding
+   * 既是延迟也是配额。这里按归一化文本缓存，命中直接返回。
+   *
+   * @param text 检索问题
+   */
+  async embedQuery(text: string): Promise<number[]> {
+    const key = normalizeQueryText(text);
+    if (!key) return [];
+    const now = Date.now();
+    const cached = this.queryCache.get(key);
+    if (cached && now - cached.createdAt < QUERY_CACHE_TTL_MS) {
+      // 刷新 LRU 顺序
+      this.queryCache.delete(key);
+      this.queryCache.set(key, cached);
+      return cached.vector;
+    }
+    if (cached) this.queryCache.delete(key);
+
+    const [vector] = await this.embed([text]);
+    if (!vector) return [];
+    this.queryCache.set(key, { createdAt: now, vector });
+    while (this.queryCache.size > QUERY_CACHE_MAX_ENTRIES) {
+      const oldest = this.queryCache.keys().next().value;
+      if (oldest === undefined) break;
+      this.queryCache.delete(oldest);
+    }
+    return vector;
+  }
+
+  /**
+   * 清空查询向量缓存。
+   *
+   * 文档重建、切片变更后调用，避免旧向量继续命中。
+   */
+  invalidateQueryCache() {
+    this.queryCache.clear();
   }
 
   /**

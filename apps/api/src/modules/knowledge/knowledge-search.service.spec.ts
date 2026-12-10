@@ -1,6 +1,9 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+
 import {
   expandHit,
   KNOWLEDGE_MIN_VECTOR_SCORE,
+  KnowledgeSearchService,
   mergeKnowledgeHits,
   resolveMinVectorScore,
 } from './knowledge-search.service';
@@ -139,5 +142,71 @@ describe('resolveMinVectorScore', () => {
   it('合法值覆盖默认阈值', () => {
     process.env.KNOWLEDGE_MIN_VECTOR_SCORE = '0.5';
     expect(resolveMinVectorScore()).toBe(0.5);
+  });
+});
+
+describe('检索失败语义', () => {
+  const user = { id: 'u1', roles: ['admin'] } as never;
+  const clause = { params: [] as string[], sql: 'TRUE' };
+  const vector = Array.from({ length: 1024 }, () => 0.1);
+  const vectorRow = {
+    chunkId: '1',
+    content: '年假 5 天',
+    documentId: '1',
+    docTitle: '员工请假制度',
+    headingPath: '年假',
+    pageFrom: null,
+    pageTo: null,
+    seq: 1,
+    tokenCount: 20,
+    vectorScore: 0.82,
+  };
+
+  /**
+   * 用最小依赖构造检索服务。
+   *
+   * @param embed 向量方法
+   * @param query 数据源查询
+   */
+  function createService(embed: jest.Mock, query: jest.Mock) {
+    return new KnowledgeSearchService(
+      { query } as never,
+      { buildClause: async () => clause } as never,
+      { embed, embedQuery: embed } as never,
+    );
+  }
+
+  it('向量超时且字面也为空时抛 503，不返回空召回', async () => {
+    const embed = jest
+      .fn()
+      .mockRejectedValue(new ServiceUnavailableException('向量模型超时'));
+    const query = jest.fn().mockResolvedValue([]);
+    const service = createService(embed, query);
+
+    // 用户看到的是「稍后重试」，不是「没找到」
+    await expect(
+      service.search({ query: '年假有几天' }, user),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(service.search({ query: '年假有几天' }, user)).rejects.toThrow(
+      '稍后重试',
+    );
+  });
+
+  it('字面召回失败但向量路有结果时仍返回', async () => {
+    const embed = jest.fn().mockResolvedValue(vector);
+    const query = jest.fn(async (sql: string) => {
+      if (sql.includes('strict_word_similarity')) {
+        throw new Error('pg_trgm 不可用');
+      }
+      if (sql.includes('embedding <=>')) return [vectorRow];
+      // expandToParents 的兄弟切片查询返回空，命中块原样返回
+      return [];
+    });
+    const service = createService(embed, query);
+
+    const hits = await service.search({ query: '年假有几天' }, user);
+
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.chunkId).toBe('1');
   });
 });

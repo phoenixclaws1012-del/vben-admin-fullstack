@@ -1,6 +1,10 @@
 import type { AuthUser } from '../../common/current-user.decorator';
 
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { DataSource } from 'typeorm';
 
 import { KnowledgeAclService } from './knowledge-acl.service';
@@ -135,13 +139,19 @@ export class KnowledgeSearchService {
 
     // 扩展和原句检索同时发，避免串行多等一次模型；
     // 扩展失败只是少一路召回，不影响原句检索结果。
+    let lexicalFailed = false;
+    let vectorFailed = false;
     const [variants, vectorRows, lexicalRows] = await Promise.all([
       this.expander?.expand(query).catch(() => []) ?? [],
       this.vectorSearch(query, clause, limit).catch((error) => {
+        // 向量路失败可能只是外部 embedding 超时，先记下来：
+        // 如果最后一条都没召回，不能把「服务不可用」伪装成「没找到」。
+        vectorFailed = true;
         this.logger.warn(`知识库向量召回失败：${this.safeMessage(error)}`);
         return [];
       }),
       this.lexicalSearch(query, clause, limit).catch((error) => {
+        lexicalFailed = true;
         this.logger.warn(`知识库字面召回失败：${this.safeMessage(error)}`);
         return [];
       }),
@@ -157,9 +167,16 @@ export class KnowledgeSearchService {
       extraRounds.push({ lexicalRows: extraLexical, vectorRows: extraVector });
     }
 
-    return this.expandToParents(
+    const hits = await this.expandToParents(
       mergeKnowledgeHits(vectorRows, lexicalRows, topK, extraRounds),
     );
+
+    // 两路里任意一路是因为异常没结果时，空结果不等于「没有相关资料」。
+    // 直接抛 503，让工具层给用户「稍后重试」而不是「没找到」。
+    if (hits.length === 0 && (vectorFailed || lexicalFailed)) {
+      throw new ServiceUnavailableException('知识库检索暂时不可用，请稍后重试');
+    }
+    return hits;
   }
 
   /**
@@ -281,9 +298,8 @@ export class KnowledgeSearchService {
     clause: { params: (string | string[])[]; sql: string },
     limit: number,
   ): Promise<SearchRow[]> {
-    const vectors = await this.embedding.embed([query]);
-    const vector = vectors[0];
-    if (!vector) return [];
+    const vector = await this.embedding.embedQuery(query);
+    if (!vector || vector.length === 0) return [];
     const params: unknown[] = [
       `[${vector.join(',')}]`,
       ...clause.params,

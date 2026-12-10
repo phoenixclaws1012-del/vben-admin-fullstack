@@ -1,5 +1,7 @@
 import type { ToolRunContext } from '../tool-context';
 
+import { ServiceUnavailableException } from '@nestjs/common';
+
 import { SearchKnowledgeTool } from './search-knowledge.tool';
 
 // `ai` 包是 ESM，Jest 不转译；工具本身只用到 tool() 的透传能力
@@ -101,5 +103,30 @@ describe('search_knowledge 工具', () => {
     )) as { results: { matched?: string }[] };
 
     expect(result.results[0]?.matched).toBe('报销需提供发票。');
+  });
+
+  it('检索服务不可用时返回重试提示，不当成空召回', async () => {
+    const { context } = createContext();
+    const search = {
+      search: async () => {
+        throw new ServiceUnavailableException(
+          '知识库检索暂时不可用，请稍后重试',
+        );
+      },
+    };
+    const tool = new SearchKnowledgeTool(search as never).build(
+      context,
+      '检索知识库',
+    );
+
+    const result = (await (tool as any).execute(
+      { query: '报销要带什么', topK: 4 },
+      { toolCallId: 'c1', messages: [] },
+    )) as { error: string; hint: string; results?: unknown[] };
+
+    // 不能返回 { results: [] }，否则模型会把依赖故障说成「没找到」
+    expect(result.error).toBe('RETRIEVAL_UNAVAILABLE');
+    expect(result.hint).toContain('稍后重试');
+    expect(result.results).toBeUndefined();
   });
 });
