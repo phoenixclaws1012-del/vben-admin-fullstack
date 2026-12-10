@@ -74,6 +74,15 @@ export namespace AgentApi {
     updatedAt: string;
     version: number;
   };
+  export type KnowledgeChunk = {
+    chunkId: string;
+    content: string;
+    headingPath: null | string;
+    pageFrom: null | number;
+    pageTo: null | number;
+    seq: number;
+    tokenCount: number;
+  };
   export type KnowledgeHit = {
     chunkId: string;
     content: string;
@@ -276,6 +285,13 @@ export function getKnowledgeDocument(id: string) {
     title: string;
     version: number;
   }>(`/agent/knowledge/${id}`);
+}
+
+/** 知识库文档切片，用于页面内预览原文 */
+export function getKnowledgeChunks(id: string) {
+  return requestClient.get<AgentApi.KnowledgeChunk[]>(
+    `/agent/knowledge/${id}/chunks`,
+  );
 }
 
 /** 知识库检索测试 */

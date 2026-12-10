@@ -18,6 +18,7 @@ import {
   getKnowledgeList,
   reindexKnowledge,
 } from '#/api/agent';
+import DocumentPreview from '#/components/document-preview.vue';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { message } from '#/utils/message';
 
@@ -38,6 +39,8 @@ const [UploadModal, uploadModalApi] = useVbenModal({
   connectedComponent: UploadKnowledge,
   destroyOnClose: true,
 });
+
+const previewRef = ref<InstanceType<typeof DocumentPreview>>();
 
 const [SearchModal, searchModalApi] = useVbenModal({
   connectedComponent: SearchKnowledge,
@@ -219,8 +222,9 @@ function formatTime(value: string) {
   return value ? new Date(value).toLocaleString('zh-CN') : '—';
 }
 
+// 在抽屉里看切片内容，不再跳出后台去打开上传目录里的裸文件
 function openFile(row: AgentApi.KnowledgeDocument) {
-  if (row.fileUrl) window.open(row.fileUrl, '_blank');
+  previewRef.value?.show(row.id);
 }
 
 function aclItemLabel(item: string) {
@@ -242,6 +246,7 @@ function aclLabel(scope: string) {
   <Page auto-content-height>
     <UploadModal @success="gridApi.query()" />
     <SearchModal />
+    <DocumentPreview ref="previewRef" />
     <Grid table-title="知识库">
       <template #toolbar-tools>
         <TableToolbar>
@@ -274,14 +279,12 @@ function aclLabel(scope: string) {
 
       <template #title="{ row }">
         <button
-          v-if="row.fileUrl"
           class="text-left text-blue-600 hover:underline"
           type="button"
           @click="openFile(row)"
         >
           {{ row.title }}
         </button>
-        <span v-else>{{ row.title }}</span>
       </template>
 
       <template #status="{ row }">

@@ -1,11 +1,11 @@
 <script lang="ts" setup>
 import type { AgentArtifact } from '@vben/contracts';
 
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import { Button } from 'antdv-next';
 
-import { getKnowledgeDocument } from '#/api/agent';
+import DocumentPreview from '#/components/document-preview.vue';
 import { message } from '#/utils/message';
 
 type Citation = Extract<AgentArtifact, { type: 'citation' }>;
@@ -29,22 +29,21 @@ function pageLabel(item: Citation) {
   return '';
 }
 
-/** 引用回到原文；原文文件不可用时明确提示，不假装已打开 */
-async function openOriginal(item: Citation) {
+const previewRef = ref<InstanceType<typeof DocumentPreview>>();
+
+/**
+ * 引用定位回原文切片。
+ *
+ * 用抽屉展示切片并高亮命中块；不再跳出后台去打开上传目录里的裸文件。
+ *
+ * @param item 引用
+ */
+function openOriginal(item: Citation) {
   if (!item.documentId) {
     message.info('该引用没有关联原始文档');
     return;
   }
-  try {
-    const doc = await getKnowledgeDocument(item.documentId);
-    if (doc.fileUrl) {
-      window.open(doc.fileUrl, '_blank');
-    } else {
-      message.info('原始文件已不可用');
-    }
-  } catch {
-    message.warning('没有权限打开该文档或文档已删除');
-  }
+  previewRef.value?.show(item.documentId, item.chunkId);
 }
 </script>
 
@@ -76,5 +75,6 @@ async function openOriginal(item: Citation) {
         {{ item.snippet }}
       </p>
     </div>
+    <DocumentPreview ref="previewRef" />
   </div>
 </template>
