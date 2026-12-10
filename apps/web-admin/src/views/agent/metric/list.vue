@@ -1,13 +1,15 @@
 <script lang="ts" setup>
+import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
+import { useAccess } from '@vben/access';
 import { Page, useVbenForm, useVbenModal } from '@vben/common-ui';
-import { Plus } from '@vben/icons';
+import { IconifyIcon, Plus } from '@vben/icons';
 
-import { Button, message, Tag } from 'antdv-next';
+import { Button, Switch, Tag, Tooltip } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -18,14 +20,16 @@ import {
   updateMetric,
 } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
+import { message } from '#/utils/message';
+import { isHandledHttpError } from '#/utils/request-error';
 
 import { exportCsv } from '../shared/export-csv';
 
 /**
  * 指标目录。
  *
- * 新增/修改时只允许白名单表与函数，服务端还会再校验一次；
- * 删除只对超管开放。
+ * 表达式 / 取数表 / 列名的白名单规则在后端取数生成 SQL 时校验，
+ * 下表文案与 apps/api/src/modules/agent-tools/metric-sql.guard.ts 保持一致。
  */
 interface MetricFormValues {
   dimensions?: string;
@@ -39,19 +43,84 @@ interface MetricFormValues {
   unit: string;
 }
 
+/** 列表前端筛选条件（接口返回全量数组，筛选在页面内完成） */
+interface MetricFilterValues {
+  keyword?: string;
+  status?: 0 | 1 | '';
+}
+
+/** 表达式规则：白名单函数、写法与限制（与后端 assertSafeExpression 一致） */
+const EXPRESSION_HELP =
+  '白名单函数：COUNT、SUM、AVG、MAX、MIN、ROUND、COALESCE、FILTER；示例 COUNT(*)、SUM(amount)、COUNT(*) FILTER (WHERE status = 0)。不超过 300 字符，不得含分号、注释或 SELECT、UNION 等语句关键字。';
+
+/** 取数表白名单（与后端 assertSafeTable 一致） */
+const TABLE_HELP =
+  '仅允许白名单表：sys_user、sys_login_log、sys_log、sys_transfer_task。';
+
+/** 时间字段列名规则（与后端 assertSafeColumn 一致） */
+const TIME_FIELD_HELP =
+  '取数表中的时间列名，小写字母开头，仅含小写字母、数字、下划线，如 create_time。';
+
+/** 维度规则：查询侧只识别 dept_id、username */
+const DIMENSIONS_HELP =
+  '逗号分隔；当前只识别 dept_id（部门）、username（用户名），其它维度名取数时会报未知维度。';
+
+const SCOPE_TAG_LABELS: Record<AgentApi.Metric['scopeTag'], string> = {
+  log: '按日志过滤（log）',
+  none: '不注入（none）',
+  user: '按用户过滤（user）',
+};
+
 const rows = ref<AgentApi.Metric[]>([]);
 const editing = ref<AgentApi.Metric | null>(null);
 const deleteTarget = ref<AgentApi.Metric | null>(null);
+/** 正在切换启停的指标 id，防止连点 */
+const toggling = ref<Set<string>>(new Set());
+
+/** 删除确认弹窗的正文，避免模板换行把中文文案拆出空格 */
+const deleteSummary = computed(() => {
+  const row = deleteTarget.value;
+  if (!row) return '';
+  return `删除指标「${row.name}」（key：${row.key}）后，历史消息里的图表仍可查看，但新问题不再命中该指标。`;
+});
+
+const { hasAccessByCodes } = useAccess();
+const canEdit = computed(() => hasAccessByCodes(['Agent:Metric:Edit']));
+
+const statusOptions = [
+  { label: '启用', value: 1 },
+  { label: '停用', value: 0 },
+];
+
+const filterSchema: VbenFormSchema[] = [
+  {
+    component: 'Input',
+    componentProps: { allowClear: true, placeholder: '按 Key / 名称搜索' },
+    fieldName: 'keyword',
+    label: '关键字',
+  },
+  {
+    component: 'Select',
+    componentProps: { allowClear: true, options: statusOptions },
+    fieldName: 'status',
+    label: '状态',
+  },
+];
 
 const columns = [
   { field: 'key', minWidth: 130, title: 'Key' },
   { field: 'name', minWidth: 130, title: '名称' },
-  { field: 'expression', minWidth: 220, title: '口径' },
+  {
+    field: 'expression',
+    minWidth: 220,
+    slots: { header: 'expressionHeader', default: 'expression' },
+    title: '口径',
+  },
   { field: 'sourceTable', minWidth: 140, title: '取数表' },
   {
     field: 'dimensions',
-    slots: { default: 'dimensions' },
     minWidth: 180,
+    slots: { header: 'dimensionsHeader', default: 'dimensions' },
     title: '维度',
   },
   { field: 'unit', width: 80, title: '单位' },
@@ -69,17 +138,45 @@ const exportColumns = columns.flatMap((item) =>
   item.field ? [{ key: item.field, title: item.title }] : [],
 );
 
-const [Grid, gridApi] = useVbenVxeGrid({
+function filterMetrics(list: AgentApi.Metric[], values: MetricFilterValues) {
+  const keyword = (values.keyword ?? '').trim().toLowerCase();
+  return list.filter((item) => {
+    if (
+      keyword &&
+      !(
+        item.key.toLowerCase().includes(keyword) ||
+        item.name.toLowerCase().includes(keyword)
+      )
+    ) {
+      return false;
+    }
+    if (
+      values.status !== undefined &&
+      values.status !== '' &&
+      item.status !== values.status
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
+const [Grid, gridApi] = useVbenVxeGrid<AgentApi.Metric, MetricFilterValues>({
+  formOptions: {
+    schema: filterSchema,
+    submitOnChange: true,
+  },
   gridOptions: {
     columns,
     height: 'auto',
     keepSource: true,
     proxyConfig: {
       ajax: {
-        query: async () => {
+        query: async (_params, formValues: MetricFilterValues) => {
           const list = await getMetricList();
-          rows.value = list;
-          return { items: list, total: list.length };
+          const filtered = filterMetrics(list, formValues ?? {});
+          rows.value = filtered;
+          return { items: filtered, total: filtered.length };
         },
       },
     },
@@ -88,7 +185,7 @@ const [Grid, gridApi] = useVbenVxeGrid({
       custom: true,
       export: false,
       refresh: true,
-      search: false,
+      search: true,
       zoom: true,
     },
   } as VxeTableGridOptions<AgentApi.Metric>,
@@ -126,26 +223,24 @@ const schema = [
   },
   {
     component: 'Input',
-    componentProps: {
-      placeholder: 'sys_user',
-    },
+    componentProps: { placeholder: 'sys_user' },
     fieldName: 'sourceTable',
+    help: TABLE_HELP,
     label: '取数表',
     rules: 'required',
   },
   {
     component: 'Input',
     fieldName: 'timeField',
+    help: TIME_FIELD_HELP,
     label: '时间字段',
     rules: 'required',
   },
   {
     component: 'Input',
-    componentProps: {
-      placeholder: 'COUNT(*)',
-    },
+    componentProps: { placeholder: 'COUNT(*)' },
     fieldName: 'expression',
-    help: '只允许 COUNT / SUM / AVG 等白名单函数',
+    help: EXPRESSION_HELP,
     label: '聚合表达式',
     rules: 'required',
   },
@@ -157,19 +252,18 @@ const schema = [
   },
   {
     component: 'Input',
-    componentProps: {
-      placeholder: '逗号分隔',
-    },
+    componentProps: { placeholder: '逗号分隔' },
     fieldName: 'synonyms',
     label: '同义词',
   },
   {
     component: 'Input',
     componentProps: {
-      placeholder: '逗号分隔，例如 dept_name,status',
+      placeholder: '逗号分隔，例如 dept_id,username',
     },
     fieldName: 'dimensions',
     formItemClass: 'col-span-2 md:col-span-2',
+    help: DIMENSIONS_HELP,
     label: '维度',
   },
 ];
@@ -288,6 +382,27 @@ function onDelete(row: AgentApi.Metric) {
   deleteModalApi.setData(row).open();
 }
 
+/** 列表内直接启停：成功才落盘，失败回滚原状态并提示错误 */
+async function onToggle(row: AgentApi.Metric, next: 0 | 1) {
+  if (toggling.value.has(row.id)) return;
+  const previous = row.status;
+  toggling.value.add(row.id);
+  try {
+    await updateMetric(row.id, { status: next });
+    row.status = next;
+    message.success(next === 1 ? '已启用' : '已停用');
+  } catch (error) {
+    row.status = previous;
+    // HTTP 错误由请求拦截器统一弹出可读原因，这里只兜底非 HTTP 异常
+    if (!isHandledHttpError(error)) {
+      message.error('操作失败，状态未变更');
+    }
+    gridApi.query();
+  } finally {
+    toggling.value.delete(row.id);
+  }
+}
+
 function splitList(text: string) {
   return text
     .split(',')
@@ -329,13 +444,45 @@ function onExport() {
           </template>
         </TableToolbar>
       </template>
+      <template #expressionHeader>
+        <span class="inline-flex items-center gap-1">
+          口径
+          <Tooltip :title="EXPRESSION_HELP">
+            <IconifyIcon
+              class="size-3.5 text-foreground/50"
+              icon="lucide:help-circle"
+            />
+          </Tooltip>
+        </span>
+      </template>
+      <template #expression="{ row }">
+        <span class="font-mono text-xs">{{ row.expression }}</span>
+      </template>
+      <template #dimensionsHeader>
+        <span class="inline-flex items-center gap-1">
+          维度
+          <Tooltip :title="DIMENSIONS_HELP">
+            <IconifyIcon
+              class="size-3.5 text-foreground/50"
+              icon="lucide:help-circle"
+            />
+          </Tooltip>
+        </span>
+      </template>
       <template #dimensions="{ row }">
         <Tag v-for="item in row.dimensions" :key="item" class="mr-1">
           {{ item }}
         </Tag>
       </template>
       <template #status="{ row }">
-        <Tag :color="row.status === 1 ? 'green' : 'default'">
+        <Switch
+          v-if="canEdit"
+          :checked="row.status === 1"
+          :loading="toggling.has(row.id)"
+          :disabled="toggling.has(row.id)"
+          @change="(checked) => onToggle(row, checked ? 1 : 0)"
+        />
+        <Tag v-else :color="row.status === 1 ? 'green' : 'default'">
           {{ row.status === 1 ? '启用' : '停用' }}
         </Tag>
       </template>
@@ -365,11 +512,14 @@ function onExport() {
     </Modal>
 
     <DeleteModal class="w-[420px]" title="删除指标">
-      <p class="text-sm">
-        删除指标「{{
-          deleteTarget?.name
-        }}」后，历史消息里的图表仍可查看，但新问题不再命中。
-      </p>
+      <div class="space-y-2 text-sm">
+        <p>{{ deleteSummary }}</p>
+        <p class="text-foreground/60">
+          取数表：{{ deleteTarget?.sourceTable }}；数据范围：{{
+            SCOPE_TAG_LABELS[deleteTarget?.scopeTag ?? 'none']
+          }}
+        </p>
+      </div>
     </DeleteModal>
   </Page>
 </template>
