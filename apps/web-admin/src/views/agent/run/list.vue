@@ -25,6 +25,7 @@ import TableToolbar from '#/components/table-toolbar.vue';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
 
 import { exportCsv } from '../shared/export-csv';
+import { DEGRADED_META, runStatusMeta } from '../shared/status';
 import TraceDrawer from './components/trace-drawer.vue';
 
 /**
@@ -58,20 +59,6 @@ const statusOptions = [
   { label: '已停止', value: 'stopped' },
   { label: '进行中', value: 'running' },
 ];
-
-const statusLabels: Record<string, string> = {
-  failed: '失败',
-  running: '进行中',
-  stopped: '已停止',
-  succeeded: '成功',
-};
-
-const statusColors: Record<string, string> = {
-  failed: 'red',
-  running: 'blue',
-  stopped: 'orange',
-  succeeded: 'green',
-};
 
 /** 复用日期区间编解码：Dayjs 区间转 ISO 闭区间 startTime / endTime */
 const rangeCodec = createDateRangeCodec<{ timeRange?: [Dayjs, Dayjs] }>()({
@@ -307,12 +294,12 @@ onMounted(loadDefinitionOptions);
       <div
         v-for="card in summaryCards"
         :key="card.label"
-        class="rounded-lg border border-gray-200 p-3"
+        class="rounded-lg border border-border bg-card p-3"
       >
-        <div class="flex items-center gap-1 text-xs text-gray-500">
+        <div class="flex items-center gap-1 text-xs text-muted-foreground">
           {{ card.label }}
           <Tooltip :title="card.tip">
-            <span class="cursor-help text-gray-400">?</span>
+            <span class="cursor-help text-muted-foreground">?</span>
           </Tooltip>
         </div>
         <div class="mt-1 text-lg font-semibold">{{ card.value }}</div>
@@ -334,22 +321,24 @@ onMounted(loadDefinitionOptions);
         </TableToolbar>
       </template>
       <template #status="{ row }">
-        <Tag :color="statusColors[row.status] ?? 'default'">
-          {{ statusLabels[row.status] ?? row.status }}
+        <Tag :color="runStatusMeta(row.status).tag">
+          {{ runStatusMeta(row.status).label }}
         </Tag>
       </template>
       <template #degraded="{ row }">
-        <Tag v-if="row.degraded" color="orange">降级</Tag>
-        <span v-else class="text-xs text-gray-400">-</span>
+        <Tag v-if="row.degraded" :color="DEGRADED_META.tag">
+          {{ DEGRADED_META.label }}
+        </Tag>
+        <span v-else class="text-xs text-muted-foreground">-</span>
       </template>
       <template #sessionId="{ row }">
         <span class="font-mono text-xs">{{ row.sessionId || '—' }}</span>
       </template>
       <template #errorCode="{ row }">
-        <span v-if="row.errorCode" class="text-red-500">{{
+        <span v-if="row.errorCode" class="break-all text-destructive">{{
           row.errorCode
         }}</span>
-        <span v-else class="text-xs text-gray-400">-</span>
+        <span v-else class="text-xs text-muted-foreground">-</span>
       </template>
       <template #createTime="{ row }">
         <span>{{ formatTime(row.createTime) }}</span>
@@ -360,9 +349,9 @@ onMounted(loadDefinitionOptions);
           size="small"
           type="link"
           @click="onTrace(row)"
-          >
-链路
-</Button>
+        >
+          链路
+        </Button>
       </template>
     </Grid>
   </Page>

@@ -3,42 +3,38 @@ import type { AgentApi } from '#/api/agent';
 
 import { ref } from 'vue';
 
-import { useVbenDrawer } from '@vben/common-ui';
+import {
+  useVbenDrawer,
+  VbenDescriptions,
+  VbenDescriptionsItem,
+} from '@vben/common-ui';
 
-import { Button, Empty, Spin, Tag } from 'antdv-next';
+import { Alert, Button, Empty, Skeleton, Tag } from 'antdv-next';
 
 import { getRunSpans } from '#/api/agent';
 import { message } from '#/utils/message';
 
+import { DRAWER_WIDTH } from '../../shared/layout';
+import { DEGRADED_META, runStatusMeta } from '../../shared/status';
 import SpanNode from './span-node.vue';
 
 /**
  * 链路抽屉。
  *
- * 顶部展示 run 级元信息（会话、错误码、版本、降级、成本与用量），
- * 下面展示 run → agent → llm / tool 的 span 树；
- * 原始错误只在 span.payload 里，对外不可见。
+ * 顶部用 Descriptions 分组展示 run 级元信息（状态、耗时、token、成本、模型、
+ * 版本、降级、会话 ID、错误码等），下面展示 run → agent → llm / tool 的 span 树。
+ *
+ * 加载中是 Skeleton、接口失败是 Alert（带错误码 / 请求 ID 线索）、无节点是 Empty，
+ * 三种状态互斥，不出现空白抽屉；长 ID 一律 break-all，不出现横向滚动条。
  *
  * 工作台页面不支持通过 URL 携带会话直接打开，这里只提供复制 sessionId，
  * 不做点击无反应的跳转入口。
  */
 const loading = ref(false);
+const failed = ref(false);
 const spans = ref<AgentApi.Span[]>([]);
 const run = ref<AgentApi.Run | null>(null);
-
-const statusLabels: Record<string, string> = {
-  failed: '失败',
-  running: '进行中',
-  stopped: '已停止',
-  succeeded: '成功',
-};
-
-const statusColors: Record<string, string> = {
-  failed: 'red',
-  running: 'blue',
-  stopped: 'orange',
-  succeeded: 'green',
-};
+const errorInfo = ref({ errorCode: '', message: '', requestId: '' });
 
 const [Drawer, drawerApi] = useVbenDrawer<AgentApi.Run>({
   async onOpenChange(isOpen) {
@@ -47,14 +43,38 @@ const [Drawer, drawerApi] = useVbenDrawer<AgentApi.Run>({
     if (!data) return;
     run.value = data;
     spans.value = [];
+    failed.value = false;
+    errorInfo.value = { errorCode: '', message: '', requestId: '' };
     loading.value = true;
     try {
       spans.value = await getRunSpans(data.id);
+    } catch (error) {
+      failed.value = true;
+      extractError(error);
     } finally {
       loading.value = false;
     }
   },
 });
+
+/**
+ * 从请求错误里取可读线索；拦截器已弹过全局提示，这里只做抽屉内的失败展示。
+ *
+ * @param error 原始请求错误
+ */
+function extractError(error: unknown) {
+  const data =
+    (error as { response?: { data?: Record<string, unknown> } })?.response
+      ?.data ?? {};
+  errorInfo.value = {
+    errorCode: typeof data.errorCode === 'string' ? data.errorCode : '',
+    message:
+      typeof (data.error ?? data.message) === 'string'
+        ? String(data.error ?? data.message)
+        : '',
+    requestId: typeof data.requestId === 'string' ? data.requestId : '',
+  };
+}
 
 function show(row: AgentApi.Run) {
   drawerApi.setData(row).open();
@@ -80,84 +100,99 @@ function formatTime(value: string) {
 </script>
 
 <template>
-  <Drawer :footer="false" class="w-[640px] max-w-[94vw]" title="运行链路">
-    <div class="p-4">
-      <div
+  <Drawer :footer="false" :class="DRAWER_WIDTH.lg" title="运行链路">
+    <div class="flex flex-col gap-4">
+      <VbenDescriptions
         v-if="run"
-        class="mb-4 rounded-lg border border-gray-200 p-3 text-sm"
+        :column="{ xs: 1, sm: 2, xl: 3 }"
+        bordered
+        size="small"
       >
-        <div class="grid grid-cols-2 gap-x-4 gap-y-2">
-          <div class="col-span-2">
-            <span class="text-xs text-gray-500">traceId</span>
-            <div class="font-mono text-xs text-gray-700">{{ run.id }}</div>
+        <VbenDescriptionsItem label="状态">
+          <Tag :color="runStatusMeta(run.status).tag">
+            {{ runStatusMeta(run.status).label }}
+          </Tag>
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem label="降级">
+          <Tag v-if="run.degraded" :color="DEGRADED_META.tag">
+            {{ DEGRADED_META.label }}
+          </Tag>
+          <span v-else class="text-muted-foreground">否</span>
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem label="模型">
+          <span class="break-all">{{ run.model ?? '—' }}</span>
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem label="Agent">
+          <span class="break-all">{{
+            `${run.agentKey}（v${run.agentVersion}）`
+          }}</span>
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem label="耗时">
+          <span class="tabular-nums">
+            {{ run.latencyMs === null ? '—' : `${run.latencyMs} ms` }}
+          </span>
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem label="成本（元）">
+          <span class="tabular-nums">{{ run.cost.toFixed(4) }}</span>
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem label="Token（输入 / 输出）">
+          <span class="tabular-nums">
+            {{ run.inputTokens }} / {{ run.outputTokens }}
+          </span>
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem label="错误码">
+          <span v-if="run.errorCode" class="break-all text-destructive">
+            {{ run.errorCode }}
+          </span>
+          <span v-else class="text-muted-foreground">—</span>
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem label="会话 ID">
+          <div class="flex items-center gap-2">
+            <span class="min-w-0 break-all font-mono text-xs">
+              {{ run.sessionId || '—' }}
+            </span>
+            <Button
+              size="small"
+              type="link"
+              :disabled="!run.sessionId"
+              @click="copySessionId"
+            >
+              复制
+            </Button>
           </div>
-          <div class="col-span-2">
-            <span class="text-xs text-gray-500">会话 ID</span>
-            <div class="flex items-center gap-2">
-              <span class="font-mono text-xs text-gray-700">{{
-                run.sessionId
-              }}</span>
-              <Button size="small" type="link" @click="copySessionId">
-复制
-</Button>
-            </div>
-          </div>
-          <div>
-            <span class="text-xs text-gray-500">Agent</span>
-            <div class="text-gray-700">
-              {{ run.agentKey }}（v{{ run.agentVersion }}）
-            </div>
-          </div>
-          <div>
-            <span class="text-xs text-gray-500">状态</span>
-            <div>
-              <Tag :color="statusColors[run.status] ?? 'default'">
-                {{ statusLabels[run.status] ?? run.status }}
-              </Tag>
-            </div>
-          </div>
-          <div>
-            <span class="text-xs text-gray-500">模型</span>
-            <div class="text-gray-700">{{ run.model ?? '—' }}</div>
-          </div>
-          <div>
-            <span class="text-xs text-gray-500">降级</span>
-            <div>
-              <Tag v-if="run.degraded" color="orange">降级</Tag>
-              <span v-else class="text-gray-400">否</span>
-            </div>
-          </div>
-          <div>
-            <span class="text-xs text-gray-500">耗时</span>
-            <div class="text-gray-700">
-              {{ run.latencyMs === null ? '—' : `${run.latencyMs} ms` }}
-            </div>
-          </div>
-          <div>
-            <span class="text-xs text-gray-500">错误码</span>
-            <div class="text-red-500">{{ run.errorCode ?? '—' }}</div>
-          </div>
-          <div>
-            <span class="text-xs text-gray-500">成本（元）</span>
-            <div class="text-gray-700">{{ run.cost.toFixed(4) }}</div>
-          </div>
-          <div>
-            <span class="text-xs text-gray-500">Token（输入 / 输出）</span>
-            <div class="text-gray-700">
-              {{ run.inputTokens }} / {{ run.outputTokens }}
-            </div>
-          </div>
-          <div class="col-span-2">
-            <span class="text-xs text-gray-500">创建时间</span>
-            <div class="text-gray-700">{{ formatTime(run.createTime) }}</div>
-          </div>
-        </div>
-      </div>
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem label="Trace ID">
+          <span class="break-all font-mono text-xs">{{ run.id }}</span>
+        </VbenDescriptionsItem>
+        <VbenDescriptionsItem label="创建时间">
+          {{ formatTime(run.createTime) }}
+        </VbenDescriptionsItem>
+      </VbenDescriptions>
 
-      <Spin v-if="loading" />
-      <Empty v-else-if="!spans.length" description="没有链路数据" />
-      <div v-else class="space-y-3">
-        <SpanNode v-for="span in spans" :key="span.id" :span="span" />
+      <div>
+        <Skeleton v-if="loading" active :paragraph="{ rows: 6 }" />
+        <Alert v-else-if="failed" type="error" show-icon>
+          <template #message>链路加载失败</template>
+          <template #description>
+            <div class="space-y-1 text-xs">
+              <div v-if="errorInfo.errorCode">
+                错误码：{{ errorInfo.errorCode }}
+              </div>
+              <div v-if="errorInfo.requestId">
+                请求 ID：{{ errorInfo.requestId }}
+              </div>
+              <div v-if="run?.id">Trace ID：{{ run.id }}</div>
+              <div v-if="errorInfo.message">{{ errorInfo.message }}</div>
+              <div class="text-muted-foreground">
+                可稍后重试；如持续出现，请携带上述线索联系管理员。
+              </div>
+            </div>
+          </template>
+        </Alert>
+        <Empty v-else-if="!spans.length" description="该 run 没有链路节点" />
+        <div v-else class="flex flex-col">
+          <SpanNode v-for="span in spans" :key="span.id" :span="span" />
+        </div>
       </div>
     </div>
   </Drawer>
