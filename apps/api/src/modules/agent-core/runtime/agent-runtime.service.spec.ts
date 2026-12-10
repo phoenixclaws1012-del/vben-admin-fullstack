@@ -133,6 +133,32 @@ describe('模型流异常时的用户可见行为', () => {
     expect(result.errorCode).toBe('UNAVAILABLE');
   });
 
+  it('模型抛错时补一条 failed llm span，payload 不含堆栈与凭据', async () => {
+    const secret = new Error(
+      'Invalid API key for https://sk-secret:token@api.example.com/v1',
+    );
+    secret.name = 'APICallError';
+    mockStreamText.mockReturnValue(failingResult(secret));
+    const { runtime, trace } = createRuntime();
+    const controller = new AbortController();
+
+    await runtime.run(createInput(controller.signal, { write: jest.fn() }));
+
+    const failedLlm = (trace.recordSpan.mock.calls as unknown[][]).filter(
+      ([call]) =>
+        (call as { type: string }).type === 'llm' &&
+        (call as { status: string }).status === 'failed',
+    );
+    expect(failedLlm).toHaveLength(1);
+    const payload = (failedLlm[0][0] as { payload: Record<string, unknown> })
+      .payload;
+    expect(payload.errorCode).toBe('UNAVAILABLE');
+    expect(String(payload.message)).not.toContain('sk-secret');
+    expect(String(payload.message)).not.toContain('token');
+    expect(String(payload.message)).toContain('***@');
+    expect(String(payload.message)).not.toContain('\n    at ');
+  });
+
   it('客户端中途断开：标记 stopped，不把主动取消当故障', async () => {
     const abort = new Error('The operation was aborted.');
     abort.name = 'AbortError';

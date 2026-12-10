@@ -19,6 +19,7 @@ function makeRun(overrides: Partial<AgentRunEntity>): AgentRunEntity {
     createdAt: new Date('2026-01-15T10:00:00.000Z'),
     degraded: false,
     errorCode: null,
+    finishedAt: null,
     id: 'r1',
     inputTokens: 3120,
     latencyMs: 1830,
@@ -80,8 +81,29 @@ describe('导出列与行映射', () => {
     expect(fields[7]).toBe('1830');
   });
 
-  it('latencyMs 为空时 finishedAt 与 latencyMs 留空', () => {
-    const row = makeRun({ latencyMs: null });
+  it('finishedAt 优先取真实 finished_at，不回退 latencyMs 推导', () => {
+    const row = makeRun({
+      finishedAt: new Date('2026-01-15T10:05:00.000Z'),
+      latencyMs: 1830,
+    });
+    const fields = toExportRow(row);
+
+    expect(fields[6]).toBe('2026-01-15T10:05:00.000Z');
+  });
+
+  it('没有 finishedAt 时回退 createdAt + latencyMs 推导', () => {
+    const row = makeRun({
+      createdAt: new Date('2026-01-15T10:00:00.000Z'),
+      finishedAt: null,
+      latencyMs: 1830,
+    });
+    const fields = toExportRow(row);
+
+    expect(fields[6]).toBe('2026-01-15T10:00:01.830Z');
+  });
+
+  it('finishedAt 与 latencyMs 都为空时 finishedAt 留空', () => {
+    const row = makeRun({ finishedAt: null, latencyMs: null });
     const fields = toExportRow(row);
 
     expect(fields[6]).toBe('');

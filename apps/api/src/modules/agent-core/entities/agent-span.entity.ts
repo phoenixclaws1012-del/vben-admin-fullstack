@@ -19,6 +19,7 @@ export type AgentSpanType = 'agent' | 'llm' | 'route' | 'tool';
  */
 @Entity('sys_agent_span')
 @Index('IDX_agent_span_run', ['runId', 'startedAt'])
+@Index('IDX_agent_span_run_status', ['runId', 'status'])
 export class AgentSpanEntity {
   /** 创建时间 */
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })

@@ -5,6 +5,7 @@ import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
 import { computed, h, onMounted, ref } from 'vue';
+import { useRouter } from 'vue-router';
 
 import { useAccess } from '@vben/access';
 import { Page } from '@vben/common-ui';
@@ -62,6 +63,7 @@ const filters = ref<RunFilters>({});
 const exporting = ref(false);
 
 const { hasAccessByCodes } = useAccess();
+const router = useRouter();
 /** 无 Agent:Definition:List 权限时，Agent 筛选降级为手工输入 key */
 const canReadDefinitions = computed(() =>
   hasAccessByCodes(['Agent:Definition:List']),
@@ -267,6 +269,11 @@ function onReplay(row: AgentApi.Run) {
         message.success(
           `已新建会话 ${shortId(result.sessionId)} 与运行 ${shortId(result.runId)}`,
         );
+        // 后端先返回、后台继续跑；拿到 sessionId 立即跳到工作台对应会话，不阻塞等待运行完成
+        router.push({
+          path: '/agent/workspace',
+          query: { sessionId: result.sessionId },
+        });
       } catch (error) {
         if (!isHandledHttpError(error)) message.error(readErrorMessage(error));
       }

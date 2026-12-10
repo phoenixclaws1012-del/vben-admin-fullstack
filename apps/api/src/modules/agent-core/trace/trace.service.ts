@@ -106,12 +106,17 @@ export class AgentTraceService {
       cost: input.cost.toFixed(6),
       degraded: input.degraded,
       errorCode: input.errorCode ?? null,
+      finishedAt: new Date(),
       latencyMs: input.latencyMs,
       model: input.model ?? null,
       inputTokens: input.usage?.inputTokens ?? 0,
       outputTokens: input.usage?.outputTokens ?? 0,
       status: input.status,
     });
+    // run 被写成 stopped 的同一路径收敛在途 span，保证 run 与 span 终态一致
+    if (input.status === 'stopped') {
+      await this.stopRunningSpans(input.runId);
+    }
   }
 
   /**
@@ -255,6 +260,22 @@ export class AgentTraceService {
       status: 'running',
       userId: input.userId,
     });
+  }
+
+  /**
+   * 把某条 run 下仍为 running 的 span 置为 stopped，并补结束时间。
+   *
+   * 安全网性质：当前 `recordSpan` 都是执行完才插入，正常链路没有中途落库的
+   * running span；这里覆盖回填的历史在途行，以及未来若引入中途落库的情形。
+   * 与 run 写成 stopped 在同一路径调用，避免 run 已终态而 span 悬挂。
+   *
+   * @param runId run ID
+   */
+  async stopRunningSpans(runId: string): Promise<void> {
+    await this.spans.update(
+      { runId, status: 'running' },
+      { endedAt: new Date(), status: 'stopped' },
+    );
   }
 
   /**

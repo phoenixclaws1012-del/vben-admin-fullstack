@@ -322,6 +322,24 @@ export class AgentRuntimeService {
         degraded = degraded || mapped.degraded;
         status = 'failed';
         this.logger.warn(`run ${input.runId} 失败：${mapped.detail}`);
+        // 模型直接抛错时 onStepEnd 还没来得及写 llm span，这里补一条 failed；
+        // payload 只带错误码与脱敏摘要，不放堆栈/请求体/凭据
+        await this.trace.recordSpan({
+          endedAt: new Date(),
+          name: 'llm',
+          parentId: input.runId,
+          payload: {
+            degraded: degraded || mapped.degraded,
+            errorCode: mapped.code,
+            message: sanitizeErrorDetail(error),
+            model: resolved.info.key,
+            step,
+          },
+          runId: input.runId,
+          startedAt,
+          status: 'failed',
+          type: 'llm',
+        });
         this.emitError(input.writer, mapped.code, mapped.message);
         input.writer.write({
           finishReason: 'error',
@@ -437,6 +455,19 @@ export class AgentRuntimeService {
     });
     writer.write({ errorText: message, type: 'error' });
   }
+}
+
+/**
+ * 错误摘要脱敏：只留一行截断文案，剥掉 URL 里的用户名密码；不放堆栈、请求体。
+ *
+ * @param error 原始异常
+ */
+function sanitizeErrorDetail(error: unknown): string {
+  const raw =
+    error instanceof Error ? error.message.split('\n')[0] : String(error);
+  return raw
+    .replaceAll(/[a-z][a-z0-9+.-]*:\/\/[^/\s@]*@/gi, '***@')
+    .slice(0, 300);
 }
 
 /**

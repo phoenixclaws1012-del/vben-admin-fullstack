@@ -40,6 +40,10 @@ export class AgentRunEntity {
   @Column({ name: 'error_code', nullable: true, type: 'varchar', length: 64 })
   errorCode!: null | string;
 
+  /** 结束时间（成功/失败/停止都写）；历史行可空，导出时由 createdAt + latencyMs 推导 */
+  @Column({ name: 'finished_at', nullable: true, type: 'timestamptz' })
+  finishedAt!: Date | null;
+
   /** run ID，同时是 traceId */
   @PrimaryColumn({ type: 'uuid' })
   id!: string;

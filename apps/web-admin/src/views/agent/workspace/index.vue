@@ -2,10 +2,13 @@
 import type { AgentApi } from '#/api/agent';
 
 import { onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 
 import { Alert, Button, Empty, Spin } from 'antdv-next';
 
 import { getSessionList } from '#/api/agent';
+import { message } from '#/utils/message';
+import { isHandledHttpError } from '#/utils/request-error';
 
 import Composer from './components/composer.vue';
 import MessageItem from './components/message-item.vue';
@@ -39,6 +42,9 @@ const {
   stop,
 } = useAgentChat();
 
+const route = useRoute();
+const router = useRouter();
+
 async function loadSessions() {
   sessionsLoading.value = true;
   try {
@@ -49,7 +55,56 @@ async function loadSessions() {
   }
 }
 
-onMounted(loadSessions);
+/** 非 HTTP 异常兜底：HTTP 错误的可读原因已由请求拦截器统一弹出 */
+function readErrorMessage(error: unknown): string {
+  const responseData = (error as { response?: { data?: unknown } })?.response
+    ?.data;
+  if (responseData && typeof responseData === 'object') {
+    const record = responseData as Record<string, unknown>;
+    const text = record.error ?? record.message;
+    if (typeof text === 'string' && text) return text;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** 清掉 URL 上的 sessionId，避免刷新或再次进入时重复触发直达 */
+function clearSessionQuery() {
+  const restQuery = { ...route.query };
+  delete restQuery.sessionId;
+  void router.replace({ query: restQuery });
+}
+
+/** 按 query 上的 sessionId 直达会话：列表命中就带列表里的 Agent 信息；未命中（刚新建、列表未刷新）直接按 sessionId 拉消息 */
+async function openSessionFromQuery() {
+  const querySessionId = route.query.sessionId;
+  if (typeof querySessionId !== 'string' || !querySessionId.trim()) {
+    clearSessionQuery();
+    return;
+  }
+
+  const matched = sessions.value.find((item) => item.id === querySessionId);
+  try {
+    await openSession(
+      querySessionId,
+      matched
+        ? { agentKey: matched.agentKey, agentName: matched.agentName }
+        : undefined,
+    );
+  } catch (error) {
+    // 404 / 403 等：拦截器已弹过 HTTP 提示；非 HTTP 再兜底一次，随后回落到默认空会话，不重试
+    if (!isHandledHttpError(error)) message.error(readErrorMessage(error));
+    newSession();
+  } finally {
+    clearSessionQuery();
+  }
+}
+
+onMounted(async () => {
+  await loadSessions().catch(() => {
+    sessions.value = [];
+  });
+  await openSessionFromQuery();
+});
 
 // 一轮生成结束后刷新列表，新会话才有标题
 watch(status, (value, previous) => {

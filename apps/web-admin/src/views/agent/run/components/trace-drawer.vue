@@ -32,8 +32,7 @@ import SpanNode from './span-node.vue';
  * 加载中是 Skeleton、接口失败是 Alert（带错误码 / 请求 ID 线索）、无节点是 Empty，
  * 三种状态互斥，不出现空白抽屉；长 ID 一律 break-all，不出现横向滚动条。
  *
- * 工作台页面不支持通过 URL 携带会话直接打开，这里只提供复制 sessionId，
- * 不做点击无反应的跳转入口。
+ * 工作台支持通过 URL `?sessionId=` 直达会话；这里提供复制 sessionId，便于粘贴或外部跳转。
  */
 const loading = ref(false);
 const failed = ref(false);

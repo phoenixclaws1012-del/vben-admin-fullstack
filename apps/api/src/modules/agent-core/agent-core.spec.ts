@@ -57,9 +57,11 @@ describe('数值溯源', () => {
 describe('sql 守卫', () => {
   it('拒绝多语句与危险关键字', () => {
     expect(() => assertSafeExpression('COUNT(*); DROP TABLE sys_user')).toThrow(
-      /禁用片段/,
+      /分号/,
     );
-    expect(() => assertSafeExpression('SUM((SELECT 1))')).toThrow(/禁用片段/);
+    expect(() => assertSafeExpression('SUM((SELECT 1))')).toThrow(
+      /禁用 SQL 关键字/,
+    );
     expect(() => assertSafeTable('pg_user')).toThrow(/白名单/);
   });
 

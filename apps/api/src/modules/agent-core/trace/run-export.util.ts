@@ -38,17 +38,20 @@ export function escapeCsvField(value: string): string {
 /**
  * 把一条 run 实体转成导出行字段数组，顺序与 CSV_COLUMNS 一致。
  *
- * `finishedAt` 表里没有该列，由 createdAt + latencyMs 推导；
- * latencyMs 为空时留空。`cost` 固定保留 6 位小数。
+ * `finishedAt` 优先取真实 `finished_at`（ISO）；为空时回退
+ * `createdAt + latencyMs` 推导，两者都没有留空。`cost` 固定保留 6 位小数。
  *
  * @param row run 实体
  */
 export function toExportRow(row: AgentRunEntity): string[] {
   const startedAt = row.createdAt.toISOString();
-  const finishedAt =
+  const derivedFinishedAt =
     row.latencyMs === null
       ? ''
       : new Date(row.createdAt.getTime() + row.latencyMs).toISOString();
+  const finishedAt = row.finishedAt
+    ? row.finishedAt.toISOString()
+    : derivedFinishedAt;
   return [
     row.id,
     row.sessionId,

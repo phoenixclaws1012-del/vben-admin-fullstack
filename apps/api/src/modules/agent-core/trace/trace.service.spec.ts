@@ -76,6 +76,7 @@ function makeRun(overrides: Partial<AgentRunEntity>): AgentRunEntity {
     createdAt: new Date('2026-01-15T10:00:00.000Z'),
     degraded: false,
     errorCode: null,
+    finishedAt: null,
     id: 'r1',
     inputTokens: 3120,
     latencyMs: 1830,
@@ -92,11 +93,13 @@ describe('agentTraceService', () => {
   let runs: {
     createQueryBuilder: jest.Mock;
     findAndCount: jest.Mock;
+    update: jest.Mock;
   };
   let spans: {
     createQueryBuilder: jest.Mock;
     findOne: jest.Mock;
     insert: jest.Mock;
+    update: jest.Mock;
   };
   let service: AgentTraceService;
   let aggregateQb: QbMock;
@@ -106,13 +109,60 @@ describe('agentTraceService', () => {
     runs = {
       createQueryBuilder: jest.fn(() => aggregateQb),
       findAndCount: jest.fn(),
+      update: jest.fn(),
     };
     spans = {
       createQueryBuilder: jest.fn(),
       findOne: jest.fn(),
       insert: jest.fn(),
+      update: jest.fn(),
     };
     service = new AgentTraceService(runs as never, spans as never);
+  });
+
+  describe('finishRun 与在途 span 收敛', () => {
+    it('finishRun 写入 finishedAt；stopped 时一并把 running span 置 stopped 并补 endedAt', async () => {
+      await service.finishRun({
+        cost: 0,
+        degraded: false,
+        latencyMs: 10,
+        runId: 'r1',
+        status: 'stopped',
+      });
+
+      expect(runs.update).toHaveBeenCalledWith(
+        'r1',
+        expect.objectContaining({
+          finishedAt: expect.any(Date),
+          status: 'stopped',
+        }),
+      );
+      expect(spans.update).toHaveBeenCalledWith(
+        { runId: 'r1', status: 'running' },
+        { endedAt: expect.any(Date), status: 'stopped' },
+      );
+    });
+
+    it('finishRun 非 stopped（failed/succeeded）不动 span', async () => {
+      await service.finishRun({
+        cost: 0,
+        degraded: false,
+        latencyMs: 10,
+        runId: 'r1',
+        status: 'failed',
+      });
+
+      expect(spans.update).not.toHaveBeenCalled();
+    });
+
+    it('stopRunningSpans 把指定 run 的 running span 置 stopped 并补 endedAt', async () => {
+      await service.stopRunningSpans('r1');
+
+      expect(spans.update).toHaveBeenCalledWith(
+        { runId: 'r1', status: 'running' },
+        { endedAt: expect.any(Date), status: 'stopped' },
+      );
+    });
   });
 
   describe('listRuns', () => {
