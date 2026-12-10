@@ -217,10 +217,14 @@ P95 ≤ 800ms 门槛在 50 并发下仍有余量。瓶颈在外部 embedding，�
 - LangChain PoC 未做，结论只有分析、无实测对比。分界线建议：检索层自写，需要多 Agent 或可视化 trace 时再考虑 LangGraph；
 - 公告富文本图片上传已接通：入口本来就有，断点是上传地址写成了 `/upload`，实际路由是 `/api/system/file/upload`，已修并端到端验证 `notice` 图片的 401/200 两个分支；
 - 飞书《Agent 接入规范 v1》已回写第 17 章「P2 实现回写」（摄取、检索、前端、切片质量、注入、压测与缓存、P2.5 验收、遗留），见 <https://my.feishu.cn/docx/TJX5dAYtro0CgGxnhKIcxAMcnwc>。
+- 已上线 `http://106.53.104.246/`：发布包 `vben-2c2g-20261210-p2-kb` 切为 `current`，10 个迁移执行完成，API 只监听 `127.0.0.1:5320`；知识库上传 8 秒内 ready、检索首条命中回滚规则、`/api/agent/chat` 真实调用 `search_knowledge` 并带出处，公告图片 401/200 两个分支复验。记录见 `docs/deploy.md` 9.7。
+- 线上 `admin` 口令与文档默认 `123456` 不一致；冒烟时临时重置、结束后已还原为原哈希，未替用户改密。
 
 ## 12. 工程备忘（踩过的坑）
 
 - 迁移历史表缺记录，`migration:run` 会撞 `42P07`；
+- 知识库迁移依赖 pgvector：Ubuntu 默认源没有，普通库用户也没权限建扩展，必须先装 `postgresql-14-pgvector` 并由超级用户建 `vector`；
+- Nginx 必须把 `^~ /uploads/` 反代给 API，否则被静态后缀正则吃成 404；文件出口本身要求 token（头像除外）；
 - `findAccessible()` / `detail()` 走原生 SQL 返回 snake_case，不能按实体驼峰字段读；
 - `pnpm -F @vben/api exec tsx ...` 报 `Command "tsx" not found`，须先 `cd apps/api`；
 - 脚本里 `dotenv/config` 在 tsx 下加载不到，需手写读 `.env`；

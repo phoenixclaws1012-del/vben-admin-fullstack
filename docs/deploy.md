@@ -232,3 +232,20 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
   - 公网 `http://106.53.104.246/` 返回 200，浏览器登录后监控页可见“最近采样”表格，在线用户页可打开“会话详情”抽屉。
 - **回滚点**：上一版 `/opt/vben/releases/vben-2c2g-20261209-session-idle`，回滚时改软链并重启 `vben-api`；数据库迁移为向前兼容变更，本次不做回滚。
 - **HTTPS**：按范围决策不做，继续 HTTP 演示；`COOKIE_SECURE=false`，风险已记录。
+
+### 9.7 2026-12-10 P2 知识库上线记录
+
+- **发布包**：`vben-2c2g-20261210-p2-kb.tar.gz`，45 MB / 19775 个文件；压缩包与包内 `SHA256SUMS` 均全量校验通过。
+- **备份**：`/opt/vben/shared/backup/vben_admin-20261210-220417-pre-p2.dump`，`pg_restore -l` 校验可读。
+- **迁移**：共执行 10 个，新增 `sys_agent_*`、`kb_document` / `kb_chunk` / `kb_ingest_task` 等 14 张表，并种下默认 agent、5 个工具与 statistics v2 定义。
+- **两个环境前置（已写回 `scripts/deploy/2c2g/README.md`）**：
+  - 迁移需要 pgvector。Ubuntu 默认源没有，需从 PGDG 源装 `postgresql-14-pgvector`，并由超级用户预先 `CREATE EXTENSION "vector"`；普通库用户没有建扩展权限，否则 `KnowledgeBase1796646000000` 报 `permission denied to create extension "vector"`。
+  - Nginx 需要 `location ^~ /uploads/` 反代到 `127.0.0.1:5320`。上传文件走 API 鉴权出口，静态后缀正则会把 `.png` 直接 404。`scripts/deploy/2c2g/nginx.conf` 已补。
+- **模型配置**：迁移默认 provider 指向 `api.openai.com` 且无 key，上线后改为硅基流动（`https://api.siliconflow.cn/v1`），补 `Qwen/Qwen3-Embedding-0.6B`（`capabilities.embedding=true`），`standard-chat` / `strong-chat` 指向 `zai-org/GLM-5.3-Flash`，`router-mini` 指向 `teleai/xing4.1-preview`。API key 在服务器上用 `CONFIG_ENCRYPTION_KEY` 重新加密后入库。
+- **验证**：
+  - `ss -lntp` 确认 5320 只监听 `127.0.0.1`，`/api/health` 本机与公网均 200；
+  - 上传《运维值班手册（线上样例）》，8 秒内 `pending → ready`；检索“发布后多久出现 P0 可以直接回滚”首条命中回滚规则；
+  - `/api/agent/chat` SSE 正常，`search_knowledge` 被真实调用，回答带章节出处，usage 4299/264；
+  - 公告图片上传 `bizType=notice` 成功，`/uploads/...` 带 token 200、无凭证 401；
+  - 首页与 JS 资源 200，SPA 路由回退正常。
+- **遗留**：线上 `admin` 口令与文档默认 `123456` 不一致（未改动，冒烟时临时重置后已还原）；公告示例图片 70B 留在上传目录；`backup` provider 仍指向 OpenAI 且无 key，仅作占位。

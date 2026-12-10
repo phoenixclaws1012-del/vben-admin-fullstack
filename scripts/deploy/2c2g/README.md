@@ -151,6 +151,22 @@ sudo -u postgres psql -c "CREATE USER vben WITH PASSWORD '<数据库密码>';"
 sudo -u postgres createdb -O vben vben_admin
 ```
 
+知识库检索依赖 pgvector，迁移里会执行 `CREATE EXTENSION IF NOT EXISTS "vector"`：
+
+```bash
+# Ubuntu 22.04 默认源没有 pgvector；PGDG 源在国内可换 https://mirrors.aliyun.com/postgresql/repos/apt
+echo "deb https://mirrors.aliyun.com/postgresql/repos/apt jammy-pgdg main" \
+  | sudo tee /etc/apt/sources.list.d/pgdg.list
+curl -fsSL https://mirrors.aliyun.com/postgresql/repos/apt/ACCC4CF8.asc \
+  | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/pgdg.gpg
+sudo apt update && sudo apt install -y postgresql-14-pgvector
+
+# 普通库用户没有建扩展权限，先用超级用户建好；迁移里的 IF NOT EXISTS 才是空操作
+sudo -u postgres psql -d vben_admin -c 'CREATE EXTENSION IF NOT EXISTS "vector";'
+```
+
+否则 `KnowledgeBase` 迁移会以 `permission denied to create extension "vector"` 失败，`/opt/vben/current` 切过去后 API 也起不来。
+
 调整参数：
 
 ```bash
@@ -201,8 +217,11 @@ sudo systemctl reload nginx
 listen 80 default_server;
 server_name _;
 root /opt/vben/current/web;
+location ^~ /uploads/ { proxy_pass http://127.0.0.1:5320; }
 location /api { proxy_pass http://127.0.0.1:5320; }
 ```
+
+`/uploads/` 必须用 `^~` 前缀转发到 API，不能 alias 到磁盘：文件出口要按 token 与知识库 ACL 鉴权，而下面的静态后缀正则会把 `.png` 直接命中并返回 404。
 
 不需要改域名，也不需要证书。以后要上 HTTPS，再把证书和 443 配置补到同一个 server 块。
 
