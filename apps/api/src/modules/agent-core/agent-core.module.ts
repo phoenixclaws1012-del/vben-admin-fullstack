@@ -10,6 +10,7 @@ import { AgentChatController } from './chat/chat.controller';
 import { AgentChatService } from './chat/chat.service';
 import { AgentStreamHub } from './chat/stream-hub';
 import { AgentConfigController } from './config.controller';
+import { AgentQueryRewriterService } from './context/query-rewriter.service';
 import { AgentSummarizerService } from './context/summarizer.service';
 import { AgentArtifactEntity } from './entities/agent-artifact.entity';
 import { AgentDefinitionEntity } from './entities/agent-definition.entity';
@@ -69,6 +70,7 @@ import { AgentTraceService } from './trace/trace.service';
     AgentDefinitionService,
     AgentEvaluationService,
     AgentModelFactory,
+    AgentQueryRewriterService,
     AgentRouterService,
     AgentRuntimeService,
     AgentSessionService,

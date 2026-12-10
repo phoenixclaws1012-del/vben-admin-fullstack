@@ -26,6 +26,7 @@ import { ToolRegistryService } from '../../agent-tools/tool-registry.service';
 import { DataScopeService } from '../../data-scope/data-scope.service';
 import { AgentDefinitionService, canSee } from '../agent-definition.service';
 import { AgentArtifactService } from '../artifact.service';
+import { AgentQueryRewriterService } from '../context/query-rewriter.service';
 import { AgentSummarizerService } from '../context/summarizer.service';
 import { estimateTokens } from '../context/token-estimate';
 import { AgentUserMemoryEntity } from '../entities/agent-user-memory.entity';
@@ -62,6 +63,7 @@ export class AgentChatService {
     private readonly hub: AgentStreamHub,
     private readonly artifacts: AgentArtifactService,
     private readonly summarizer: AgentSummarizerService,
+    private readonly rewriter: AgentQueryRewriterService,
     private readonly dataScope: DataScopeService,
     private readonly metricCatalog: MetricCatalogService,
     private readonly toolRegistry: ToolRegistryService,
@@ -185,7 +187,7 @@ export class AgentChatService {
     sessionId: string;
     stream: ReadableStream<unknown>;
   }> {
-    const question = extractQuestion(dto.messages);
+    let question = extractQuestion(dto.messages);
     let definition: AgentDefinitionEntity;
     let session: AgentSessionEntity;
     let routeInfo: { matchedBy: string; score: number } = {
@@ -253,13 +255,40 @@ export class AgentChatService {
       });
 
       const state = await this.sessions.loadState(session);
-      const scope = await this.dataScope.resolve(user);
       const historyRows = await this.sessions.listMessages(session.id, 50);
       const history = toHistory(historyRows.slice(-HISTORY_MESSAGE_LIMIT));
+      const originalQuestion = question;
+      const rewriteStartedAt = new Date();
+      const rewrite = await this.rewriter.rewrite({
+        definition,
+        history,
+        question,
+        state,
+        summary: session.summary,
+      });
+      question = rewrite.question;
+      await this.trace.recordSpan({
+        endedAt: new Date(),
+        name: 'rewrite',
+        parentId: runId,
+        payload: {
+          changed: rewrite.changed,
+          model: rewrite.modelKey,
+          original: originalQuestion,
+          reason: rewrite.reason,
+          rewritten: question,
+        },
+        runId,
+        startedAt: rewriteStartedAt,
+        type: 'route',
+      });
+
+      const scope = await this.dataScope.resolve(user);
       history.push({ role: 'user', text: question });
 
+      // 落库保留用户原话，改写只用于本轮上下文，避免回放时改写用户输入。
       await this.sessions.appendMessage({
-        parts: [{ text: question, type: 'text' }],
+        parts: [{ text: originalQuestion, type: 'text' }],
         role: 'user',
         sessionId: session.id,
       });
