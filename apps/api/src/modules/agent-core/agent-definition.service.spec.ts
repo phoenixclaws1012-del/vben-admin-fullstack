@@ -9,9 +9,11 @@ describe('agentDefinitionService', () => {
     findOne: jest.Mock;
     maximum: jest.Mock;
     save: jest.Mock;
+    update: jest.Mock;
   };
   let service: AgentDefinitionService;
   let tools: { find: jest.Mock };
+  let evaluations: { evaluate: jest.Mock };
 
   const base = {
     description: '统计问题',
@@ -38,13 +40,24 @@ describe('agentDefinitionService', () => {
       findOne: jest.fn(),
       maximum: jest.fn(),
       save: jest.fn(async (value) => ({ ...value, id: 'def-2' })),
+      update: jest.fn(),
     };
     models = { findOne: jest.fn(async () => ({ key: 'standard-chat' })) };
     tools = { find: jest.fn(async () => []) };
+    evaluations = {
+      evaluate: jest.fn(async () => ({
+        accuracy: 1,
+        applicable: true,
+        failures: [],
+        passed: 5,
+        total: 5,
+      })),
+    };
     service = new AgentDefinitionService(
       repo as never,
       models as never,
       tools as never,
+      evaluations as never,
     );
   });
 
@@ -88,5 +101,41 @@ describe('agentDefinitionService', () => {
         toolKeys: Array.from({ length: 9 }, (_, index) => `tool_${index}`),
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('golden set 未过 85% 时拒绝发布', async () => {
+    repo.findOne.mockResolvedValue({ ...base });
+    evaluations.evaluate.mockResolvedValue({
+      accuracy: 0.5,
+      applicable: true,
+      failures: [
+        {
+          expected: ['new_users'],
+          input: '本月新增用户',
+          passed: false,
+          picked: 'logins',
+        },
+      ],
+      passed: 1,
+      total: 2,
+    });
+
+    await expect(service.publish('def-1')).rejects.toThrow('golden set 未通过');
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  it('没有启用用例时放行发布', async () => {
+    repo.findOne.mockResolvedValue({ ...base });
+    evaluations.evaluate.mockResolvedValue({
+      accuracy: 0,
+      applicable: false,
+      failures: [],
+      passed: 0,
+      total: 0,
+    });
+
+    const result = await service.publish('def-1');
+
+    expect(result.status).toBe('published');
   });
 });

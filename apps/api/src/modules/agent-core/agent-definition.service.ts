@@ -6,7 +6,9 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -14,6 +16,10 @@ import { In, Repository } from 'typeorm';
 import { AgentDefinitionEntity } from './entities/agent-definition.entity';
 import { AgentModelEntity } from './entities/agent-model.entity';
 import { AgentToolEntity } from './entities/agent-tool.entity';
+import {
+  AgentEvaluationService,
+  EVAL_PASS_THRESHOLD,
+} from './eval/agent-evaluation.service';
 
 /**
  * Agent 定义服务。
@@ -23,6 +29,8 @@ import { AgentToolEntity } from './entities/agent-tool.entity';
  */
 @Injectable()
 export class AgentDefinitionService {
+  private readonly logger = new Logger(AgentDefinitionService.name);
+
   constructor(
     @InjectRepository(AgentDefinitionEntity)
     private readonly repo: Repository<AgentDefinitionEntity>,
@@ -30,6 +38,7 @@ export class AgentDefinitionService {
     private readonly models: Repository<AgentModelEntity>,
     @InjectRepository(AgentToolEntity)
     private readonly tools: Repository<AgentToolEntity>,
+    private readonly evaluations: AgentEvaluationService,
   ) {}
 
   /**
@@ -121,6 +130,22 @@ export class AgentDefinitionService {
   async publish(id: string): Promise<AgentDefinitionEntity> {
     const found = await this.repo.findOne({ where: { id } });
     if (!found) throw new NotFoundException('定义不存在');
+
+    const report = await this.evaluations.evaluate(found);
+    if (!report.applicable) {
+      this.logger.warn(
+        `Agent ${found.key} v${found.version} 没有启用的 golden set，跳过发布门槛`,
+      );
+    } else if (report.accuracy < EVAL_PASS_THRESHOLD) {
+      const first = report.failures[0];
+      const detail = first
+        ? `；首个失败：${first.input} → ${first.picked ?? '无'}（期望 ${first.expected.join('/') || '无'}）`
+        : '';
+      throw new UnprocessableEntityException(
+        `golden set 未通过：${report.passed}/${report.total}，通过率 ${(report.accuracy * 100).toFixed(1)}%${detail}`,
+      );
+    }
+
     await this.repo.update({ key: found.key }, { status: 'draft' });
     found.status = 'published';
     return this.repo.save(found);

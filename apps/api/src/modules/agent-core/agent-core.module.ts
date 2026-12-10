@@ -23,6 +23,7 @@ import { AgentSpanEntity } from './entities/agent-span.entity';
 import { AgentToolEntity } from './entities/agent-tool.entity';
 import { AgentUserMemoryEntity } from './entities/agent-user-memory.entity';
 import { MetricDefinitionEntity } from './entities/metric-definition.entity';
+import { AgentEvaluationService } from './eval/agent-evaluation.service';
 import { AgentRouterService } from './router/agent-router.service';
 import { AgentRuntimeService } from './runtime/agent-runtime.service';
 import { AgentModelFactory } from './runtime/model-factory';
@@ -66,6 +67,7 @@ import { AgentTraceService } from './trace/trace.service';
     AgentChatService,
     AgentConfigService,
     AgentDefinitionService,
+    AgentEvaluationService,
     AgentModelFactory,
     AgentRouterService,
     AgentRuntimeService,

@@ -94,7 +94,7 @@ export class AgentMemoryEval1796643000000 implements MigrationInterface {
          '[{"metric":"new_users","dimension":"dept_id"}]'::jsonb, '["分组"]'::jsonb),
         ('statistics', '上个月的操作次数环比呢', '["operations"]'::jsonb,
          '[{"metric":"operations"}]'::jsonb, '["多轮","环比"]'::jsonb),
-        ('statistics', '公司一共有多少个用户', '["total_users"]'::jsonb,
+        ('statistics', '系统里一共有多少用户数', '["total_users"]'::jsonb,
          '[{"metric":"total_users","unit":"人"}]'::jsonb, '["总数"]'::jsonb)
       ON CONFLICT DO NOTHING
     `);
