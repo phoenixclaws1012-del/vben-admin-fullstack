@@ -1,6 +1,6 @@
 {
   "cases": 25,
-  "generatedAt": "2026-12-10T10:31:35.240Z",
+  "generatedAt": "2026-12-10T10:45:36.640Z",
   "minVectorScore": 0.55,
   "mrr": 1,
   "negativeAccuracy": 1,
@@ -14,7 +14,7 @@
       "negative": false,
       "passed": true,
       "question": "公司年假有几天？",
-      "topDocs": ["员工请假制度", "员工请假制度", "员工请假制度"]
+      "topDocs": ["员工请假制度", "员工请假制度"]
     },
     {
       "hitRank": 1,
@@ -30,12 +30,7 @@
       "negative": false,
       "passed": true,
       "question": "请病假需要什么证明材料？",
-      "topDocs": [
-        "员工请假制度",
-        "新员工入职指引",
-        "员工请假制度",
-        "员工请假制度"
-      ]
+      "topDocs": ["员工请假制度", "新员工入职指引", "员工请假制度"]
     },
     {
       "hitRank": 1,
@@ -68,7 +63,6 @@
       "topDocs": [
         "差旅报销制度",
         "差旅报销制度",
-        "差旅报销制度",
         "采购管理制度",
         "差旅报销制度"
       ]
@@ -95,7 +89,7 @@
       "negative": false,
       "passed": true,
       "question": "多大金额的采购必须公开招标？",
-      "topDocs": ["采购管理制度", "采购管理制度", "采购管理制度"]
+      "topDocs": ["采购管理制度", "采购管理制度"]
     },
     {
       "hitRank": 1,
@@ -228,5 +222,5 @@
   ],
   "aclHiddenHits": 0,
   "aclPassed": true,
-  "aclVisibleHits": 3
+  "aclVisibleHits": 2
 }

@@ -102,8 +102,10 @@ export function chunkText(
 
     const heading = /^(#{1,6})\s+(.+?)\s*#*$/.exec(line);
     if (heading) {
-      // 标题变化时先收掉上一节，避免跨章节重叠
-      if (buffer.length > 0) flush();
+      // 标题变化时先收掉上一节，避免跨章节重叠。
+      // 但上一节只有一行标题时不要收：H1 紧跟 H2 会切出纯标题的空壳切片，
+      // 这类切片 token 极少却能与任何相关问题擦边命中，白白占用召回名额。
+      if (buffer.length > 0 && !isHeadingOnly(buffer)) flush();
       buffer = [];
       carry = '';
       const level = heading[1]?.length ?? 1;
@@ -149,6 +151,17 @@ export function chunkText(
 
   if (buffer.length > 0) flush();
   return chunks;
+}
+
+/**
+ * 判断缓冲区是否只有标题行、没有正文。
+ *
+ * 用来跳过「H1 紧跟 H2」产生的纯标题块。
+ *
+ * @param buffer 待切分的行
+ */
+function isHeadingOnly(buffer: string[]): boolean {
+  return buffer.length === 1 && /^#{1,6}\s+/.test((buffer[0] ?? '').trim());
 }
 
 /**

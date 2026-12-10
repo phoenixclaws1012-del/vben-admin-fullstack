@@ -46,3 +46,16 @@ describe('knowledgeChunking', () => {
     expect(estimateTokens('')).toBe(0);
   });
 });
+
+it('h1 紧跟 h2 时不切出纯标题块', () => {
+  const chunks = chunkText(
+    '# 服务器运维手册\n\n## 发布窗口\n\n生产环境发布窗口为工作日 20:00 至 23:00。\n\n## 备份策略\n\n数据库每日 02:00 全量备份。',
+    { maxTokens: 200 },
+  );
+  // 不应出现只有标题、没有正文的切片
+  expect(chunks.every((item) => item.content.split('\n').length > 1)).toBe(
+    true,
+  );
+  expect(chunks[0]?.headingPath).toBe('服务器运维手册 > 发布窗口');
+  expect(chunks[0]?.content).toContain('生产环境发布窗口');
+});
