@@ -1,6 +1,9 @@
 import type {
   AgentArtifact,
   AgentDefinition,
+  AgentEvalCase,
+  AgentEvalCaseInput,
+  AgentEvalReport,
   AgentMessage,
   AgentModel,
   AgentModelProvider,
@@ -11,6 +14,8 @@ import type {
   AgentSpan,
   AgentStopResult,
   AgentToolItem,
+  AgentToolReference,
+  AgentToolTrialResult,
   MetricDefinition,
 } from '@vben/contracts';
 import type { Recordable } from '@vben/types';
@@ -344,4 +349,62 @@ export function searchKnowledge(query: string, topK?: number) {
     items: AgentApi.KnowledgeHit[];
     total: number;
   }>('/agent/knowledge/search', { query, topK });
+}
+
+/** 评测用例列表（按 Agent key） */
+export function getEvalCaseList(agentKey: string) {
+  return requestClient.get<{ items: AgentEvalCase[]; total: number }>(
+    '/agent/eval/case/list',
+    { params: { agentKey } },
+  );
+}
+
+/** 新增评测用例 */
+export function createEvalCase(
+  data: AgentEvalCaseInput & { agentKey: string },
+) {
+  return requestClient.post<AgentEvalCase>('/agent/eval/case', data);
+}
+
+/** 更新评测用例 */
+export function updateEvalCase(id: string, data: AgentEvalCaseInput) {
+  return requestClient.put<AgentEvalCase>(`/agent/eval/case/${id}`, data);
+}
+
+/** 删除评测用例 */
+export function deleteEvalCase(id: string) {
+  return requestClient.delete<{ id: string }>(`/agent/eval/case/${id}`);
+}
+
+/** 对指定定义立即跑一次评测，不改发布状态 */
+export function runEval(definitionId: string) {
+  return requestClient.post<AgentEvalReport>('/agent/eval/run', {
+    definitionId,
+  });
+}
+
+/** 删除单个定义版本（已发布版本会被后端拒绝） */
+export function deleteDefinition(id: string) {
+  return requestClient.delete<{ id: string }>(`/agent/definition/${id}`);
+}
+
+/** 下线：把该 key 的已发布版本转回草稿 */
+export function unpublishDefinition(id: string) {
+  return requestClient.post<AgentDefinition>(
+    `/agent/definition/${id}/unpublish`,
+  );
+}
+
+/** 工具被哪些 Agent 引用 */
+export function getToolReferences(id: string) {
+  return requestClient.get<{ items: AgentToolReference[] }>(
+    `/agent/tool/${id}/references`,
+  );
+}
+
+/** 工具试运行（只允许只读工具） */
+export function trialRunTool(id: string, input: Record<string, unknown>) {
+  return requestClient.post<AgentToolTrialResult>(`/agent/tool/${id}/trial`, {
+    input,
+  });
 }

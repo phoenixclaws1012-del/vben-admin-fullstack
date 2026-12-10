@@ -454,3 +454,87 @@ export interface AgentStopResult {
   /** 是否已停止 */
   stopped: boolean;
 }
+
+/** 评测用例（golden set 的库内副本） */
+export interface AgentEvalCase {
+  /** 主键 */
+  id: string;
+  /** 所属 Agent key */
+  agentKey: string;
+  /** 问题 */
+  input: string;
+  /** 期望命中的指标 key，已去重 */
+  expected: string[];
+  /** 是否参与评测 */
+  enabled: boolean;
+  /** 标签 */
+  tags: string[];
+  /** 创建时间 */
+  createTime: string;
+}
+
+/** 评测用例写入体 */
+export interface AgentEvalCaseInput {
+  /** 所属 Agent key，仅新增时传 */
+  agentKey?: string;
+  /** 问题 */
+  input: string;
+  /** 期望命中的指标 key，写入前会去重 */
+  expected: string[];
+  /** 是否参与评测，默认 true */
+  enabled?: boolean;
+  /** 标签 */
+  tags?: string[];
+}
+
+/** 单条评测明细 */
+export interface AgentEvalCaseResult {
+  /** 用例输入 */
+  input: string;
+  /** 是否通过 */
+  passed: boolean;
+  /** 实际选中的指标 */
+  picked: null | string;
+  /** 期望指标 */
+  expected: string[];
+}
+
+/** 一次评测的报告，与发布门槛共用同一份结构 */
+export interface AgentEvalReport {
+  /** 是否有可执行的启用用例 */
+  applicable: boolean;
+  /** 通过率（0-1） */
+  accuracy: number;
+  /** 通过数 */
+  passed: number;
+  /** 总数 */
+  total: number;
+  /** 失败明细，最多 20 条 */
+  failures: AgentEvalCaseResult[];
+}
+
+/** 工具被引用情况 */
+export interface AgentToolReference {
+  /** 定义主键 */
+  id: string;
+  /** Agent key */
+  key: string;
+  /** Agent 名称 */
+  name: string;
+  /** 版本号 */
+  version: number;
+  /** 草稿 / 已发布 */
+  status: AgentStatus;
+}
+
+/** 工具试运行结果 */
+export interface AgentToolTrialResult {
+  /** 是否真的执行了工具；false 表示仅做了入参校验或依赖运行时上下文无法执行 */
+  executed: boolean;
+  /** 耗时（毫秒） */
+  durationMs: number;
+  /** 工具返回结构，executed 为 false 时为空 */
+  result?: unknown;
+  /** 稳定错误文案，不含堆栈 */
+  error: null | string;
+}
