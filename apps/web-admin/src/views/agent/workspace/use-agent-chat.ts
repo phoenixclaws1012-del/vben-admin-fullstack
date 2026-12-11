@@ -133,19 +133,24 @@ export function useAgentChat() {
     await chat.sendMessage({ text: content });
 
     // 本地乐观用户消息立即挂上附件 part，发送后即可看到 chip；
+    // 不可变替换消息数组以触发响应式（SDK 消息元素不是响应式代理，直接改属性不更新视图）。
     // 出站请求的附件挂接仍由 prepareSendMessagesRequest 完成，后端据此解析并落库附件名。
+    const attachmentParts = attachments.map((attachment) => ({
+      data: attachment,
+      type: 'attachment',
+    }));
     const list = chat.messages.value;
-    const last = list[list.length - 1];
-    if (last && last.role === 'user') {
-      const existing = Array.isArray(last.parts) ? last.parts : [];
-      last.parts = [
-        ...existing,
-        ...attachments.map((attachment) => ({
-          data: attachment,
-          type: 'attachment',
-        })),
-      ] as typeof last.parts;
-    }
+    const lastIndex = list.length - 1;
+    chat.messages.value = list.map((message, index) => {
+      if (message.role !== 'user' || index !== lastIndex) return message;
+      return {
+        ...message,
+        parts: [
+          ...(Array.isArray(message.parts) ? message.parts : []),
+          ...attachmentParts,
+        ],
+      };
+    }) as unknown as AgentUIMessage[];
     pendingAttachments.value = [];
   }
 
