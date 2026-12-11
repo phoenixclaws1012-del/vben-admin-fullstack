@@ -188,7 +188,7 @@ async function copyText() {
 <template>
   <div
     class="message-row flex gap-3 px-4 py-3"
-    :class="isUser ? 'flex-row-reverse' : ''"
+    :class="isUser ? 'justify-end' : ''"
   >
     <VbenAvatar
       v-if="!isUser"
