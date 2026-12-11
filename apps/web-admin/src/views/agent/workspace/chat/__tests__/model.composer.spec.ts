@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canSend,
   COMPOSER_MAX_BYTES,
+  extensionOf,
   isAllowedExt,
   isOversize,
   validateFile,
@@ -68,5 +69,44 @@ describe('输入框文件约束', () => {
     expect(validateFile({ name: 'kb-format.docx', size: 1047 })).toMatchObject({
       ok: true,
     });
+  });
+});
+
+describe('附件与校验边界', () => {
+  it('文本与附件同时具备时可发送', () => {
+    expect(canSend({ attachments: att, busy: false, text: '归纳材料' })).toBe(
+      true,
+    );
+  });
+
+  it('大写扩展名归一后允许通过', () => {
+    expect(extensionOf('资料.PDF')).toBe('pdf');
+    expect(isAllowedExt('PDF'.toLowerCase())).toBe(true);
+  });
+
+  it('无扩展名文件被拦截', () => {
+    expect(validateFile({ name: 'readme', size: 10 })).toMatchObject({
+      ok: false,
+    });
+  });
+
+  it('图片扩展名允许通过', () => {
+    expect(isAllowedExt('png')).toBe(true);
+    expect(isAllowedExt('jpeg')).toBe(true);
+  });
+
+  it('超限文件返回带文件名的可读原因', () => {
+    const result = validateFile({
+      name: '大文件.pdf',
+      size: COMPOSER_MAX_BYTES + 1,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain('大文件.pdf');
+  });
+
+  it('校验通过时不带错误原因', () => {
+    const result = validateFile({ name: '说明.txt', size: 100 });
+    expect(result.ok).toBe(true);
+    expect(result.reason).toBeUndefined();
   });
 });

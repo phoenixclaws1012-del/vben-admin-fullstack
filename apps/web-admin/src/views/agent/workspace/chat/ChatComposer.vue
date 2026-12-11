@@ -3,7 +3,7 @@ import type { AgentAttachmentMeta } from '#/api/agent';
 
 import { computed, ref } from 'vue';
 
-import { ArrowUp, Link2, Square } from '@vben/icons';
+import { ArrowUp, Plus, Square } from '@vben/icons';
 
 import { TextArea, Tooltip } from 'antdv-next';
 
@@ -14,11 +14,17 @@ import ChatAttachmentChip from './ChatAttachmentChip.vue';
 import { canSend, COMPOSER_ALLOWED_EXTS, validateFile } from './model';
 
 /**
- * 高输入区：附件、停止 / 发送、字数、快捷键。
- * Enter 发送、Shift+Enter 换行；生成中把发送换成停止。
- * 支持粘贴 / 拖拽图片与文档；附件在发送前即以下拉 chip 展示，发送后随乐观消息呈现。
+ * 豆包式输入卡片：
+ * 大圆角卡片内自上而下为：文本区 → 附件 chip → 工具栏（+ 附件 / Agent 标签 / 字数 + 圆形发送停止）。
+ * 纯展示容器，上传 / 发送状态由上层 composable 持有；Enter 发送、Shift+Enter 换行，支持粘贴 / 拖拽。
  */
-const props = defineProps<{ busy: boolean }>();
+const props = withDefaults(
+  defineProps<{
+    agentName?: string;
+    busy: boolean;
+  }>(),
+  { agentName: '' },
+);
 
 const emit = defineEmits<{
   send: [text: string, attachments: AgentAttachmentMeta[]];
@@ -102,32 +108,12 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="border-t border-border bg-card px-4 py-3">
+  <div class="shrink-0 px-4 py-3">
     <div
-      class="composer-input flex items-end gap-2 rounded-2xl border border-border bg-card px-3 py-2 transition-colors focus-within:bg-muted/30"
+      class="composer-card rounded-[24px] border border-border/70 bg-card px-3 pb-2 pt-3 shadow-sm"
       @drop.prevent="onDrop"
       @dragover.prevent
     >
-      <Tooltip title="上传附件（图片 / PDF / DOCX / TXT / MD）">
-        <button
-          class="mb-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          type="button"
-          aria-label="附件"
-          :disabled="busy || uploading"
-          @click="pickFile"
-        >
-          <Link2 class="size-4" />
-        </button>
-      </Tooltip>
-      <input
-        ref="fileInput"
-        class="hidden"
-        type="file"
-        multiple
-        :accept="acceptedTypes"
-        @change="onFileChange"
-      />
-
       <TextArea
         v-model:value="text"
         :auto-size="{ maxRows: 8, minRows: 3 }"
@@ -138,51 +124,86 @@ function onKeydown(event: KeyboardEvent) {
         @paste="onPaste"
       />
 
-      <button
-        v-if="busy"
-        class="mb-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground transition-colors hover:bg-destructive/90"
-        type="button"
-        aria-label="停止生成"
-        @click="emit('stop')"
+      <div
+        v-if="attachments.length > 0"
+        class="mt-2 flex flex-wrap items-center gap-2"
       >
-        <Square class="size-4" />
-      </button>
-      <button
-        v-else
-        class="mb-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
-        type="button"
-        aria-label="发送"
-        :disabled="!ready"
-        @click="submit"
-      >
-        <ArrowUp class="size-4" />
-      </button>
-    </div>
+        <ChatAttachmentChip
+          v-for="attachment in attachments"
+          :key="attachment.id"
+          :meta="attachment"
+          @remove="removeAttachment"
+        />
+      </div>
 
-    <div
-      v-if="attachments.length > 0"
-      class="mt-2 flex flex-wrap items-center gap-2 px-1"
-    >
-      <ChatAttachmentChip
-        v-for="attachment in attachments"
-        :key="attachment.id"
-        :meta="attachment"
-        @remove="removeAttachment"
-      />
-    </div>
+      <div class="flex items-center gap-2 pt-2">
+        <Tooltip title="上传附件（图片 / PDF / DOCX / TXT / MD）">
+          <button
+            class="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            type="button"
+            aria-label="附件"
+            :disabled="busy || uploading"
+            @click="pickFile"
+          >
+            <Plus class="size-4" />
+          </button>
+        </Tooltip>
+        <input
+          ref="fileInput"
+          class="hidden"
+          type="file"
+          multiple
+          :accept="acceptedTypes"
+          @change="onFileChange"
+        />
 
-    <div
-      class="mt-2 flex items-center justify-between px-1 text-xs text-muted-foreground"
-    >
-      <span>Enter 发送 · Shift+Enter 换行</span>
-      <span>{{ text.length }} 字</span>
+        <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+          {{ agentName || 'Agent 工作台' }}
+        </span>
+
+        <span class="shrink-0 text-xs text-muted-foreground">
+          {{ text.length }} 字
+        </span>
+
+        <button
+          v-if="busy"
+          class="flex size-9 shrink-0 items-center justify-center rounded-full bg-destructive text-destructive-foreground transition-colors hover:bg-destructive/90"
+          type="button"
+          aria-label="停止生成"
+          @click="emit('stop')"
+        >
+          <Square class="size-4" />
+        </button>
+        <button
+          v-else
+          class="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+          type="button"
+          aria-label="发送"
+          :disabled="!ready"
+          @click="submit"
+        >
+          <ArrowUp class="size-4" />
+        </button>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* antdv-next TextArea 内部 textarea，内联 min-height 由 auto-size 计算，这里 !important 兜底三行高 */
-.composer-input :deep(textarea) {
+/* 内层 textarea：无边框 / 无 outline / 无 box-shadow，聚焦只保留外层卡片边框，不出现第二圈框 */
+.composer-card :deep(textarea) {
   min-height: 96px !important;
+  resize: none;
+  outline: none !important;
+  background: transparent;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.composer-card :deep(textarea:focus),
+.composer-card :deep(textarea:focus-visible),
+.composer-card :deep(textarea:focus:not(:focus-visible)) {
+  outline: none !important;
+  box-shadow: none !important;
 }
 </style>

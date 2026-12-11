@@ -17,6 +17,7 @@ import { FileListQueryDto } from './dto/file-list-query.dto';
 import { FileStorageService } from './file-storage.service';
 import { extractFileUrls, normalizeFileUrl } from './file-url.util';
 import { FileEntity } from './file.entity';
+import { normalizeUploadName } from './name-encoding.util';
 
 /** 扩展名到 MIME 的映射，未知类型回退为二进制流 */
 const MIME_BY_EXT: Record<string, string> = {
@@ -229,7 +230,7 @@ export class FilesService {
       throw new PayloadTooLargeException(`文件大小不能超过 ${maxSizeMb} MB`);
     }
 
-    const name = this.normalizeName(file.originalname);
+    const name = normalizeUploadName(file.originalname);
     const ext = this.extension(name);
     const allowed = options.allowedExts ?? (await this.allowedExtensions());
     if (!allowed.includes(ext)) {
@@ -298,11 +299,5 @@ export class FilesService {
   private extension(name: string) {
     const index = name.lastIndexOf('.');
     return index > 0 ? name.slice(index + 1).toLowerCase() : '';
-  }
-
-  /** 去掉路径与首尾空白，限制长度 */
-  private normalizeName(name: string) {
-    const base = (name || 'file').split(/[\\/]/).pop()?.trim() || 'file';
-    return base.slice(0, 255);
   }
 }

@@ -130,6 +130,11 @@ function onStop() {
       @prompt="emit('prompt', $event)"
     />
 
-    <ChatComposer :busy="busy" @send="onSend" @stop="onStop" />
+    <ChatComposer
+      :agent-name="agentName"
+      :busy="busy"
+      @send="onSend"
+      @stop="onStop"
+    />
   </section>
 </template>
