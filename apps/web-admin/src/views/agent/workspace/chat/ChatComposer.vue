@@ -104,7 +104,7 @@ function onKeydown(event: KeyboardEvent) {
 <template>
   <div class="border-t border-border bg-card px-4 py-3">
     <div
-      class="flex items-end gap-2 rounded-2xl border border-border bg-card px-3 py-2 transition-colors focus-within:bg-muted/30"
+      class="composer-input flex items-end gap-2 rounded-2xl border border-border bg-card px-3 py-2 transition-colors focus-within:bg-muted/30"
       @drop.prevent="onDrop"
       @dragover.prevent
     >
@@ -132,7 +132,7 @@ function onKeydown(event: KeyboardEvent) {
         v-model:value="text"
         :auto-size="{ maxRows: 8, minRows: 3 }"
         :bordered="false"
-        class="min-w-0 flex-1 bg-transparent min-h-[96px]"
+        class="min-w-0 flex-1 bg-transparent"
         placeholder="问一个业务问题，工作台会自动选择合适的 Agent"
         @keydown="onKeydown"
         @paste="onPaste"
@@ -179,3 +179,10 @@ function onKeydown(event: KeyboardEvent) {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* antdv-next TextArea 内部 textarea，min-height 兜底保证三行高 */
+.composer-input :deep(textarea) {
+  min-height: 96px;
+}
+</style>
