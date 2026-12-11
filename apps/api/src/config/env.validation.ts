@@ -85,8 +85,8 @@ export const envValidationSchema = Joi.object({
 
   /** Agent 模型网关密钥；库内未配置密文时回落到这里 */
   AGENT_MODEL_API_KEY: Joi.string().allow('').default(''),
-  /** Agent 路由用小模型 key */
-  AGENT_ROUTER_MODEL: Joi.string().default('router-mini'),
+  /** Agent 路由用模型 key */
+  AGENT_ROUTER_MODEL: Joi.string().default('standard-chat'),
   /** 统计查询超时（毫秒） */
   AGENT_SQL_TIMEOUT_MS: Joi.number().integer().min(500).default(5000),
   /** 统计查询最多返回行数 */

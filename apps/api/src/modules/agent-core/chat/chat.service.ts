@@ -214,7 +214,7 @@ export class AgentChatService {
       const agents = await this.definitions.listVisible(user);
       const route = await this.router.route({
         agents,
-        modelKey: this.config.get('AGENT_ROUTER_MODEL', 'router-mini'),
+        modelKey: this.config.get('AGENT_ROUTER_MODEL', 'standard-chat'),
         question,
       });
       definition = route.agent;

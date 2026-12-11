@@ -241,14 +241,14 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 - **两个环境前置（已写回 `scripts/deploy/2c2g/README.md`）**：
   - 迁移需要 pgvector。Ubuntu 默认源没有，需从 PGDG 源装 `postgresql-14-pgvector`，并由超级用户预先 `CREATE EXTENSION "vector"`；普通库用户没有建扩展权限，否则 `KnowledgeBase1796646000000` 报 `permission denied to create extension "vector"`。
   - Nginx 需要 `location ^~ /uploads/` 反代到 `127.0.0.1:5320`。上传文件走 API 鉴权出口，静态后缀正则会把 `.png` 直接 404。`scripts/deploy/2c2g/nginx.conf` 已补。
-- **模型配置**：迁移默认 provider 指向 `api.openai.com` 且无 key，上线后改为硅基流动（`https://api.siliconflow.cn/v1`），补 `Qwen/Qwen3-Embedding-0.6B`（`capabilities.embedding=true`），`standard-chat` / `strong-chat` 指向 `zai-org/GLM-5.3-Flash`，`router-mini` 指向 `teleai/xing4.1-preview`。API key 在服务器上用 `CONFIG_ENCRYPTION_KEY` 重新加密后入库。
+- **模型配置（当前线上状态）**：模型库只保留对话模型 `standard-chat`（GLM，硅基流动）与向量模型 `qwen-qwen3-embedding-0.6b`（`Qwen/Qwen3-Embedding-0.6B`，`capabilities.embedding=true`）；供应商只保留 `siliconflow`（`https://api.siliconflow.cn/v1`）。早期 P2 阶段曾配置的 `strong-chat` / `backup-chat` / `router-mini` 与备用 OpenAI 供应商已在后续清理。API key 在服务器上用 `CONFIG_ENCRYPTION_KEY` 重新加密后入库，本文档不记录任何密钥。
 - **验证**：
   - `ss -lntp` 确认 5320 只监听 `127.0.0.1`，`/api/health` 本机与公网均 200；
   - 上传《运维值班手册（线上样例）》，8 秒内 `pending → ready`；检索“发布后多久出现 P0 可以直接回滚”首条命中回滚规则；
   - `/api/agent/chat` SSE 正常，`search_knowledge` 被真实调用，回答带章节出处，usage 4299/264；
   - 公告图片上传 `bizType=notice` 成功，`/uploads/...` 带 token 200、无凭证 401；
   - 首页与 JS 资源 200，SPA 路由回退正常。
-- **遗留**：线上 `admin` 口令与文档默认 `123456` 不一致（未改动，冒烟时临时重置后已还原）；公告示例图片 70B 留在上传目录；`backup` provider 仍指向 OpenAI 且无 key，仅作占位。
+- **遗留**：线上 `admin` 口令与文档默认 `123456` 不一致（未改动，冒烟时临时重置后已还原）；公告示例图片 70B 留在上传目录。早期占位的备用 OpenAI 供应商已在后续清理。
 
 ### 9.8 2026-12-10 Agent 管理页完善上线记录
 

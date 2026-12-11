@@ -161,7 +161,7 @@ export class AgentQueryRewriterService {
     definition: AgentDefinitionEntity,
   ): Promise<null | { key: string; model: ResolvedModel['model'] }> {
     const routerKey = String(
-      this.config.get('AGENT_ROUTER_MODEL', 'router-mini'),
+      this.config.get('AGENT_ROUTER_MODEL', 'standard-chat'),
     ).trim();
     if (routerKey) {
       try {

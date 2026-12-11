@@ -19,8 +19,9 @@ export const STATISTICS_AGENT = {
   systemPrompt: STATISTICS_SYSTEM_PROMPT,
   /** 主模型 */
   model: 'standard-chat',
-  /** 兜底模型 */
-  fallbackModel: 'backup-chat',
+  /** 兜底模型；当前模型库只保留主模型，不再配置兜底 */
+  fallbackModel: null,
+
   /** 工具白名单 */
   tools: [...STATISTICS_TOOL_KEYS],
   /** 路由关键词 */
