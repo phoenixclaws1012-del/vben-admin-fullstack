@@ -1,4 +1,8 @@
-import type { AgentMetricPreviewInput } from '@vben/contracts';
+import type {
+  AgentDefinitionDeleteResult,
+  AgentMetricPreviewInput,
+  AgentModelReference,
+} from '@vben/contracts';
 
 import type { AuthUser } from '../../common/current-user.decorator';
 
@@ -115,6 +119,17 @@ export class AgentConfigController {
     return this.metrics.listAll();
   }
 
+  /** 模型被引用的逐版本明细 */
+  @ApiOperation({ summary: '模型引用明细' })
+  @Get('model/:id/references')
+  @GlobalList()
+  @Permissions('Agent:Model:List')
+  async listModelReferences(
+    @Param('id') id: string,
+  ): Promise<AgentModelReference[]> {
+    return this.configService.listReferences(id);
+  }
+
   /** 模型列表 */
   @ApiOperation({ summary: '模型列表' })
   @Get('model/list')
@@ -161,6 +176,16 @@ export class AgentConfigController {
   async publishDefinition(@Param('id') id: string) {
     const published = await this.definitions.publish(id);
     return this.definitions.toDto(published);
+  }
+
+  /** 删除同一 Agent key 的全部版本（已发布版本需先下线） */
+  @ApiOperation({ summary: '删除 Agent 全部版本' })
+  @Delete('definition/:id/versions')
+  @Permissions('Agent:Definition:Edit')
+  async removeAllDefinitionVersions(
+    @Param('id') id: string,
+  ): Promise<AgentDefinitionDeleteResult> {
+    return this.definitions.removeAllVersions(id);
   }
 
   /** 删除指定定义版本（已发布版本需先下线） */

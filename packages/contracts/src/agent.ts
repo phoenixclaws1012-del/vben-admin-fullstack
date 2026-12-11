@@ -186,6 +186,32 @@ export interface AgentDefinition {
   updateTime: string;
 }
 
+/** 删除 Agent 同一 key 全部版本的结果 */
+export interface AgentDefinitionDeleteResult {
+  /** 删除的版本数 */
+  deleted: number;
+  /** Agent key */
+  key: string;
+}
+
+/** 模型被引用的逐版本明细 */
+export interface AgentModelReference {
+  /** 定义主键 */
+  id: string;
+  /** Agent key */
+  key: string;
+  /** Agent 名称 */
+  name: string;
+  /** 版本号 */
+  version: number;
+  /** 草稿 / 已发布 */
+  status: AgentStatus;
+  /** 主模型 key */
+  model: null | string;
+  /** 兜底模型 key */
+  fallbackModel: null | string;
+}
+
 /** 工具注册表条目 */
 export interface AgentToolItem {
   /** 主键 */

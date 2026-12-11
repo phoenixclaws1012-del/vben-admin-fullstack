@@ -1,4 +1,7 @@
-import type { AgentDefinition } from '@vben/contracts';
+import type {
+  AgentDefinition,
+  AgentDefinitionDeleteResult,
+} from '@vben/contracts';
 
 import type { AuthUser } from '../../common/current-user.decorator';
 
@@ -164,8 +167,9 @@ export class AgentDefinitionService {
     if (!found) throw new NotFoundException('定义不存在');
 
     if (found.status === 'published') {
+      const total = await this.repo.count({ where: { key: found.key } });
       throw new UnprocessableEntityException(
-        '已发布版本不能直接删除，请先下线',
+        `v${found.version} 是已发布版本，不能删除；该 key 共有 ${total} 个版本，若要整体删除请使用「删除全部版本」（DELETE /agent/definition/${id}/versions）`,
       );
     }
 
@@ -178,12 +182,54 @@ export class AgentDefinitionService {
     });
     if (running) {
       throw new UnprocessableEntityException(
-        '该版本有运行中的会话，请稍后再删除',
+        `v${found.version} 有运行中的会话，请稍后再删除`,
       );
     }
 
     await this.repo.delete(id);
     return { id };
+  }
+
+  /**
+   * 删除同一 key 的全部版本。
+   *
+   * 守卫顺序：存在性 → 已发布版本 → 运行中会话占用；任一不通过都不删除。
+   * 从属数据（评测用例等）与单版本删除保持一致，不额外级联清理。
+   *
+   * @param id 该 key 下任一版本的主键
+   */
+  async removeAllVersions(id: string): Promise<AgentDefinitionDeleteResult> {
+    const found = await this.repo.findOne({ where: { id } });
+    if (!found) throw new NotFoundException('定义不存在');
+
+    const versions = await this.repo.find({
+      order: { version: 'ASC' },
+      where: { key: found.key },
+    });
+
+    const published = versions.filter((item) => item.status === 'published');
+    if (published.length > 0) {
+      const labels = published.map((item) => `v${item.version}`).join('、');
+      throw new UnprocessableEntityException(
+        `Agent ${found.key} 还有已发布版本 ${labels}，请先下线后再删除全部版本`,
+      );
+    }
+
+    const runningRuns = await this.runs.find({
+      where: { agentKey: found.key, status: 'running' },
+    });
+    const occupiedVersions = [
+      ...new Set(runningRuns.map((run) => run.agentVersion)),
+    ].toSorted((a, b) => a - b);
+    if (occupiedVersions.length > 0) {
+      const labels = occupiedVersions.map((v) => `v${v}`).join('、');
+      throw new UnprocessableEntityException(
+        `以下版本有运行中的会话，请稍后再删除：${labels}`,
+      );
+    }
+
+    await this.repo.delete({ key: found.key });
+    return { deleted: versions.length, key: found.key };
   }
 
   /**

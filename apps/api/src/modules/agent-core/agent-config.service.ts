@@ -1,6 +1,8 @@
 import type {
   AgentModel,
   AgentModelProvider,
+  AgentModelReference,
+  AgentStatus,
   AgentToolItem,
 } from '@vben/contracts';
 
@@ -139,7 +141,7 @@ export class AgentConfigService {
   /**
    * 物理删除模型。
    *
-   * 被任意 Agent（草稿或已发布）的主模型或兜底模型引用时拒绝删除；
+   * 被任意 Agent 版本（草稿或已发布）的主模型或兜底模型引用时拒绝删除；
    * 供应商不随模型删除。
    *
    * @param id 模型主键
@@ -148,20 +150,49 @@ export class AgentConfigService {
     const model = await this.models.findOne({ where: { id } });
     if (!model) throw new NotFoundException('模型不存在');
 
-    const defs = await this.definitions
-      .createQueryBuilder('d')
-      .where('d.model = :key OR d.fallbackModel = :key', { key: model.key })
-      .getMany();
-    const agents = [...new Set(defs.map((def) => def.key))].toSorted();
-    if (agents.length > 0) {
+    const references = await this.listModelReferences(model.key);
+    if (references.length > 0) {
+      const labels = references
+        .map(
+          (ref) =>
+            `${ref.key} v${ref.version}（${ref.status === 'published' ? '已发布' : '草稿'}）`,
+        )
+        .join('、');
       throw new UnprocessableEntityException({
-        message: `该模型被以下 Agent 引用：${agents.join('、')}，请先解除引用后再删除`,
-        details: { agents },
+        message: `该模型被以下 Agent 版本引用：${labels}，请先解除引用或删除对应版本后再删除`,
+        details: { agents: references },
       });
     }
 
     await this.models.delete(id);
     return id;
+  }
+
+  /**
+   * 引用某模型的定义逐版本明细，按 key、version 升序。
+   *
+   * 引用明细接口与删除拦截共用本方法，避免两套查询逻辑漂移。
+   *
+   * @param modelKey 模型 key
+   */
+  async listModelReferences(modelKey: string): Promise<AgentModelReference[]> {
+    const rows = await this.definitions
+      .createQueryBuilder('d')
+      .where('d.model = :key OR d.fallbackModel = :key', {
+        key: modelKey,
+      })
+      .orderBy('d.key', 'ASC')
+      .addOrderBy('d.version', 'ASC')
+      .getMany();
+    return rows.map((row) => ({
+      fallbackModel: row.fallbackModel,
+      id: row.id,
+      key: row.key,
+      model: row.model,
+      name: row.name,
+      status: row.status as AgentStatus,
+      version: row.version,
+    }));
   }
 
   /** 模型列表 */
@@ -202,6 +233,17 @@ export class AgentConfigService {
       name: row.name,
       timeoutMs: row.timeoutMs,
     }));
+  }
+
+  /**
+   * 模型被引用的逐版本明细；模型不存在抛 404，无引用返回空数组。
+   *
+   * @param id 模型主键
+   */
+  async listReferences(id: string): Promise<AgentModelReference[]> {
+    const model = await this.models.findOne({ where: { id } });
+    if (!model) throw new NotFoundException('模型不存在');
+    return this.listModelReferences(model.key);
   }
 
   /** 工具列表 */

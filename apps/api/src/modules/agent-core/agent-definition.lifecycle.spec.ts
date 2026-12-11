@@ -12,14 +12,16 @@ import { AgentConfigController } from './config.controller';
 describe('agentDefinitionService 生命周期：删除与下线', () => {
   let models: { findOne: jest.Mock };
   let repo: {
+    count: jest.Mock;
     create: jest.Mock;
     delete: jest.Mock;
+    find: jest.Mock;
     findOne: jest.Mock;
     maximum: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
   };
-  let runs: { findOne: jest.Mock };
+  let runs: { find: jest.Mock; findOne: jest.Mock };
   let service: AgentDefinitionService;
   let tools: { find: jest.Mock };
   let evaluations: { evaluate: jest.Mock };
@@ -46,8 +48,10 @@ describe('agentDefinitionService 生命周期：删除与下线', () => {
 
   beforeEach(() => {
     repo = {
+      count: jest.fn(async () => 1),
       create: jest.fn((value) => value),
       delete: jest.fn(),
+      find: jest.fn(async () => []),
       findOne: jest.fn(),
       maximum: jest.fn(),
       save: jest.fn(async (value) => ({ ...value })),
@@ -56,7 +60,7 @@ describe('agentDefinitionService 生命周期：删除与下线', () => {
     models = { findOne: jest.fn(async () => ({ key: 'standard-chat' })) };
     tools = { find: jest.fn(async () => []) };
     evaluations = { evaluate: jest.fn() };
-    runs = { findOne: jest.fn() };
+    runs = { find: jest.fn(async () => []), findOne: jest.fn() };
     service = new AgentDefinitionService(
       repo as never,
       models as never,
@@ -73,7 +77,8 @@ describe('agentDefinitionService 生命周期：删除与下线', () => {
       const error = await service.remove('def-1').catch((error_) => error_);
 
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect(error.message).toContain('已发布版本不能直接删除，请先下线');
+      expect(error.message).toContain('v2 是已发布版本');
+      expect(error.message).toContain('删除全部版本');
       expect(repo.delete).not.toHaveBeenCalled();
       expect(runs.findOne).not.toHaveBeenCalled();
     });
@@ -85,7 +90,7 @@ describe('agentDefinitionService 生命周期：删除与下线', () => {
       const error = await service.remove('def-1').catch((error_) => error_);
 
       expect(error).toBeInstanceOf(UnprocessableEntityException);
-      expect(error.message).toContain('该版本有运行中的会话，请稍后再删除');
+      expect(error.message).toContain('v2 有运行中的会话');
       expect(repo.delete).not.toHaveBeenCalled();
     });
 
