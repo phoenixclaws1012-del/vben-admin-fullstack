@@ -29,5 +29,8 @@
     "reindex": "重建索引",
     "delete": "删除文档",
     "search": "检索知识库"
+  },
+  "audit": {
+    "title": "变更记录"
   }
 }

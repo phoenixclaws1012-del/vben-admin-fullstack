@@ -128,6 +128,31 @@ export namespace AgentApi {
     pageSize?: number;
     status?: string;
   };
+  /** Agent 变更记录（审计行）：before/after 为字段级 diff，已在后端脱敏 */
+  export type AuditLog = {
+    action: string;
+    actorId: null | string;
+    actorName: null | string;
+    after: Record<string, unknown>;
+    before: Record<string, unknown>;
+    createdAt: string;
+    id: string;
+    ip: null | string;
+    requestId: null | string;
+    resourceId: null | string;
+    resourceKey: null | string;
+    resourceType: string;
+  };
+  export type AuditLogListParams = {
+    action?: string;
+    actorId?: string;
+    endTime?: string;
+    page?: number;
+    pageSize?: number;
+    resourceKey?: string;
+    resourceType?: string;
+    startTime?: string;
+  };
 }
 
 /** 定义列表（含所有版本） */
@@ -473,5 +498,13 @@ export function previewMetric(id: string, input: AgentMetricPreviewInput) {
   return requestClient.post<AgentMetricPreviewResult>(
     `/agent/metric/${id}/test`,
     input,
+  );
+}
+
+/** Agent 变更记录列表（只读审计），按创建时间倒序 */
+export function getAuditLogList(params: AgentApi.AuditLogListParams) {
+  return requestClient.get<{ items: AgentApi.AuditLog[]; total: number }>(
+    '/agent/audit/list',
+    { params },
   );
 }

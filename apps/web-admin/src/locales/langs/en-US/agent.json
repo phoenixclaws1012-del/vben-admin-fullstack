@@ -29,5 +29,8 @@
     "reindex": "Reindex",
     "delete": "Delete document",
     "search": "Search knowledge"
+  },
+  "audit": {
+    "title": "Audit Log"
   }
 }

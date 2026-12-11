@@ -29,5 +29,8 @@
     "reindex": "重建索引",
     "delete": "刪除文件",
     "search": "檢索知識庫"
+  },
+  "audit": {
+    "title": "變更記錄"
   }
 }
