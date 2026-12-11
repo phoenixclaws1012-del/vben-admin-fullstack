@@ -1,3 +1,5 @@
+import type { Request } from 'express';
+
 import type { AgentEvalCase } from '@vben/contracts';
 
 import {
@@ -10,11 +12,13 @@ import {
   Post,
   Put,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { GlobalList, Permissions } from '../../common/decorators';
+import { buildAuditContext } from '../audit/audit-context';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { AgentDefinitionService } from './agent-definition.service';
 import {
@@ -47,14 +51,20 @@ export class AgentEvalController {
   @ApiOperation({ summary: '新增评测用例' })
   @Permissions('Agent:Definition:Edit')
   @Post('eval/case')
-  async createCase(@Body() body: CreateAgentEvalCaseDto) {
-    const saved = await this.evaluations.createCase({
-      agentKey: body.agentKey,
-      enabled: body.enabled,
-      expected: body.expected,
-      input: body.input,
-      tags: body.tags,
-    });
+  async createCase(
+    @Body() body: CreateAgentEvalCaseDto,
+    @Req() request: Request,
+  ) {
+    const saved = await this.evaluations.createCase(
+      {
+        agentKey: body.agentKey,
+        enabled: body.enabled,
+        expected: body.expected,
+        input: body.input,
+        tags: body.tags,
+      },
+      buildAuditContext(request),
+    );
     return this.toDto(saved);
   }
 
@@ -72,8 +82,8 @@ export class AgentEvalController {
   @ApiOperation({ summary: '删除评测用例' })
   @Delete('eval/case/:id')
   @Permissions('Agent:Definition:Edit')
-  async removeCase(@Param('id') id: string) {
-    return this.evaluations.removeCase(id);
+  async removeCase(@Param('id') id: string, @Req() request: Request) {
+    return this.evaluations.removeCase(id, buildAuditContext(request));
   }
 
   /** 立即评测：只跑一次 evaluate()，不修改定义状态 */
@@ -93,13 +103,18 @@ export class AgentEvalController {
   async updateCase(
     @Param('id') id: string,
     @Body() body: UpdateAgentEvalCaseDto,
+    @Req() request: Request,
   ) {
-    const saved = await this.evaluations.updateCase(id, {
-      enabled: body.enabled,
-      expected: body.expected,
-      input: body.input,
-      tags: body.tags,
-    });
+    const saved = await this.evaluations.updateCase(
+      id,
+      {
+        enabled: body.enabled,
+        expected: body.expected,
+        input: body.input,
+        tags: body.tags,
+      },
+      buildAuditContext(request),
+    );
     return this.toDto(saved);
   }
 

@@ -1,8 +1,13 @@
+import type { AuditContext } from '../audit/audit-context';
+
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../audit/audit-actions';
+import { EMPTY_AUDIT_CONTEXT } from '../audit/audit-context';
+import { AgentAuditService } from '../audit/audit.service';
 import { MetricValidationService } from './metric-validation.service';
 
 /** 候选指标 */
@@ -25,6 +30,7 @@ export class MetricCatalogService {
     @InjectRepository(MetricDefinitionEntity)
     private readonly repo: Repository<MetricDefinitionEntity>,
     private readonly validation: MetricValidationService,
+    private readonly audit?: AgentAuditService,
   ) {}
 
   /**
@@ -53,8 +59,19 @@ export class MetricCatalogService {
    *
    * @param id 主键
    */
-  async remove(id: string): Promise<void> {
+  async remove(id: string, auditContext?: AuditContext): Promise<void> {
+    const found = await this.repo.findOne({ where: { id } });
+    if (!found) return;
     await this.repo.delete(id);
+    await this.audit?.record({
+      action: AUDIT_ACTION.MetricDelete,
+      before: metricSnapshot(found),
+      after: {},
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: found.id,
+      resourceKey: found.key,
+      resourceType: AUDIT_RESOURCE.Metric,
+    });
   }
 
   /**
@@ -90,15 +107,37 @@ export class MetricCatalogService {
    */
   async upsert(
     input: Partial<MetricDefinitionEntity> & { key: string },
+    auditContext?: AuditContext,
   ): Promise<MetricDefinitionEntity> {
     // 保存期校验：白名单 + 库内表/列存在性；不通过直接抛 422，不落库
     await this.validation.validate(input);
     const existing = await this.repo.findOne({ where: { key: input.key } });
+    let saved: MetricDefinitionEntity;
     if (existing) {
+      const before = metricSnapshot(existing);
       Object.assign(existing, input);
-      return this.repo.save(existing);
+      saved = await this.repo.save(existing);
+      await this.audit?.record({
+        action: AUDIT_ACTION.MetricUpdate,
+        before,
+        after: metricSnapshot(saved),
+        context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+        resourceId: saved.id,
+        resourceKey: saved.key,
+        resourceType: AUDIT_RESOURCE.Metric,
+      });
+    } else {
+      saved = await this.repo.save(this.repo.create(input));
+      await this.audit?.record({
+        action: AUDIT_ACTION.MetricCreate,
+        after: metricSnapshot(saved),
+        context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+        resourceId: saved.id,
+        resourceKey: saved.key,
+        resourceType: AUDIT_RESOURCE.Metric,
+      });
     }
-    return this.repo.save(this.repo.create(input));
+    return saved;
   }
 }
 
@@ -123,4 +162,20 @@ export function scoreMetric(
   }
   if (question.toLowerCase().includes(metric.key)) score += 1;
   return score;
+}
+
+/** 指标快照：供审计 before/after 记录使用 */
+function metricSnapshot(row: MetricDefinitionEntity): Record<string, unknown> {
+  return {
+    dimensions: row.dimensions ?? [],
+    expression: row.expression,
+    key: row.key,
+    name: row.name,
+    scopeTag: row.scopeTag,
+    sourceTable: row.sourceTable,
+    status: row.status,
+    synonyms: row.synonyms ?? [],
+    timeField: row.timeField,
+    unit: row.unit,
+  };
 }

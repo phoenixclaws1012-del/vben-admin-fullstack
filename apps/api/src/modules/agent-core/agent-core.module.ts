@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgentToolsModule } from '../agent-tools/agent-tools.module';
 import { ToolReferenceService } from '../agent-tools/tool-reference.service';
 import { ToolTrialService } from '../agent-tools/tool-trial.service';
+import { AuditModule } from '../audit/audit.module';
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { AgentConfigService } from './agent-config.service';
 import { AgentDefinitionService } from './agent-definition.service';
@@ -56,6 +57,7 @@ import { AgentTraceService } from './trace/trace.service';
   ],
   exports: [AgentArtifactService, AgentDefinitionService, AgentTraceService],
   imports: [
+    AuditModule,
     AgentToolsModule,
     DataScopeModule,
     TypeOrmModule.forFeature([

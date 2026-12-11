@@ -6,6 +6,8 @@ import type {
   AgentToolItem,
 } from '@vben/contracts';
 
+import type { AuditContext } from '../audit/audit-context';
+
 import {
   BadRequestException,
   ConflictException,
@@ -16,6 +18,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../audit/audit-actions';
+import { EMPTY_AUDIT_CONTEXT } from '../audit/audit-context';
+import { AgentAuditService } from '../audit/audit.service';
 import { encryptSecret } from '../config/config-crypto.util';
 import { AgentDefinitionEntity } from './entities/agent-definition.entity';
 import { AgentModelProviderEntity } from './entities/agent-model-provider.entity';
@@ -56,6 +61,7 @@ export class AgentConfigService {
     private readonly providers: Repository<AgentModelProviderEntity>,
     @InjectRepository(AgentDefinitionEntity)
     private readonly definitions: Repository<AgentDefinitionEntity>,
+    private readonly audit?: AgentAuditService,
   ) {}
 
   /**
@@ -63,18 +69,21 @@ export class AgentConfigService {
    *
    * @param input 模型配置
    */
-  async createModel(input: {
-    capabilities?: Record<string, boolean>;
-    contextWindow?: number;
-    key?: string;
-    maxOutput?: number;
-    modelId: string;
-    priceCachedIn?: number;
-    priceIn?: number;
-    priceOut?: number;
-    providerId: string;
-    status?: number;
-  }): Promise<string> {
+  async createModel(
+    input: {
+      capabilities?: Record<string, boolean>;
+      contextWindow?: number;
+      key?: string;
+      maxOutput?: number;
+      modelId: string;
+      priceCachedIn?: number;
+      priceIn?: number;
+      priceOut?: number;
+      providerId: string;
+      status?: number;
+    },
+    auditContext?: AuditContext,
+  ): Promise<string> {
     const baseKey =
       input.key?.trim().toLowerCase() || toModelKey(input.modelId);
     const normalizedKey = baseKey || 'model';
@@ -102,6 +111,14 @@ export class AgentConfigService {
         status: input.status ?? 1,
       }),
     );
+    await this.audit?.record({
+      action: AUDIT_ACTION.ModelCreate,
+      after: modelSnapshot(saved),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: saved.id,
+      resourceKey: saved.key,
+      resourceType: AUDIT_RESOURCE.Model,
+    });
     return saved.id;
   }
 
@@ -110,15 +127,18 @@ export class AgentConfigService {
    *
    * @param input 供应商配置，apiKey 明文现加密
    */
-  async createProvider(input: {
-    apiKey?: string;
-    baseUrl: string;
-    code: string;
-    enabled?: boolean;
-    maxRetries?: number;
-    name: string;
-    timeoutMs?: number;
-  }): Promise<string> {
+  async createProvider(
+    input: {
+      apiKey?: string;
+      baseUrl: string;
+      code: string;
+      enabled?: boolean;
+      maxRetries?: number;
+      name: string;
+      timeoutMs?: number;
+    },
+    auditContext?: AuditContext,
+  ): Promise<string> {
     const code = input.code.trim().toLowerCase();
     const exists = await this.providers.findOne({ where: { code } });
     if (exists) throw new ConflictException(`供应商 ${code} 已存在`);
@@ -135,6 +155,14 @@ export class AgentConfigService {
         timeoutMs: input.timeoutMs ?? 20_000,
       }),
     );
+    await this.audit?.record({
+      action: AUDIT_ACTION.ProviderCreate,
+      after: providerSnapshot(saved),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: saved.id,
+      resourceKey: saved.code,
+      resourceType: AUDIT_RESOURCE.Provider,
+    });
     return saved.id;
   }
 
@@ -146,7 +174,7 @@ export class AgentConfigService {
    *
    * @param id 模型主键
    */
-  async deleteModel(id: string): Promise<string> {
+  async deleteModel(id: string, auditContext?: AuditContext): Promise<string> {
     const model = await this.models.findOne({ where: { id } });
     if (!model) throw new NotFoundException('模型不存在');
 
@@ -165,6 +193,15 @@ export class AgentConfigService {
     }
 
     await this.models.delete(id);
+    await this.audit?.record({
+      action: AUDIT_ACTION.ModelDelete,
+      before: modelSnapshot(model),
+      after: {},
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: model.id,
+      resourceKey: model.key,
+      resourceType: AUDIT_RESOURCE.Model,
+    });
     return id;
   }
 
@@ -284,7 +321,10 @@ export class AgentConfigService {
         | 'status'
       >
     >,
+    auditContext?: AuditContext,
   ): Promise<void> {
+    const existing = await this.models.findOne({ where: { id } });
+    if (!existing) throw new NotFoundException('模型不存在');
     if (patch.providerId) {
       const provider = await this.providers.findOne({
         where: { id: patch.providerId },
@@ -293,6 +333,15 @@ export class AgentConfigService {
     }
     const result = await this.models.update(id, patch);
     if (!result.affected) throw new NotFoundException('模型不存在');
+    await this.audit?.record({
+      action: AUDIT_ACTION.ModelUpdate,
+      before: modelSnapshot(existing),
+      after: modelSnapshot({ ...existing, ...patch }),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: existing.id,
+      resourceKey: existing.key,
+      resourceType: AUDIT_RESOURCE.Model,
+    });
   }
 
   /**
@@ -311,7 +360,10 @@ export class AgentConfigService {
       name?: string;
       timeoutMs?: number;
     },
+    auditContext?: AuditContext,
   ): Promise<void> {
+    const existing = await this.providers.findOne({ where: { id } });
+    if (!existing) throw new NotFoundException('供应商不存在');
     const update: Partial<AgentModelProviderEntity> = {};
     if (patch.name !== undefined) update.name = patch.name.trim();
     if (patch.baseUrl !== undefined) {
@@ -326,6 +378,15 @@ export class AgentConfigService {
     if (Object.keys(update).length === 0) return;
     const result = await this.providers.update(id, update);
     if (!result.affected) throw new NotFoundException('供应商不存在');
+    await this.audit?.record({
+      action: AUDIT_ACTION.ProviderUpdate,
+      before: providerSnapshot(existing),
+      after: providerSnapshot({ ...existing, ...update }),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: existing.id,
+      resourceKey: existing.code,
+      resourceType: AUDIT_RESOURCE.Provider,
+    });
   }
 
   /**
@@ -337,7 +398,59 @@ export class AgentConfigService {
   async updateTool(
     id: string,
     patch: { description?: string; enabled?: boolean },
+    auditContext?: AuditContext,
   ): Promise<void> {
+    const existing = await this.tools.findOne({ where: { id } });
+    if (!existing) return;
     await this.tools.update(id, patch);
+    await this.audit?.record({
+      action: AUDIT_ACTION.ToolUpdate,
+      before: toolSnapshot(existing),
+      after: toolSnapshot({ ...existing, ...patch }),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: existing.id,
+      resourceKey: existing.key,
+      resourceType: AUDIT_RESOURCE.Tool,
+    });
   }
+}
+
+/** 模型快照：供审计 before/after 记录使用，不含任何密钥字段 */
+function modelSnapshot(row: AgentModelEntity): Record<string, unknown> {
+  return {
+    capabilities: row.capabilities ?? {},
+    contextWindow: row.contextWindow,
+    key: row.key,
+    maxOutput: row.maxOutput,
+    modelId: row.modelId,
+    priceCachedIn: Number(row.priceCachedIn ?? 0),
+    priceIn: Number(row.priceIn ?? 0),
+    priceOut: Number(row.priceOut ?? 0),
+    providerId: row.providerId,
+    status: row.status,
+  };
+}
+
+/** 供应商快照：供审计 before/after 记录使用，密钥密文不进入快照 */
+function providerSnapshot(
+  row: AgentModelProviderEntity,
+): Record<string, unknown> {
+  return {
+    baseUrl: row.baseUrl,
+    code: row.code,
+    enabled: row.enabled,
+    maxRetries: row.maxRetries,
+    name: row.name,
+    timeoutMs: row.timeoutMs,
+  };
+}
+
+/** 工具快照：供审计 before/after 记录使用 */
+function toolSnapshot(row: AgentToolEntity): Record<string, unknown> {
+  return {
+    description: row.description,
+    enabled: row.enabled,
+    key: row.key,
+    name: row.name,
+  };
 }

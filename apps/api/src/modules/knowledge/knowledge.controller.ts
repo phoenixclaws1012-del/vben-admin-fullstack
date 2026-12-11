@@ -1,4 +1,4 @@
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 
 import type { AuthUser } from '../../common/current-user.decorator';
 
@@ -10,6 +10,7 @@ import {
   Param,
   Post,
   Query,
+  Req,
   Res,
   UploadedFile,
   UseGuards,
@@ -27,6 +28,7 @@ import { memoryStorage } from 'multer';
 
 import { CurrentUser } from '../../common/current-user.decorator';
 import { Permissions, ScopedList, SkipWrap } from '../../common/decorators';
+import { buildAuditContext } from '../audit/audit-context';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import {
   KnowledgeListQueryDto,
@@ -96,8 +98,12 @@ export class KnowledgeController {
   @ApiOperation({ summary: '重建知识库文档' })
   @Permissions('Agent:Knowledge:Reindex')
   @Post(':id/reindex')
-  async reindex(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.knowledge.reindex(id, user);
+  async reindex(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.knowledge.reindex(id, user, buildAuditContext(request));
   }
 
   /**
@@ -106,8 +112,12 @@ export class KnowledgeController {
   @ApiOperation({ summary: '删除知识库文档' })
   @Delete(':id')
   @Permissions('Agent:Knowledge:Delete')
-  async remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.knowledge.remove(id, user);
+  async remove(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Req() request: Request,
+  ) {
+    return this.knowledge.remove(id, user, buildAuditContext(request));
   }
 
   /**
@@ -189,7 +199,8 @@ export class KnowledgeController {
     @UploadedFile() file: Express.Multer.File,
     @Body() body: UploadKnowledgeDto,
     @CurrentUser() user: AuthUser,
+    @Req() request: Request,
   ) {
-    return this.knowledge.upload(file, user, body);
+    return this.knowledge.upload(file, user, body, buildAuditContext(request));
   }
 }

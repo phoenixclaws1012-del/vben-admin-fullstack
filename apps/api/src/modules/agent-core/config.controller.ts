@@ -1,3 +1,5 @@
+import type { Request } from 'express';
+
 import type {
   AgentDefinitionDeleteResult,
   AgentMetricPreviewInput,
@@ -14,6 +16,7 @@ import {
   Param,
   Post,
   Put,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -22,6 +25,7 @@ import { CurrentUser } from '../../common/current-user.decorator';
 import { GlobalList, Permissions } from '../../common/decorators';
 import { MetricCatalogService } from '../agent-tools/metric-catalog.service';
 import { MetricPreviewService } from '../agent-tools/metric-preview.service';
+import { buildAuditContext } from '../audit/audit-context';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { AgentConfigService } from './agent-config.service';
 import { AgentDefinitionService } from './agent-definition.service';
@@ -57,13 +61,19 @@ export class AgentConfigController {
   @ApiOperation({ summary: '新增 Agent 定义' })
   @Permissions('Agent:Definition:Edit')
   @Post('definition')
-  async createDefinition(@Body() body: CreateAgentDefinitionDto) {
+  async createDefinition(
+    @Body() body: CreateAgentDefinitionDto,
+    @Req() request: Request,
+  ) {
     const { tools, ...rest } = body;
-    const created = await this.definitions.create({
-      ...rest,
-      fallbackModel: body.fallbackModel ?? null,
-      toolKeys: tools ?? [],
-    });
+    const created = await this.definitions.create(
+      {
+        ...rest,
+        fallbackModel: body.fallbackModel ?? null,
+        toolKeys: tools ?? [],
+      },
+      buildAuditContext(request),
+    );
     return this.definitions.toDto(created);
   }
 
@@ -71,23 +81,32 @@ export class AgentConfigController {
   @ApiOperation({ summary: '新增指标' })
   @Permissions('Agent:Metric:Create')
   @Post('metric')
-  async createMetric(@Body() body: UpsertMetricDto) {
-    return this.metrics.upsert({
-      ...body,
-      dimensions: body.dimensions ?? [],
-      scopeTag: body.scopeTag ?? 'user',
-      status: body.status ?? 1,
-      synonyms: body.synonyms ?? [],
-      unit: body.unit ?? '',
-    });
+  async createMetric(@Body() body: UpsertMetricDto, @Req() request: Request) {
+    return this.metrics.upsert(
+      {
+        ...body,
+        dimensions: body.dimensions ?? [],
+        scopeTag: body.scopeTag ?? 'user',
+        status: body.status ?? 1,
+        synonyms: body.synonyms ?? [],
+        unit: body.unit ?? '',
+      },
+      buildAuditContext(request),
+    );
   }
 
   /** 新增模型 */
   @ApiOperation({ summary: '新增模型' })
   @Permissions('Agent:Model:Create')
   @Post('model')
-  async createModel(@Body() body: CreateAgentModelDto) {
-    const id = await this.configService.createModel(body);
+  async createModel(
+    @Body() body: CreateAgentModelDto,
+    @Req() request: Request,
+  ) {
+    const id = await this.configService.createModel(
+      body,
+      buildAuditContext(request),
+    );
     return { id };
   }
 
@@ -95,8 +114,14 @@ export class AgentConfigController {
   @ApiOperation({ summary: '新增模型供应商' })
   @Permissions('Agent:Model:Create')
   @Post('model/provider')
-  async createProvider(@Body() body: CreateAgentModelProviderDto) {
-    const id = await this.configService.createProvider(body);
+  async createProvider(
+    @Body() body: CreateAgentModelProviderDto,
+    @Req() request: Request,
+  ) {
+    const id = await this.configService.createProvider(
+      body,
+      buildAuditContext(request),
+    );
     return { id };
   }
 
@@ -165,16 +190,25 @@ export class AgentConfigController {
     @Param('id') id: string,
     @CurrentUser() user: AuthUser,
     @Body() body: AgentMetricPreviewInput,
+    @Req() request: Request,
   ) {
-    return this.metricPreview.preview(id, user, body);
+    return this.metricPreview.preview(
+      id,
+      user,
+      body,
+      buildAuditContext(request),
+    );
   }
 
   /** 发布指定版本 */
   @ApiOperation({ summary: '发布 Agent 定义' })
   @Permissions('Agent:Definition:Publish')
   @Post('definition/:id/publish')
-  async publishDefinition(@Param('id') id: string) {
-    const published = await this.definitions.publish(id);
+  async publishDefinition(@Param('id') id: string, @Req() request: Request) {
+    const published = await this.definitions.publish(
+      id,
+      buildAuditContext(request),
+    );
     return this.definitions.toDto(published);
   }
 
@@ -184,16 +218,17 @@ export class AgentConfigController {
   @Permissions('Agent:Definition:Edit')
   async removeAllDefinitionVersions(
     @Param('id') id: string,
+    @Req() request: Request,
   ): Promise<AgentDefinitionDeleteResult> {
-    return this.definitions.removeAllVersions(id);
+    return this.definitions.removeAllVersions(id, buildAuditContext(request));
   }
 
   /** 删除指定定义版本（已发布版本需先下线） */
   @ApiOperation({ summary: '删除 Agent 定义版本' })
   @Delete('definition/:id')
   @Permissions('Agent:Definition:Edit')
-  async removeDefinition(@Param('id') id: string) {
-    await this.definitions.remove(id);
+  async removeDefinition(@Param('id') id: string, @Req() request: Request) {
+    await this.definitions.remove(id, buildAuditContext(request));
     return { id };
   }
 
@@ -201,8 +236,8 @@ export class AgentConfigController {
   @ApiOperation({ summary: '删除指标' })
   @Delete('metric/:id')
   @Permissions('Agent:Metric:Delete')
-  async removeMetric(@Param('id') id: string) {
-    await this.metrics.remove(id);
+  async removeMetric(@Param('id') id: string, @Req() request: Request) {
+    await this.metrics.remove(id, buildAuditContext(request));
     return { id };
   }
 
@@ -210,8 +245,8 @@ export class AgentConfigController {
   @ApiOperation({ summary: '删除模型' })
   @Delete('model/:id')
   @Permissions('Agent:Model:Delete')
-  async removeModel(@Param('id') id: string) {
-    await this.configService.deleteModel(id);
+  async removeModel(@Param('id') id: string, @Req() request: Request) {
+    await this.configService.deleteModel(id, buildAuditContext(request));
     return { id };
   }
 
@@ -219,8 +254,11 @@ export class AgentConfigController {
   @ApiOperation({ summary: '下线 Agent 定义' })
   @Permissions('Agent:Definition:Edit')
   @Post('definition/:id/unpublish')
-  async unpublishDefinition(@Param('id') id: string) {
-    const row = await this.definitions.unpublish(id);
+  async unpublishDefinition(@Param('id') id: string, @Req() request: Request) {
+    const row = await this.definitions.unpublish(
+      id,
+      buildAuditContext(request),
+    );
     return this.definitions.toDto(row);
   }
 
@@ -231,6 +269,7 @@ export class AgentConfigController {
   async updateDefinition(
     @Param('id') id: string,
     @Body() body: UpdateAgentDefinitionDto,
+    @Req() request: Request,
   ) {
     const patch = Object.fromEntries(
       Object.entries({
@@ -247,7 +286,11 @@ export class AgentConfigController {
         toolKeys: body.tools,
       }).filter(([, value]) => value !== undefined),
     ) as Parameters<AgentDefinitionService['update']>[1];
-    const updated = await this.definitions.update(id, patch);
+    const updated = await this.definitions.update(
+      id,
+      patch,
+      buildAuditContext(request),
+    );
     return this.definitions.toDto(updated);
   }
 
@@ -255,8 +298,12 @@ export class AgentConfigController {
   @ApiOperation({ summary: '更新指标' })
   @Permissions('Agent:Metric:Edit')
   @Put('metric/:id')
-  async updateMetric(@Param('id') id: string, @Body() body: UpsertMetricDto) {
-    return this.metrics.upsert(body);
+  async updateMetric(
+    @Param('id') id: string,
+    @Body() body: UpsertMetricDto,
+    @Req() request: Request,
+  ) {
+    return this.metrics.upsert(body, buildAuditContext(request));
   }
 
   /** 更新模型 */
@@ -266,8 +313,9 @@ export class AgentConfigController {
   async updateModel(
     @Param('id') id: string,
     @Body() body: UpdateAgentModelDto,
+    @Req() request: Request,
   ) {
-    await this.configService.updateModel(id, body);
+    await this.configService.updateModel(id, body, buildAuditContext(request));
     return { id };
   }
 
@@ -278,8 +326,13 @@ export class AgentConfigController {
   async updateProvider(
     @Param('id') id: string,
     @Body() body: UpdateAgentModelProviderDto,
+    @Req() request: Request,
   ) {
-    await this.configService.updateProvider(id, body);
+    await this.configService.updateProvider(
+      id,
+      body,
+      buildAuditContext(request),
+    );
     return { id };
   }
 
@@ -287,8 +340,11 @@ export class AgentConfigController {
   @ApiOperation({ summary: '更新工具' })
   @Permissions('Agent:Tool:Edit')
   @Put('tool/:id')
-  async updateTool(@Param('id') id: string, @Body() body: UpdateAgentToolDto) {
-    await this.configService.updateTool(id, body);
-    return { id };
+  async updateTool(
+    @Param('id') id: string,
+    @Body() body: UpdateAgentToolDto,
+    @Req() request: Request,
+  ) {
+    await this.configService.updateTool(id, body, buildAuditContext(request));
   }
 }

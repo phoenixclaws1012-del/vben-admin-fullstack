@@ -1,4 +1,5 @@
 import type { AuthUser } from '../../common/current-user.decorator';
+import type { AuditContext } from '../audit/audit-context';
 
 import { readFile } from 'node:fs/promises';
 import { basename, extname } from 'node:path';
@@ -13,6 +14,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 
 import { firstInt, firstString } from '../../common/query.util';
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../audit/audit-actions';
+import { EMPTY_AUDIT_CONTEXT } from '../audit/audit-context';
+import { AgentAuditService } from '../audit/audit.service';
 import { FilesService } from '../files/files.service';
 import { KnowledgeListQueryDto, UploadKnowledgeDto } from './dto/knowledge.dto';
 import { KnowledgeDocumentEntity } from './entities/knowledge-document.entity';
@@ -50,6 +54,7 @@ export class KnowledgeService {
     private readonly acl: KnowledgeAclService,
     private readonly ingest: KnowledgeIngestService,
     private readonly parser: KnowledgeParserService,
+    private readonly audit?: AgentAuditService,
   ) {}
 
   /**
@@ -180,11 +185,19 @@ export class KnowledgeService {
    * @param id 文档 ID
    * @param user 当前用户
    */
-  async reindex(id: string, user: AuthUser) {
+  async reindex(id: string, user: AuthUser, auditContext?: AuditContext) {
     const document = await this.findAccessible(id, user);
     if (!document) throw new NotFoundException('文档不存在');
     const queued = this.ingest.enqueue(id, { reindex: true });
     if (!queued) throw new BadRequestException('文档正在处理中');
+    await this.audit?.record({
+      action: AUDIT_ACTION.KnowledgeReindex,
+      after: { reindex: true, title: document.title },
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: String(document.id),
+      resourceKey: document.title,
+      resourceType: AUDIT_RESOURCE.Knowledge,
+    });
     return { queued: true };
   }
 
@@ -194,7 +207,7 @@ export class KnowledgeService {
    * @param id 文档 ID
    * @param user 当前用户
    */
-  async remove(id: string, user: AuthUser) {
+  async remove(id: string, user: AuthUser, auditContext?: AuditContext) {
     const document = await this.findAccessible(id, user);
     if (!document) throw new NotFoundException('文档不存在');
     await this.documents.update(id, { deletedAt: new Date() });
@@ -203,6 +216,19 @@ export class KnowledgeService {
         .adjustReference(document.fileId, -1)
         .catch(() => undefined);
     }
+    await this.audit?.record({
+      action: AUDIT_ACTION.KnowledgeDelete,
+      before: {
+        status: document.status,
+        title: document.title,
+        version: document.version,
+      },
+      after: {},
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: String(document.id),
+      resourceKey: document.title,
+      resourceType: AUDIT_RESOURCE.Knowledge,
+    });
     return null;
   }
 
@@ -262,6 +288,7 @@ export class KnowledgeService {
     file: Express.Multer.File | undefined,
     user: AuthUser,
     input: UploadKnowledgeDto = {},
+    auditContext?: AuditContext,
   ) {
     const savedFile = await this.files.upload(file, user, 'knowledge', {
       allowedExts: ['docx', 'md', 'markdown', 'pdf', 'txt'],
@@ -296,6 +323,20 @@ export class KnowledgeService {
       );
       await this.files.adjustReference(savedFile.id, 1);
       this.ingest.enqueue(document.id);
+      await this.audit?.record({
+        action: AUDIT_ACTION.KnowledgeUpload,
+        after: {
+          aclScope,
+          sourceType: 'upload',
+          status: 'pending',
+          title,
+          version: 1,
+        },
+        context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+        resourceId: String(document.id),
+        resourceKey: title,
+        resourceType: AUDIT_RESOURCE.Knowledge,
+      });
       return document;
     } catch (error) {
       // 元信息失败时释放刚上传的文件，避免孤儿文件

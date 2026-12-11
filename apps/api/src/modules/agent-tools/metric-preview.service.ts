@@ -4,6 +4,7 @@ import type {
 } from '@vben/contracts';
 
 import type { AuthUser } from '../../common/current-user.decorator';
+import type { AuditContext } from '../audit/audit-context';
 
 import {
   BadRequestException,
@@ -20,6 +21,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../audit/audit-actions';
+import { EMPTY_AUDIT_CONTEXT } from '../audit/audit-context';
+import { AgentAuditService } from '../audit/audit.service';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { buildMetricSql } from './metric-query.builder';
 import { ReadonlyQueryService } from './readonly-query.service';
@@ -52,6 +56,7 @@ export class MetricPreviewService {
     private readonly repo: Repository<MetricDefinitionEntity>,
     private readonly dataScope: DataScopeService,
     private readonly readonlyQuery: ReadonlyQueryService,
+    private readonly audit?: AgentAuditService,
   ) {}
 
   /**
@@ -93,6 +98,7 @@ export class MetricPreviewService {
     id: string,
     user: AuthUser,
     input: AgentMetricPreviewInput,
+    auditContext?: AuditContext,
   ): Promise<AgentMetricPreviewResult> {
     const from = String(input.from ?? '');
     const to = String(input.to ?? '');
@@ -147,10 +153,19 @@ export class MetricPreviewService {
       throw this.mapQueryError(error);
     }
 
+    const rowCount = result.rows.length;
+    await this.audit?.record({
+      action: AUDIT_ACTION.MetricTest,
+      after: { dimension: dimension || null, rowCount },
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: metric.id,
+      resourceKey: metric.key,
+      resourceType: AUDIT_RESOURCE.Metric,
+    });
     return {
       columns: result.columns,
       rows: result.rows,
-      rowCount: result.rows.length,
+      rowCount,
     };
   }
 }

@@ -1,5 +1,7 @@
 import type { AgentModelTestResult } from '@vben/contracts';
 
+import type { AuditContext } from '../../audit/audit-context';
+
 import {
   Injectable,
   Logger,
@@ -9,6 +11,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../../audit/audit-actions';
+import { EMPTY_AUDIT_CONTEXT } from '../../audit/audit-context';
+import { AgentAuditService } from '../../audit/audit.service';
 import { decryptSecret } from '../../config/config-crypto.util';
 import { AgentModelProviderEntity } from '../entities/agent-model-provider.entity';
 import { AgentModelEntity } from '../entities/agent-model.entity';
@@ -91,6 +96,7 @@ export class AgentModelTestService {
     private readonly models: Repository<AgentModelEntity>,
     @InjectRepository(AgentModelProviderEntity)
     private readonly providers: Repository<AgentModelProviderEntity>,
+    private readonly audit?: AgentAuditService,
   ) {}
 
   /**
@@ -102,7 +108,10 @@ export class AgentModelTestService {
    *
    * @param id 模型主键
    */
-  async test(id: string): Promise<AgentModelTestResult> {
+  async test(
+    id: string,
+    auditContext?: AuditContext,
+  ): Promise<AgentModelTestResult> {
     const model = await this.models.findOne({ where: { id } });
     if (!model) throw new NotFoundException('模型不存在');
 
@@ -143,6 +152,18 @@ export class AgentModelTestService {
         result.ok ? '连通' : '未连通'
       }，方式 ${result.mode}，耗时 ${result.latencyMs}ms`,
     );
+    await this.audit?.record({
+      action: AUDIT_ACTION.ModelTest,
+      after: {
+        latencyMs: result.latencyMs,
+        mode: result.mode,
+        ok: result.ok,
+      },
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: model.id,
+      resourceKey: model.key,
+      resourceType: AUDIT_RESOURCE.Model,
+    });
     return result;
   }
 

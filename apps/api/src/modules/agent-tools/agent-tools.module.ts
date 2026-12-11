@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AgentToolEntity } from '../agent-core/entities/agent-tool.entity';
 import { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+import { AuditModule } from '../audit/audit.module';
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { MenuModule } from '../menu/menu.module';
@@ -33,6 +34,7 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
   ],
   imports: [
     TypeOrmModule.forFeature([AgentToolEntity, MetricDefinitionEntity]),
+    AuditModule,
     DataScopeModule,
     KnowledgeModule,
     MenuModule,

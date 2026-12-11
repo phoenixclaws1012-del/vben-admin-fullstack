@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AgentModelProviderEntity } from '../agent-core/entities/agent-model-provider.entity';
 import { AgentModelEntity } from '../agent-core/entities/agent-model.entity';
+import { AuditModule } from '../audit/audit.module';
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { FilesModule } from '../files/files.module';
 import { KnowledgeChunkEntity } from './entities/knowledge-chunk.entity';
@@ -26,6 +27,7 @@ import { KnowledgeService } from './knowledge.service';
 @Module({
   exports: [KnowledgeAclService, KnowledgeSearchService, KnowledgeService],
   imports: [
+    AuditModule,
     DataScopeModule,
     FilesModule,
     TypeOrmModule.forFeature([

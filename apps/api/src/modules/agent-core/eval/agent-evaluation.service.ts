@@ -1,3 +1,5 @@
+import type { AuditContext } from '../../audit/audit-context';
+
 import {
   BadRequestException,
   Injectable,
@@ -10,6 +12,9 @@ import {
   MetricCatalogService,
   scoreMetric,
 } from '../../agent-tools/metric-catalog.service';
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../../audit/audit-actions';
+import { EMPTY_AUDIT_CONTEXT } from '../../audit/audit-context';
+import { AgentAuditService } from '../../audit/audit.service';
 import { AgentDefinitionEntity } from '../entities/agent-definition.entity';
 import { AgentEvalCaseEntity } from '../entities/agent-eval-case.entity';
 
@@ -107,6 +112,7 @@ export class AgentEvaluationService {
     private readonly metrics: MetricCatalogService,
     @InjectRepository(AgentDefinitionEntity)
     private readonly definitions?: Repository<AgentDefinitionEntity>,
+    private readonly audit?: AgentAuditService,
   ) {}
 
   /**
@@ -116,6 +122,7 @@ export class AgentEvaluationService {
    */
   async createCase(
     input: AgentEvalCaseWriteInput,
+    auditContext?: AuditContext,
   ): Promise<AgentEvalCaseEntity> {
     const agentKey = input.agentKey?.trim() ?? '';
     if (!agentKey) throw new BadRequestException('Agent key 不能为空');
@@ -136,7 +143,16 @@ export class AgentEvaluationService {
       input: inputText,
       tags: normalizeTags(input.tags ?? []),
     });
-    return this.cases.save(created);
+    const saved = await this.cases.save(created);
+    await this.audit?.record({
+      action: AUDIT_ACTION.EvalCaseCreate,
+      after: evalCaseSnapshot(saved),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: saved.id,
+      resourceKey: saved.agentKey,
+      resourceType: AUDIT_RESOURCE.EvalCase,
+    });
+    return saved;
   }
 
   /**
@@ -210,10 +226,22 @@ export class AgentEvaluationService {
    *
    * @param id 用例主键
    */
-  async removeCase(id: string): Promise<{ id: string }> {
+  async removeCase(
+    id: string,
+    auditContext?: AuditContext,
+  ): Promise<{ id: string }> {
     const found = await this.cases.findOne({ where: { id } });
     if (!found) throw new NotFoundException('评测用例不存在');
     await this.cases.remove(found);
+    await this.audit?.record({
+      action: AUDIT_ACTION.EvalCaseDelete,
+      before: evalCaseSnapshot(found),
+      after: {},
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: found.id,
+      resourceKey: found.agentKey,
+      resourceType: AUDIT_RESOURCE.EvalCase,
+    });
     return { id };
   }
 
@@ -226,9 +254,11 @@ export class AgentEvaluationService {
   async updateCase(
     id: string,
     patch: AgentEvalCaseWriteInput,
+    auditContext?: AuditContext,
   ): Promise<AgentEvalCaseEntity> {
     const found = await this.cases.findOne({ where: { id } });
     if (!found) throw new NotFoundException('评测用例不存在');
+    const before = evalCaseSnapshot(found);
 
     const inputText = patch.input.trim();
     if (!inputText) throw new BadRequestException('用例输入不能为空');
@@ -244,7 +274,17 @@ export class AgentEvaluationService {
       input: inputText,
       tags: normalizeTags(patch.tags ?? found.tags),
     });
-    return this.cases.save(found);
+    const saved = await this.cases.save(found);
+    await this.audit?.record({
+      action: AUDIT_ACTION.EvalCaseUpdate,
+      before,
+      after: evalCaseSnapshot(saved),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: saved.id,
+      resourceKey: saved.agentKey,
+      resourceType: AUDIT_RESOURCE.EvalCase,
+    });
+    return saved;
   }
 
   /**
@@ -261,4 +301,15 @@ export class AgentEvaluationService {
       throw new NotFoundException(`Agent 定义 ${agentKey} 不存在`);
     }
   }
+}
+
+/** 用例快照：供审计 before/after 记录使用 */
+function evalCaseSnapshot(row: AgentEvalCaseEntity): Record<string, unknown> {
+  return {
+    agentKey: row.agentKey,
+    enabled: row.enabled,
+    expected: row.expectedMetrics ?? [],
+    input: row.input,
+    tags: row.tags ?? [],
+  };
 }

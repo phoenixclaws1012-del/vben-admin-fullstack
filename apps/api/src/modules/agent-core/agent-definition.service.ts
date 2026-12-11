@@ -4,6 +4,7 @@ import type {
 } from '@vben/contracts';
 
 import type { AuthUser } from '../../common/current-user.decorator';
+import type { AuditContext } from '../audit/audit-context';
 
 import {
   BadRequestException,
@@ -16,6 +17,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../audit/audit-actions';
+import { EMPTY_AUDIT_CONTEXT } from '../audit/audit-context';
+import { AgentAuditService } from '../audit/audit.service';
 import { AgentDefinitionEntity } from './entities/agent-definition.entity';
 import { AgentModelEntity } from './entities/agent-model.entity';
 import { AgentRunEntity } from './entities/agent-run.entity';
@@ -45,6 +49,7 @@ export class AgentDefinitionService {
     private readonly evaluations: AgentEvaluationService,
     @InjectRepository(AgentRunEntity)
     private readonly runs: Repository<AgentRunEntity>,
+    private readonly audit?: AgentAuditService,
   ) {}
 
   /**
@@ -52,20 +57,23 @@ export class AgentDefinitionService {
    *
    * @param input 配置
    */
-  async create(input: {
-    description: string;
-    fallbackModel?: null | string;
-    key: string;
-    maxSteps?: number;
-    model: string;
-    name: string;
-    permissionScope?: string;
-    routingKeywords?: string[];
-    systemPrompt: string;
-    timeoutMs?: number;
-    tokenBudget?: number;
-    toolKeys?: string[];
-  }): Promise<AgentDefinitionEntity> {
+  async create(
+    input: {
+      description: string;
+      fallbackModel?: null | string;
+      key: string;
+      maxSteps?: number;
+      model: string;
+      name: string;
+      permissionScope?: string;
+      routingKeywords?: string[];
+      systemPrompt: string;
+      timeoutMs?: number;
+      tokenBudget?: number;
+      toolKeys?: string[];
+    },
+    auditContext?: AuditContext,
+  ): Promise<AgentDefinitionEntity> {
     const exists = await this.repo.findOne({ where: { key: input.key } });
     if (exists) {
       throw new ConflictException(`Agent ${input.key} 已存在`);
@@ -76,7 +84,7 @@ export class AgentDefinitionService {
       permissionScope: input.permissionScope,
       toolKeys: input.toolKeys,
     });
-    return this.repo.save(
+    const saved = await this.repo.save(
       this.repo.create({
         ...input,
         fallbackModel: input.fallbackModel ?? null,
@@ -91,6 +99,15 @@ export class AgentDefinitionService {
         version: 1,
       }),
     );
+    await this.audit?.record({
+      action: AUDIT_ACTION.DefinitionCreate,
+      after: definitionSnapshot(saved),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: saved.id,
+      resourceKey: saved.key,
+      resourceType: AUDIT_RESOURCE.Definition,
+    });
+    return saved;
   }
 
   /**
@@ -133,7 +150,10 @@ export class AgentDefinitionService {
    *
    * @param id 主键
    */
-  async publish(id: string): Promise<AgentDefinitionEntity> {
+  async publish(
+    id: string,
+    auditContext?: AuditContext,
+  ): Promise<AgentDefinitionEntity> {
     const found = await this.repo.findOne({ where: { id } });
     if (!found) throw new NotFoundException('定义不存在');
 
@@ -152,9 +172,20 @@ export class AgentDefinitionService {
       );
     }
 
+    const before = definitionSnapshot(found);
     await this.repo.update({ key: found.key }, { status: 'draft' });
     found.status = 'published';
-    return this.repo.save(found);
+    const saved = await this.repo.save(found);
+    await this.audit?.record({
+      action: AUDIT_ACTION.DefinitionPublish,
+      before,
+      after: definitionSnapshot(saved),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: saved.id,
+      resourceKey: saved.key,
+      resourceType: AUDIT_RESOURCE.Definition,
+    });
+    return saved;
   }
 
   /**
@@ -162,7 +193,10 @@ export class AgentDefinitionService {
    *
    * @param id 主键
    */
-  async remove(id: string): Promise<{ id: string }> {
+  async remove(
+    id: string,
+    auditContext?: AuditContext,
+  ): Promise<{ id: string }> {
     const found = await this.repo.findOne({ where: { id } });
     if (!found) throw new NotFoundException('定义不存在');
 
@@ -187,6 +221,15 @@ export class AgentDefinitionService {
     }
 
     await this.repo.delete(id);
+    await this.audit?.record({
+      action: AUDIT_ACTION.DefinitionDeleteVersion,
+      before: definitionSnapshot(found),
+      after: {},
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: found.id,
+      resourceKey: found.key,
+      resourceType: AUDIT_RESOURCE.Definition,
+    });
     return { id };
   }
 
@@ -198,7 +241,10 @@ export class AgentDefinitionService {
    *
    * @param id 该 key 下任一版本的主键
    */
-  async removeAllVersions(id: string): Promise<AgentDefinitionDeleteResult> {
+  async removeAllVersions(
+    id: string,
+    auditContext?: AuditContext,
+  ): Promise<AgentDefinitionDeleteResult> {
     const found = await this.repo.findOne({ where: { id } });
     if (!found) throw new NotFoundException('定义不存在');
 
@@ -228,7 +274,23 @@ export class AgentDefinitionService {
       );
     }
 
+    const before = {
+      versionCount: versions.length,
+      versions: versions.map((item) => ({
+        status: item.status,
+        version: item.version,
+      })),
+    };
     await this.repo.delete({ key: found.key });
+    await this.audit?.record({
+      action: AUDIT_ACTION.DefinitionDeleteAllVersions,
+      before,
+      after: { deleted: versions.length },
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: found.id,
+      resourceKey: found.key,
+      resourceType: AUDIT_RESOURCE.Definition,
+    });
     return { deleted: versions.length, key: found.key };
   }
 
@@ -292,16 +354,30 @@ export class AgentDefinitionService {
    *
    * @param id 主键
    */
-  async unpublish(id: string): Promise<AgentDefinitionEntity> {
+  async unpublish(
+    id: string,
+    auditContext?: AuditContext,
+  ): Promise<AgentDefinitionEntity> {
     const found = await this.repo.findOne({ where: { id } });
     if (!found) throw new NotFoundException('定义不存在');
 
     // 目标已是草稿：幂等返回，不改动其它行。
     if (found.status !== 'published') return found;
 
+    const before = definitionSnapshot(found);
     await this.repo.update({ key: found.key }, { status: 'draft' });
     found.status = 'draft';
-    return this.repo.save(found);
+    const saved = await this.repo.save(found);
+    await this.audit?.record({
+      action: AUDIT_ACTION.DefinitionUnpublish,
+      before,
+      after: definitionSnapshot(saved),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: saved.id,
+      resourceKey: saved.key,
+      resourceType: AUDIT_RESOURCE.Definition,
+    });
+    return saved;
   }
 
   /**
@@ -313,10 +389,12 @@ export class AgentDefinitionService {
   async update(
     id: string,
     patch: Partial<AgentDefinitionEntity>,
+    auditContext?: AuditContext,
   ): Promise<AgentDefinitionEntity> {
     const found = await this.repo.findOne({ where: { id } });
     if (!found) throw new NotFoundException('定义不存在');
 
+    const before = definitionSnapshot(found);
     const next = { ...found, ...patch };
     await this.validateReferences({
       fallbackModel: next.fallbackModel,
@@ -326,9 +404,10 @@ export class AgentDefinitionService {
     });
 
     // 已发布版本不可原地改：编辑时派生下一个草稿版本，运行中的会话仍锁旧版本。
+    let saved: AgentDefinitionEntity;
     if (found.status === 'published') {
       const latest = await this.repo.maximum('version', { key: found.key });
-      return this.repo.save(
+      saved = await this.repo.save(
         this.repo.create({
           description: found.description,
           fallbackModel: found.fallbackModel,
@@ -348,10 +427,21 @@ export class AgentDefinitionService {
           version: (latest ?? found.version) + 1,
         }),
       );
+    } else {
+      Object.assign(found, patch);
+      saved = await this.repo.save(found);
     }
 
-    Object.assign(found, patch);
-    return this.repo.save(found);
+    await this.audit?.record({
+      action: AUDIT_ACTION.DefinitionUpdate,
+      before,
+      after: definitionSnapshot(saved),
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: saved.id,
+      resourceKey: saved.key,
+      resourceType: AUDIT_RESOURCE.Definition,
+    });
+    return saved;
   }
 
   /**
@@ -423,6 +513,32 @@ export class AgentDefinitionService {
       }
     }
   }
+}
+
+/**
+ * 定义快照：供审计 before/after 记录使用。
+ *
+ * `systemPrompt` 由审计服务统一脱敏为长度 + 摘要，这里保留原始字段名。
+ */
+function definitionSnapshot(
+  row: AgentDefinitionEntity,
+): Record<string, unknown> {
+  return {
+    description: row.description,
+    fallbackModel: row.fallbackModel,
+    key: row.key,
+    maxSteps: row.maxSteps,
+    model: row.model,
+    name: row.name,
+    permissionScope: row.permissionScope,
+    routingKeywords: row.routingKeywords ?? [],
+    status: row.status,
+    systemPrompt: row.systemPrompt,
+    timeoutMs: row.timeoutMs,
+    tokenBudget: row.tokenBudget,
+    toolKeys: row.toolKeys ?? [],
+    version: row.version,
+  };
 }
 
 /**

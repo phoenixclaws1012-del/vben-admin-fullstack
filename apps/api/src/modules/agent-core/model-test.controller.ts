@@ -1,7 +1,10 @@
-import { Controller, Param, Post, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
+
+import { Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { Permissions } from '../../common/decorators';
+import { buildAuditContext } from '../audit/audit-context';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { AgentModelTestService } from './model/model-test.service';
 
@@ -22,7 +25,7 @@ export class AgentModelTestController {
   @ApiOperation({ summary: '模型连通性测试' })
   @Permissions('Agent:Model:Edit')
   @Post('model/:id/test')
-  async testModel(@Param('id') id: string) {
-    return this.testService.test(id);
+  async testModel(@Param('id') id: string, @Req() request: Request) {
+    return this.testService.test(id, buildAuditContext(request));
   }
 }
