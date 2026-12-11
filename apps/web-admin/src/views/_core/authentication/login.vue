@@ -31,7 +31,7 @@ const formSchema = computed((): VbenFormSchema[] => {
       componentProps: {
         placeholder: $t('authentication.usernameTip'),
       },
-      defaultValue: 'vben',
+      ...(import.meta.env.DEV ? { defaultValue: 'vben' } : {}),
       fieldName: 'username',
       label: $t('authentication.username'),
       rules: z.string().min(1, { message: $t('authentication.usernameTip') }),
@@ -41,18 +41,12 @@ const formSchema = computed((): VbenFormSchema[] => {
       componentProps: {
         placeholder: $t('authentication.password'),
       },
-      defaultValue: '123456',
+      ...(import.meta.env.DEV ? { defaultValue: '123456' } : {}),
       fieldName: 'password',
       label: $t('authentication.password'),
       rules: z.string().min(1, { message: $t('authentication.passwordTip') }),
     },
-    {
-      component: markRaw(SliderCaptcha),
-      fieldName: 'captcha',
-      rules: z.boolean().refine((value) => value, {
-        message: $t('authentication.verifyRequiredTip'),
-      }),
-    },
+    // 两种验证码互斥：后端开启图形验证码时只渲染图形验证码；否则只渲染前端滑块
     ...(captchaEnabled.value
       ? [
           {
@@ -69,7 +63,15 @@ const formSchema = computed((): VbenFormSchema[] => {
               ),
           },
         ]
-      : []),
+      : [
+          {
+            component: markRaw(SliderCaptcha),
+            fieldName: 'captcha',
+            rules: z.boolean().refine((value) => value, {
+              message: $t('authentication.verifyRequiredTip'),
+            }),
+          },
+        ]),
   ];
 });
 
@@ -89,18 +91,20 @@ async function onSubmit(params: Recordable<any>) {
       : {}),
   };
   authStore.authLogin(loginParams).catch(() => {
-    // 登陆失败，刷新验证码的演示
+    // 登录失败，只重置当前存在的那一个验证码组件
     const formApi = loginRef.value?.getFormApi();
-    // 重置验证码组件的值
-    formApi?.setFieldValue('captcha', false, false);
-    // 使用表单API获取验证码组件实例，并调用其resume方法来重置验证码
-    formApi
-      ?.getFieldComponentRef<InstanceType<typeof SliderCaptcha>>('captcha')
-      ?.resume();
-    // 刷新图形验证码
-    formApi
-      ?.getFieldComponentRef<{ refresh: () => void }>('captchaAnswer')
-      ?.refresh?.();
+    if (captchaEnabled.value) {
+      // 刷新图形验证码（组件不存在时安全跳过）
+      formApi
+        ?.getFieldComponentRef<{ refresh: () => void }>('captchaAnswer')
+        ?.refresh?.();
+    } else {
+      // 重置滑块状态（字段不存在时可选链安全跳过）
+      formApi?.setFieldValue('captcha', false, false);
+      formApi
+        ?.getFieldComponentRef<InstanceType<typeof SliderCaptcha>>('captcha')
+        ?.resume();
+    }
   });
 }
 </script>
