@@ -1,6 +1,6 @@
 # Agent 操作审计与配额设计（阶段 0 草案）
 
-> 范围：本文只覆盖 **阶段 1（Agent 操作审计）** 的落地设计，以及 **阶段 3（配额与限流）** 的维度草案。阶段 2/4 不在本文展开。
+> 范围：本文覆盖 **阶段 1（Agent 操作审计）** 落地设计与 **阶段 3（配额与限流）** 实现口径。阶段 2/4 不在本文展开。
 > 基线复核日期：2026-12-11；代码口径以 `apps/api/src/modules/agent-core/**`、`apps/api/src/modules/agent-tools/**`、`apps/api/src/modules/knowledge/**` 为准。
 
 ## 1. 基线复核结论
@@ -111,29 +111,33 @@
 
 审计页是只读列表，不新增编辑 / 删除按钮权限码。
 
-## 5. 配额维度草案（阶段 3，本期不实现）
-
-> 本节是预留口径，阶段 1 不落地；实现时再补阈值配置与拒绝策略。
+## 5. 配额与限流（阶段 3 已实现）
 
 ### 5.1 配额维度
 
-| 维度 | 计数对象 | 建议指标 |
-| --- | --- | --- |
-| 用户请求数 | `user_id + 自然日` | 当日对话 / 工具调用次数 |
-| 用户 token | `user_id + 自然日` | 当日输入 + 输出 token 合计 |
-| Agent 成本 | `agent_key + 自然日` | 当日折算成本（元），口径复用 run 成本公式 |
+| 维度 | 计数对象 | 计量 | 环境变量（默认，`0`/负数不限） |
+| --- | --- | --- | --- |
+| 用户请求数 | `user_id + 自然日` | 当日对话请求次数 | `AGENT_DAILY_REQUESTS_PER_USER`（默认 `200`） |
+| 用户 token | `user_id + 自然日` | 当日输入 + 输出 token 合计 | `AGENT_DAILY_TOKENS_PER_USER`（默认 `200000`） |
+| Agent 成本 | `agent_key + 自然日` | 当日折算成本，口径复用 run 成本公式 | `AGENT_DAILY_COST_PER_AGENT`（默认 `5`） |
 
-### 5.2 计数与判定
+### 5.2 键、TTL 与计数时机
 
-- Redis 计数器：key `agent:quota:{dimension}:{yyyy-MM-dd}`，`INCR` 累加，`EXPIRE` 保留 2 天；自然日边界按请求携带时区（与指标试算同一时区回退口径）。
-- 判定时机：对话进入 runtime 前预检；超限返回 **429**，响应头带 `Retry-After`（秒）。
-- 阈值来源：先环境变量 / `sys_config` 配置默认值，阶段 3 再支持按角色 / Agent 覆盖。
+- Redis 键：`agent:quota:req:{userId}:{yyyy-MM-dd}`、`agent:quota:tokens:{userId}:{yyyy-MM-dd}`、`agent:quota:cost:{agentKey}:{yyyy-MM-dd}`；日期为服务器本地自然日。
+- TTL：到次日零点后再保留 2 小时，跨天自然重置，无需手动清理。
+- **请求数**：对话开始时原子预占 1 次（Lua `INCRBY` 后比较，超限回滚本次自增，不使用先读后写）；进入模型调用前失败则释放预占。
+- **token / 成本**：进入对话前只读预检当前用量；run 正常结束后按实际 `inputTokens + outputTokens` 与 `cost` 补差累加，不重复计数。
 
-### 5.3 fail-open / fail-closed 取舍（草案）
+### 5.3 超限响应
 
-- **对话链路默认 fail-open**：Redis 不可用或计数异常时不阻断对话可用性，只记 warn 日志；避免缓存故障把正常用户一并挡在门外。
+- 状态码 **429**，稳定错误码 `AGENT_QUOTA_EXCEEDED`；响应头 `Retry-After` 为到次日零点的剩余秒数。
+- 错误体 `details`：`{ dimension: 'requests' | 'tokens' | 'cost', limit, used }`。
+
+### 5.4 fail-open 取舍
+
+- **对话链路 fail-open**：Redis 不可用或计数异常时不阻断对话可用性，只记 warn 日志；避免缓存故障把正常用户一并挡在门外。风险：Redis 故障期间可能短暂超配额，后续可按高成本 Agent 评估改为 fail-closed。
 - **控制面不依赖配额**：配置增删改、发布、删除等管理操作走权限码，不挂配额计数。
-- 阶段 3 评审时再确认是否对高成本 Agent 改为 fail-closed（宁可拒绝也不超支）。
+- 阈值当前由环境变量配置；按角色 / Agent 细分覆盖留待后续阶段。
 
 ## 6. 失败语义（审计写入）
 

@@ -21,6 +21,11 @@
 | `JWT_REFRESH_SECRET` | 至少 32 位，不能是默认值 | 与 access 密钥不同 |
 | `CONFIG_ENCRYPTION_KEY` | 至少 32 位，不能是默认值 | 参数敏感值加解密，部署后不要再改，否则已加密参数无法解密 |
 | `LOG_RETENTION_DAYS` | 建议 180，`0` 表示不清理 | 定时清理操作日志 |
+| `AGENT_DAILY_REQUESTS_PER_USER` | 默认 `200`，`0` 或负数表示不限制 | 单用户每日对话请求次数上限（`user_id + 自然日`，Redis 计数） |
+| `AGENT_DAILY_TOKENS_PER_USER` | 默认 `200000`，`0` 或负数表示不限制 | 单用户每日 token 合计上限（输入 + 输出，`user_id + 自然日`） |
+| `AGENT_DAILY_COST_PER_AGENT` | 默认 `5`，`0` 或负数表示不限制 | 单 Agent 每日折算成本上限（`agent_key + 自然日`，口径复用 run 成本公式） |
+
+配额计数存 Redis，键带自然日后缀，TTL 到次日零点后 2 小时，跨天自然重置；超限返回 **429**，响应头 `Retry-After` 指向次日零点剩余秒数。Redis 不可用时 **fail-open**（放行并记 warn 日志），避免缓存故障阻断对话可用性；该取舍的风险是 Redis 故障期间可能超配额。
 
 生成密钥示例：
 
