@@ -11,16 +11,26 @@ import {
   Post,
   Query,
   Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { pipeUIMessageStreamToResponse } from 'ai';
+import { memoryStorage } from 'multer';
 
 import { CurrentUser } from '../../../common/current-user.decorator';
 import { Permissions, ScopedList, SkipWrap } from '../../../common/decorators';
 import { DataScopeGuard } from '../../data-scope/data-scope.guard';
 import { AgentDefinitionService } from '../agent-definition.service';
 import { AgentSessionService } from '../session/agent-session.service';
+import { AgentAttachmentService } from './agent-attachment.service';
 import { AgentChatService } from './chat.service';
 import {
   AgentChatDto,
@@ -43,6 +53,7 @@ export class AgentChatController {
     private readonly chat: AgentChatService,
     private readonly definitions: AgentDefinitionService,
     private readonly sessions: AgentSessionService,
+    private readonly attachments: AgentAttachmentService,
   ) {}
 
   /** artifact 全量数据 */
@@ -152,5 +163,23 @@ export class AgentChatController {
       response,
       stream: result.stream as ReadableStream<UIMessageChunk>,
     });
+  }
+
+  /** 工作台附件上传：复用文件存储与解析，权限只要求工作台使用 */
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: '工作台附件上传' })
+  @Permissions('Agent:Workspace:Use')
+  @Post('attachment/upload')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: 25 * 1024 * 1024 },
+      storage: memoryStorage(),
+    }),
+  )
+  async uploadAttachment(
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.attachments.upload(file, user);
   }
 }

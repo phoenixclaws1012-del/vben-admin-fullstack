@@ -3,6 +3,7 @@ import type { AgentStopResult } from '@vben/contracts';
 import type { AuthUser } from '../../../common/current-user.decorator';
 import type { ContextTurn } from '../context/context-builder';
 import type { AgentDefinitionEntity } from '../entities/agent-definition.entity';
+import type { AgentMessageEntity } from '../entities/agent-message.entity';
 import type { AgentSessionEntity } from '../entities/agent-session.entity';
 import type { AgentUIMessage } from '../runtime/agent-runtime.service';
 import type { AgentChatDto } from './dto/agent-chat.dto';
@@ -34,8 +35,13 @@ import { AgentQuotaService } from '../quota/agent-quota.service';
 import { AgentRouterService } from '../router/agent-router.service';
 import { AgentRuntimeService } from '../runtime/agent-runtime.service';
 import { mapError } from '../runtime/error-mapper';
+import { AgentModelFactory } from '../runtime/model-factory';
 import { AgentSessionService } from '../session/agent-session.service';
 import { AgentTraceService } from '../trace/trace.service';
+import {
+  AgentAttachmentMeta,
+  AgentAttachmentService,
+} from './agent-attachment.service';
 import { AgentStreamHub } from './stream-hub';
 
 /** 触发摘要的轮数 */
@@ -63,6 +69,8 @@ export class AgentChatService {
     private readonly trace: AgentTraceService,
     private readonly hub: AgentStreamHub,
     private readonly artifacts: AgentArtifactService,
+    private readonly attachments: AgentAttachmentService,
+    private readonly models: AgentModelFactory,
     private readonly summarizer: AgentSummarizerService,
     private readonly rewriter: AgentQueryRewriterService,
     private readonly dataScope: DataScopeService,
@@ -96,15 +104,17 @@ export class AgentChatService {
     await this.sessions.findOwned(sessionId, user.id);
     const rows = await this.sessions.listMessages(sessionId);
     return {
-      items: rows.map((row) => ({
-        createTime: row.createdAt.toISOString(),
-        id: row.id,
-        inputTokens: row.inputTokens,
-        model: row.model,
-        outputTokens: row.outputTokens,
-        parts: row.parts,
-        role: row.role,
-      })),
+      items: await Promise.all(
+        rows.map(async (row) => ({
+          createTime: row.createdAt.toISOString(),
+          id: row.id,
+          inputTokens: row.inputTokens,
+          model: row.model,
+          outputTokens: row.outputTokens,
+          parts: await this.replayParts(row),
+          role: row.role,
+        })),
+      ),
       total: rows.length,
     };
   }
@@ -299,11 +309,28 @@ export class AgentChatService {
       });
 
       const scope = await this.dataScope.resolve(user);
-      history.push({ role: 'user', text: question });
 
-      // 落库保留用户原话，改写只用于本轮上下文，避免回放时改写用户输入。
+      const attachments = extractAttachments(dto.messages);
+      const vision = await this.resolveVision(definition.model);
+      const attachmentText = await this.attachments.buildContext(
+        attachments,
+        vision,
+      );
+
+      history.push({
+        role: 'user',
+        text: attachmentText ? `${question}\n\n${attachmentText}` : question,
+      });
+
+      // 落库保留用户原话与附件名，改写只用于本轮上下文，避免回放时改写用户输入。
       await this.sessions.appendMessage({
-        parts: [{ text: originalQuestion, type: 'text' }],
+        parts: [
+          { text: originalQuestion, type: 'text' },
+          ...attachments.map((attachment) => ({
+            data: attachment,
+            type: 'attachment',
+          })),
+        ],
         role: 'user',
         sessionId: session.id,
       });
@@ -356,6 +383,12 @@ export class AgentChatService {
                 role: 'assistant',
                 sessionId: session.id,
               });
+              // 工具产物先挂在运行请求 ID 上，落库后迁到最终助手消息 ID
+              await this.artifacts.migrateToMessage(
+                session.id,
+                messageId,
+                saved.id,
+              );
               this.logger.log(
                 `run ${runId} 完成，消息 ${saved.id}，降级=${result.degraded}`,
               );
@@ -481,6 +514,50 @@ export class AgentChatService {
       this.logger.warn(`摘要任务失败：${String(error)}`);
     }
   }
+
+  /**
+   * 把落库的 artifact 还原成 data-artifact parts，插到最终文本之前；
+   * 历史消息没有 artifact 时原样返回 parts，不报错。
+   *
+   * @param row 消息实体
+   */
+  private async replayParts(
+    row: AgentMessageEntity,
+  ): Promise<Record<string, unknown>[]> {
+    const parts = Array.isArray(row.parts) ? [...row.parts] : [];
+    const records = await this.artifacts.listForMessage(row.id);
+    if (records.length === 0) return parts;
+
+    const artifactParts: Record<string, unknown>[] = records.map((record) => ({
+      data: this.artifacts.toReplayArtifact(record),
+      type: 'data-artifact',
+    }));
+
+    // 插到最后一个文本 part 之前；没有文本 part 就追加到末尾
+    let insertAt = parts.length;
+    for (let index = parts.length - 1; index >= 0; index -= 1) {
+      if (parts[index]?.type === 'text') {
+        insertAt = index;
+        break;
+      }
+    }
+    parts.splice(insertAt, 0, ...artifactParts);
+    return parts;
+  }
+
+  /**
+   * 读取当前模型是否支持图片理解；模型未配置/停用按不支持处理。
+   *
+   * @param modelKey 模型 key
+   */
+  private async resolveVision(modelKey: string): Promise<boolean> {
+    try {
+      const info = await this.models.getInfo(modelKey);
+      return Boolean(info.capabilities?.vision);
+    } catch {
+      return false;
+    }
+  }
 }
 
 /**
@@ -506,6 +583,27 @@ function extractQuestion(messages: Record<string, unknown>[]): string {
     if (text) return text;
   }
   throw new ServiceUnavailableException('消息内容为空');
+}
+
+/**
+ * 从最后一条用户消息的 parts 里抽取附件元信息。
+ *
+ * @param messages 客户端消息
+ */
+function extractAttachments(
+  messages: Record<string, unknown>[],
+): AgentAttachmentMeta[] {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (!message || message.role !== 'user') continue;
+    const parts = Array.isArray(message.parts) ? message.parts : [];
+    const metas = parts
+      .filter((part) => part && part.type === 'attachment')
+      .map((part) => (part as { data: AgentAttachmentMeta }).data)
+      .filter((meta): meta is AgentAttachmentMeta => Boolean(meta?.id));
+    if (metas.length > 0) return metas;
+  }
+  return [];
 }
 
 /**

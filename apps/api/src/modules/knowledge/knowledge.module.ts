@@ -25,7 +25,12 @@ import { KnowledgeService } from './knowledge.service';
  * 知识库不是 Agent，也不新增会话入口；检索工具在 P2.3 挂到统计 Agent。
  */
 @Module({
-  exports: [KnowledgeAclService, KnowledgeSearchService, KnowledgeService],
+  exports: [
+    KnowledgeAclService,
+    KnowledgeParserService,
+    KnowledgeSearchService,
+    KnowledgeService,
+  ],
   imports: [
     AuditModule,
     DataScopeModule,

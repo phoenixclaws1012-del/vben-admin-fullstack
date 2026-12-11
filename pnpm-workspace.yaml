@@ -57,6 +57,7 @@ catalog:
   '@types/express': ^5.0.6
   '@types/jest': ^29.5.14
   '@types/multer': ^2.0.0
+  '@types/pdf-parse': ^1.1.5
   '@types/pg': 8.23.1
   '@types/sanitize-html': 2.16.2
   '@types/supertest': ^6.0.3
@@ -174,6 +175,7 @@ catalog:
   knip: ^6.29.0
   lefthook: ^2.1.14
   lodash.clonedeep: ^4.5.0
+  mammoth: ^1.13.1
   medium-zoom: ^1.1.0
   multer: ^2.0.2
   naive-ui: ^2.44.1
@@ -183,6 +185,7 @@ catalog:
   oxfmt: ^0.75.0
   oxlint: ^1.90.0
   oxlint-tsgolint: ^7.0.2005
+  pdf-parse: 1.1.1
   pg: ^8.23.1
   pinia: ^4.0.2
   pinia-plugin-persistedstate: ^4.7.1
