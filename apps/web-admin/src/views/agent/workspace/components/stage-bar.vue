@@ -8,7 +8,7 @@ defineProps<{ label: string }>();
 </script>
 
 <template>
-  <div class="flex px-4 py-1">
+  <div class="flex py-1">
     <span
       class="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground"
     >

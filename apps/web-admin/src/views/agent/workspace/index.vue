@@ -264,7 +264,7 @@ function onApproval(payload: { approved: boolean; id: string }) {
       >
         <EmptyState v-if="!messages.length && !loading" @select="onPrompt" />
 
-        <div v-else class="mx-auto max-w-3xl space-y-4 py-4">
+        <div v-else class="w-full space-y-4 px-4 py-4 xl:px-6">
           <div v-if="loading" class="flex justify-center py-6">
             <Spin />
           </div>
