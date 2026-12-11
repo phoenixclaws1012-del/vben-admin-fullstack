@@ -26,7 +26,8 @@
     "knowledge:injection-eval": "tsx scripts/knowledge-injection-eval.ts",
     "knowledge:load-test": "tsx scripts/knowledge-load-test.ts",
     "knowledge:recall-eval": "tsx scripts/knowledge-recall-eval.ts",
-    "knowledge:query-cache": "tsx scripts/knowledge-query-cache-check.ts"
+    "knowledge:query-cache": "tsx scripts/knowledge-query-cache-check.ts",
+    "agent:integrity-check": "tsx scripts/agent-integrity-check.ts"
   },
   "jest": {
     "moduleFileExtensions": [
