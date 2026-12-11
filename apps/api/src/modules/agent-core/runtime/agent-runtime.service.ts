@@ -55,6 +55,8 @@ export interface RuntimeInput {
   metricCatalog: string;
   /** 客户端原始消息，持久化模式要用 */
   originalMessages: AgentUIMessage[];
+  /** 本轮运行超时（ms）；不传则用定义的 timeoutMs */
+  timeoutMs?: number;
   /** UI chunk 写入器 */
   writer: UIMessageStreamWriter<AgentUIMessage>;
   /** 客户端取消信号 */
@@ -111,6 +113,7 @@ export class AgentRuntimeService {
    */
   async run(input: RuntimeInput): Promise<RuntimeResult> {
     const startedAt = new Date();
+    const effectiveTimeoutMs = input.timeoutMs ?? input.definition.timeoutMs;
     let degraded = false;
     let degradeReason: null | string = null;
     const numbers: string[] = [];
@@ -134,7 +137,7 @@ export class AgentRuntimeService {
     const toolContext: ToolRunContext = {
       budget: {
         maxSteps: input.definition.maxSteps,
-        timeoutMs: input.definition.timeoutMs,
+        timeoutMs: effectiveTimeoutMs,
         tokenBudget: input.definition.tokenBudget,
       },
       clarify: { used: false },
@@ -196,7 +199,7 @@ export class AgentRuntimeService {
 
     const abortSignal = AbortSignal.any([
       input.signal,
-      AbortSignal.timeout(input.definition.timeoutMs),
+      AbortSignal.timeout(effectiveTimeoutMs),
     ]);
 
     const result = streamText({

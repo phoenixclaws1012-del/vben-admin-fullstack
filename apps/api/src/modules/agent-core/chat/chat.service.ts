@@ -311,6 +311,10 @@ export class AgentChatService {
       const scope = await this.dataScope.resolve(user);
 
       const attachments = extractAttachments(dto.messages);
+      const effectiveTimeoutMs = resolveRunTimeoutMs(
+        definition.timeoutMs,
+        attachments.length > 0,
+      );
       const vision = await this.resolveVision(definition.model);
       const attachmentText = await this.attachments.buildContext(
         attachments,
@@ -369,6 +373,7 @@ export class AgentChatService {
               signal: abort,
               state,
               summary: session.summary,
+              timeoutMs: effectiveTimeoutMs,
               toolCatalog,
               user,
               writer,
@@ -604,6 +609,26 @@ function extractAttachments(
     if (metas.length > 0) return metas;
   }
   return [];
+}
+
+/** 带附件的本轮运行最低超时（ms），多材料解析首 token 更慢 */
+const ATTACHMENT_MIN_TIMEOUT_MS = 60_000;
+
+/**
+ * 计算本轮运行超时（ms）。
+ *
+ * 带附件的请求最低给 60s，避免多材料解析在短定义超时下被中途中断；
+ * 纯文本请求保持定义原值，不放大超时行为。
+ *
+ * @param definitionTimeoutMs 定义配置的超时（ms）
+ * @param hasAttachments 本轮是否携带附件
+ */
+export function resolveRunTimeoutMs(
+  definitionTimeoutMs: number,
+  hasAttachments: boolean,
+): number {
+  if (!hasAttachments) return definitionTimeoutMs;
+  return Math.max(definitionTimeoutMs, ATTACHMENT_MIN_TIMEOUT_MS);
 }
 
 /**
