@@ -18,11 +18,16 @@ export default defineConfig({
     exclude: [
       ...configDefaults.exclude,
       '**/e2e/**',
+      '**/tests/e2e-ui/**',
       '**/dist/**',
       '**/.{idea,git,cache,output,temp}/**',
       '**/node_modules/**',
-      '**/{stylelint,eslint}.config.*',
-      '**/{oxfmt,oxlint}.config.*',
+      '**/stylelint.config.*',
+      '**/eslint.config.*',
+      '**/oxfmt.config.*',
+      '**/oxlint.config.*',
+      // API 规格走 jest（含 Nest/DB 依赖），不由根 vitest 收集
+      '**/apps/api/**',
     ],
   },
 });
