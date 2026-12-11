@@ -7,7 +7,7 @@
 - **分页参数**：`page`（默认 1）、`pageSize`（默认 20，最大 200），返回 `{ items, total }`。
 - **权限**：控制器方法上的 `@Permissions('System:Xxx:Yyy')` 对应菜单表 `auth_code`；`super` 角色在鉴权时按通配处理。
 - **CSV 导出**：统一 UTF-8 BOM + CRLF，便于 Excel 直接打开；导出量上限见各接口说明。
-- **审计**：写操作由全局拦截器写入 `sys_log`，记录操作人、模块、动作、目标 ID、IP、耗时、请求参数。
+- **审计**：写操作由全局拦截器写入 `sys_log`，记录操作人、模块、动作、目标 ID、IP、耗时、请求参数；覆盖范围仅 `/system/*`、`/user/profile`、`/auth/password`，`/api/agent/*` 不在内。
 
 ## 认证与个人中心
 
@@ -122,3 +122,7 @@
 - 无权限：HTTP 403，`error` 提示缺少的权限。
 - 数据范围外：HTTP 403，提示“无权访问该部门/用户”。
 - 服务端异常：HTTP 500，`error` 为“服务内部错误”，真实堆栈只写服务端日志；前端 toast 会带 requestId，可用它检索日志。
+
+## 其他模块
+
+- Agent 接口见 [`./agent.md`](./agent.md)。

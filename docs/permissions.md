@@ -92,7 +92,22 @@ System:<模块>:<动作>
 | `Agent:Model:List` | 21804 | 模型与供应商列表 |
 | `Agent:Model:Edit` | 2180401 | 修改模型参数、启用/停用、维护供应商 |
 | `Agent:Model:Create` | 2180402 | 新增模型、新增供应商 |
+| `Agent:Model:Delete` | 2180403 | 删除模型；只授 `super` |
 | `Agent:Run:List` | 219 | 运行记录、span 树与用量 |
+
+## Agent 操作与权限码对应
+
+- 评测用例：用例列表、立即评测用 `Agent:Definition:List`；新增 / 更新 / 删除用例用 `Agent:Definition:Edit`。
+- 定义生命周期：单版本删除、删除全部版本、下线（撤回发布）、编辑定义用 `Agent:Definition:Edit`；发布用 `Agent:Definition:Publish`。
+- 工具引用反查与工具试运行：用 `Agent:Tool:List`。
+- 运行记录导出、链路（span 树）与汇总：用 `Agent:Run:List`。
+- 重放历史运行：用 `Agent:Workspace:Use`。
+
+## permissionScope 与系统 RBAC 的区别
+
+- `Agent.permissionScope`（`all` / `role:xxx` / `dept:xxx`，多个值逗号并列）决定工作台能不能路由到该 Agent，是 **Agent 路由可见范围**，不是系统 RBAC 的数据范围（部门 / 本人那套见 [数据权限](./data-scope.md)）。
+- 两套机制互相独立：permissionScope 控制“看得到哪个 Agent”，数据范围控制“Agent 工具取数能看哪些行”，不能互相替代。
+- `super` 在两类判断里都直接放行。
 
 ## 种子角色默认权限
 

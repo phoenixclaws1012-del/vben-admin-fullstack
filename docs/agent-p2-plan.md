@@ -1,6 +1,6 @@
 # Agent 后续开发计划（P1.5 / P2 / P3）
 
-> 基线：P1 已落地「单 Agent + 工具注册表 + 统一工作台」。统计 Agent 当前 5 个只读工具，直接挂载；知识库按 `search_knowledge` 工具接入，不新增 Agent、不新增会话入口。
+> 基线：P1 已落地「单 Agent + 工具注册表 + 统一工作台」。统计 Agent 当前 5 个只读工具（P2 当时的数量；现已为 5 个 read + 1 个 interactive `clarify`），直接挂载；知识库按 `search_knowledge` 工具接入，不新增 Agent、不新增会话入口。
 >
 > 原则：能在一个 Agent 内加工具就不拆 Agent；工具数逼近 8–10 个或出现权限域隔离，才评估一层 agent-as-tool。P2 不做 skill 按需加载、不做 Supervisor、不引入 LangChain。
 

@@ -6,7 +6,7 @@
 
 ## 0. 结论
 
-P1 交付「一个 runtime + 一个统计 Agent」：`modules/agent-core` 提供会话、上下文、工具循环、路由、预算、降级与 trace；`modules/agents/statistics` 只是一个配置目录（`agent.config.ts` / `prompt.ts` / `tools.ts` / `eval/*.jsonl`），不是 Nest 模块；`modules/agent-tools` 提供 5 个只读工具。
+P1 交付「一个 runtime + 一个统计 Agent」：`modules/agent-core` 提供会话、上下文、工具循环、路由、预算、降级与 trace；`modules/agents/statistics` 只是一个配置目录（`agent.config.ts` / `prompt.ts` / `tools.ts` / `eval/*.jsonl`），不是 Nest 模块；`modules/agent-tools` 提供 5 个只读工具（P1 当时的数量；后续新增 interactive 工具 `clarify`，当前共 6 个）。
 
 对话链路：浏览器 `useChat` → `POST /api/agent/chat`（UIMessageStream）→ runtime 组装 brief → 工具读库（只读账号、SQL 层注入 data-scope）→ `data-stage` / `data-artifact` 回传 → run/span 落库。
 

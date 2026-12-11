@@ -14,7 +14,7 @@ apps/api/src/modules/
 │   ├── router/          # 规则优先，小模型兜底
 │   ├── trace/           # run / span 落库
 │   └── chat/            # UIMessageStream 接口
-├── agent-tools/         # 只读数据工具（SQL 守卫、数据范围、只读连接池）
+├── agent-tools/         # 数据工具（SQL 守卫、数据范围、只读连接池）
 └── agents/statistics/   # 唯一的具体 Agent：配置 + 提示词 + 工具清单 + 评测集
 ```
 
@@ -23,7 +23,7 @@ apps/api/src/modules/
 - 规则路由关键词存 `routing_keywords`，runtime 不出现具体 Agent 名；新会话才路由，老会话按锁定版本继续。
 - `agent-core` 与 `agent-tools` 的源码里不出现 `statistics` 之类的具体名字；统计相关字面量只存在于 `modules/agents/statistics`。
 - 子 Agent 只能以 **agent-as-tool** 的形式暴露给父 Agent，**最多一层委派**，不做多级编排。
-- 不引入 LangChain；P1 不做知识库，P2 按规范以 `search_knowledge` 工具接入；不做 Supervisor 自主规划。
+- 不引入 LangChain；知识库按规范以 `search_knowledge` 工具接入；不做 Supervisor 自主规划。
 
 ## 2. 一次对话的时序
 
@@ -51,7 +51,7 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 
 ## 4. 工具与数据安全
 
-5 个只读工具：`search_metrics`、`describe_metric`、`query_metric`、`render_chart`、`clarify`。
+工具共 6 个：5 个 read（`search_metrics`、`describe_metric`、`query_metric`、`render_chart`、`search_knowledge`）+ 1 个 interactive（`clarify`）。工具试运行（干跑上下文）只允许 read 类工具，interactive 工具不参与后台试运行。
 
 - 连接池：独立只读账号，`default_transaction_read_only=on`，`statement_timeout` 默认 5000ms，`max=5`，单次最多 200 行（`LIMIT` 由构造器强制拼接，模型无法覆盖）。
 - SQL 守卫：表白名单 + 函数白名单，拒绝多语句、子查询、注释、`pg_*` 系统表与写关键字。
@@ -71,7 +71,7 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 | 主模型不可用/超时 | 切 `fallback_model` | `degraded=true`，run 记 `fallback` 次数 |
 | 备用模型也不可用 | 中止，返回 `UNAVAILABLE` | `degraded=true`，不外泄错误原文 |
 | 工具无数据 | 让模型改用 `clarify` 或明说没有数据 | `NO_DATA` |
-| 越权取数 | SQL 层返回空 + 拒绝文案 | `PERMISSION_DENIED`，写审计日志 |
+| 越权取数 | SQL 层拒绝并返回空结果 + 拒绝文案 | `PERMISSION_DENIED`，错误写入 run/span |
 
 ## 6. 流式接口
 
@@ -129,3 +129,17 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 | 越权用例 0 通过 | `agent-tools/data-scope-sql.ts` + 只读账号；越权查询返回空 |
 | 失败不外泄原始错误 | `runtime/error-mapper.ts` 三码映射 |
 | 每个请求有 traceId | `chat.service.ts` 生成并写入响应头、run、span、日志 |
+
+## 11. 已知边界 / 待办
+
+- 越权取数返回 `PERMISSION_DENIED`，错误写入 run/span；Agent 配置变更与越权操作**暂未接入 `sys_log` 操作审计**。全局日志拦截器只覆盖 `/system/*`、`/user/profile`、`/auth/password`，`/api/agent/*` 不在其列。
+
+## 12. P0 后的能力边界（Agent 管理台）
+
+以下能力仅存在于 Agent 管理台（定义、工具、指标、模型配置页与运行记录页），属于 Agent 配置与运维操作，**不是平台通用能力**，其他模块并未复用同一套机制：
+
+- 评测用例 CRUD 与立即评测：用例新增 / 列表 / 更新 / 删除，以及对某一定义跑一次评测（不改变定义发布状态）。
+- 版本生命周期：单版本删除、删除某 key 全部版本、下线（撤回已发布版本）。
+- 复制为草稿：以某版本配置为模板派生新的草稿定义。
+- 工具引用反查：查看某个工具被哪些 Agent（draft + published）引用。
+- 工具只读试运行：干跑上下文执行 read 类工具，不写库、不发消息；interactive 工具不支持试运行。
