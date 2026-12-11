@@ -131,6 +131,21 @@ export function useAgentChat() {
     if (!content && attachments.length === 0) return;
     pendingAttachments.value = attachments;
     await chat.sendMessage({ text: content });
+
+    // 本地乐观用户消息立即挂上附件 part，发送后即可看到 chip；
+    // 出站请求的附件挂接仍由 prepareSendMessagesRequest 完成，后端据此解析并落库附件名。
+    const list = chat.messages.value;
+    const last = list[list.length - 1];
+    if (last && last.role === 'user') {
+      const existing = Array.isArray(last.parts) ? last.parts : [];
+      last.parts = [
+        ...existing,
+        ...attachments.map((attachment) => ({
+          data: attachment,
+          type: 'attachment',
+        })),
+      ] as typeof last.parts;
+    }
     pendingAttachments.value = [];
   }
 

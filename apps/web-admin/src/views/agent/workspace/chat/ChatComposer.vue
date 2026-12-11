@@ -10,12 +10,13 @@ import { TextArea, Tooltip } from 'antdv-next';
 import { uploadAgentAttachment } from '#/api/agent';
 import { message } from '#/utils/message';
 
+import ChatAttachmentChip from './ChatAttachmentChip.vue';
+import { canSend, COMPOSER_ALLOWED_EXTS, validateFile } from './model';
+
 /**
- * 输入框（Sender 风格）。
- *
- * Enter 发送、Shift+Enter 换行；生成中把发送换成停止，
- * 停止走服务端 stop 接口，不是单纯断流。
- * 附件走既有文件存储与解析链路，支持图片与常见文档，单文件 ≤20MB。
+ * 高输入区：附件、停止 / 发送、字数、快捷键。
+ * Enter 发送、Shift+Enter 换行；生成中把发送换成停止。
+ * 支持粘贴 / 拖拽图片与文档；附件在发送前即以下拉 chip 展示，发送后随乐观消息呈现。
  */
 const props = defineProps<{ busy: boolean }>();
 
@@ -24,58 +25,34 @@ const emit = defineEmits<{
   stop: [];
 }>();
 
-const ALLOWED_EXTS = new Set([
-  'docx',
-  'jpeg',
-  'jpg',
-  'md',
-  'pdf',
-  'png',
-  'txt',
-  'webp',
-]);
-const MAX_SIZE_MB = 20;
-const MAX_BYTES = MAX_SIZE_MB * 1024 * 1024;
-const acceptedTypes = [...ALLOWED_EXTS].map((ext) => `.${ext}`).join(',');
-
 const text = ref('');
 const attachments = ref<AgentAttachmentMeta[]>([]);
 const uploading = ref(false);
 const fileInput = ref<HTMLInputElement>();
 
-const canSend = computed(
-  () =>
-    !props.busy &&
-    (text.value.trim().length > 0 || attachments.value.length > 0),
+const acceptedTypes = [...COMPOSER_ALLOWED_EXTS]
+  .map((ext) => `.${ext}`)
+  .join(',');
+
+const ready = computed(() =>
+  canSend({
+    attachments: attachments.value,
+    busy: props.busy,
+    text: text.value,
+  }),
 );
-
-function extension(name: string): string {
-  return name.split('.').pop()?.toLowerCase() ?? '';
-}
-
-function formatSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
 
 async function pickFile() {
   fileInput.value?.click();
 }
 
-async function onFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const files = [...(input.files ?? [])];
-  input.value = '';
+async function ingestFiles(fileList: File[] | FileList) {
+  const files = [...fileList];
   if (files.length === 0) return;
-
   for (const file of files) {
-    const ext = extension(file.name);
-    if (!ALLOWED_EXTS.has(ext)) {
-      message.error(`不支持的文件类型：${file.name}`);
-      continue;
-    }
-    if (file.size > MAX_BYTES) {
-      message.error(`文件 ${file.name} 超过 ${MAX_SIZE_MB} MB 限制`);
+    const validation = validateFile(file);
+    if (!validation.ok) {
+      message.error(validation.reason ?? '文件不支持');
       continue;
     }
     uploading.value = true;
@@ -90,14 +67,28 @@ async function onFileChange(event: Event) {
   }
 }
 
+function onFileChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  void ingestFiles(input.files ?? []);
+  input.value = '';
+}
+
+function onDrop(event: DragEvent) {
+  if (event.dataTransfer?.files) void ingestFiles(event.dataTransfer.files);
+}
+
+function onPaste(event: ClipboardEvent) {
+  const files = event.clipboardData?.files;
+  if (files && files.length > 0) void ingestFiles(files);
+}
+
 function removeAttachment(id: string) {
   attachments.value = attachments.value.filter((item) => item.id !== id);
 }
 
 function submit() {
-  const value = text.value.trim();
-  if (!canSend.value) return;
-  emit('send', value, [...attachments.value]);
+  if (!ready.value) return;
+  emit('send', text.value.trim(), [...attachments.value]);
   text.value = '';
   attachments.value = [];
 }
@@ -113,14 +104,16 @@ function onKeydown(event: KeyboardEvent) {
 <template>
   <div class="border-t border-border bg-card px-4 py-3">
     <div
-      class="flex items-end gap-2 rounded-2xl border border-border bg-card px-3 py-2 transition-shadow focus-within:ring-2 focus-within:ring-primary/20"
+      class="flex items-end gap-2 rounded-2xl border border-border bg-card px-3 py-2 transition-colors focus-within:bg-muted/30"
+      @drop.prevent="onDrop"
+      @dragover.prevent
     >
       <Tooltip title="上传附件（图片 / PDF / DOCX / TXT / MD）">
         <button
           class="mb-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
           type="button"
           aria-label="附件"
-          :disabled="props.busy || uploading"
+          :disabled="busy || uploading"
           @click="pickFile"
         >
           <Link2 class="size-4" />
@@ -137,11 +130,12 @@ function onKeydown(event: KeyboardEvent) {
 
       <TextArea
         v-model:value="text"
-        :auto-size="{ maxRows: 6, minRows: 1 }"
+        :auto-size="{ maxRows: 8, minRows: 3 }"
         :bordered="false"
         class="min-w-0 flex-1 bg-transparent"
         placeholder="问一个业务问题，工作台会自动选择合适的 Agent"
         @keydown="onKeydown"
+        @paste="onPaste"
       />
 
       <button
@@ -158,7 +152,7 @@ function onKeydown(event: KeyboardEvent) {
         class="mb-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
         type="button"
         aria-label="发送"
-        :disabled="!canSend"
+        :disabled="!ready"
         @click="submit"
       >
         <ArrowUp class="size-4" />
@@ -169,28 +163,12 @@ function onKeydown(event: KeyboardEvent) {
       v-if="attachments.length > 0"
       class="mt-2 flex flex-wrap items-center gap-2 px-1"
     >
-      <div
+      <ChatAttachmentChip
         v-for="attachment in attachments"
         :key="attachment.id"
-        class="flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-xs"
-      >
-        <span
-          class="inline-flex size-2 shrink-0 rounded-full"
-          :class="attachment.kind === 'image' ? 'bg-primary' : 'bg-success'"
-        ></span>
-        <span class="max-w-[160px] truncate">{{ attachment.name }}</span>
-        <span class="text-muted-foreground">{{
-          formatSize(attachment.size)
-        }}</span>
-        <button
-          class="text-muted-foreground transition-colors hover:text-foreground"
-          type="button"
-          aria-label="移除附件"
-          @click="removeAttachment(attachment.id)"
-        >
-          ×
-        </button>
-      </div>
+        :meta="attachment"
+        @remove="removeAttachment"
+      />
     </div>
 
     <div

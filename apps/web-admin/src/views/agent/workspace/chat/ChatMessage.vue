@@ -2,8 +2,7 @@
 import type { AgentArtifact } from '@vben/contracts';
 
 import type { AgentUIMessage } from '../types';
-
-import type { AgentAttachmentMeta } from '#/api/agent';
+import type { BlockOrGroup, TextSegmentText } from './model';
 
 import { computed, onMounted, ref } from 'vue';
 
@@ -16,43 +15,22 @@ import { Alert, Tag } from 'antdv-next';
 import { message as messageApi } from '#/utils/message';
 
 import { DEGRADED_META } from '../../shared/status';
-import ArtifactChart from './artifact-chart.vue';
-import ArtifactCitation from './artifact-citation.vue';
-import ArtifactTable from './artifact-table.vue';
-import ToolApproval from './tool-approval.vue';
-import ToolCall from './tool-call.vue';
+import ArtifactChart from '../components/artifact-chart.vue';
+import ArtifactCitation from '../components/artifact-citation.vue';
+import ArtifactTable from '../components/artifact-table.vue';
+import ChatAttachmentChip from './ChatAttachmentChip.vue';
+import ChatToolGroup from './ChatToolGroup.vue';
+import {
+  buildCopyText,
+  cleanText,
+  groupToolBlocks,
+  normalizeParts,
+} from './model';
 
 /**
- * 单条消息渲染。
- *
- * 先把 parts 归一成有限的展示块（文本 / 工具 / 图表 / 表格 / 错误），
- * 模板里不再判断 AI SDK 的联合类型，未知 part 直接丢弃。
+ * 单条消息：用户 / 助手气泡、头像、时间、复制、附件 chip、
+ * 文本 / 表格 / 图表 / 引用 / 错误。块归一与分组由 `model.ts` 纯函数完成。
  */
-type Block =
-  | {
-      approvalId: string;
-      errorText?: string;
-      input?: unknown;
-      kind: 'tool';
-      name: string;
-      output?: unknown;
-      state: string;
-    }
-  | {
-      citations: Extract<AgentArtifact, { type: 'citation' }>[];
-      kind: 'citation';
-    }
-  | { kind: 'attachment'; meta: AgentAttachmentMeta }
-  | { kind: 'chart'; spec: Extract<AgentArtifact, { type: 'chart' }> }
-  | { kind: 'error'; message: string }
-  | { kind: 'table'; artifact: Extract<AgentArtifact, { type: 'table' }> }
-  | { kind: 'text'; segments: TextSegment[]; streaming: boolean };
-
-/** 文本块内的普通段落或 Markdown 表格 */
-type TextSegment =
-  | { headers: string[]; kind: 'table'; rows: string[][] }
-  | { kind: 'text'; text: string };
-
 const props = defineProps<{ message: AgentUIMessage }>();
 
 const emit = defineEmits<{
@@ -60,14 +38,20 @@ const emit = defineEmits<{
 }>();
 
 const isUser = computed(() => props.message.role === 'user');
-
 const degraded = computed(() => props.message.metadata?.degraded === true);
-
 const agentAlt = computed(() => props.message.metadata?.agentKey || 'Agent');
+
+const blocks = computed<BlockOrGroup[]>(() =>
+  groupToolBlocks(normalizeParts(props.message.parts as unknown[])),
+);
+
+const copySource = computed(() =>
+  buildCopyText(normalizeParts(props.message.parts as unknown[])),
+);
+const copyable = computed(() => copySource.value.length > 0);
 
 /** 历史消息携带 createTime；流式新消息用挂载时间兜底 */
 const mountedAt = ref('');
-
 onMounted(() => {
   mountedAt.value = formatClock(new Date());
 });
@@ -85,155 +69,6 @@ const historyTime = computed(() => {
 
 const timeText = computed(() => historyTime.value || mountedAt.value);
 
-/** 聊天区不做完整 Markdown 渲染，先去掉模型常带的轻量标记 */
-function cleanText(text: string) {
-  return text.replaceAll('**', '').replaceAll('`', '');
-}
-
-/** 附件大小展示 */
-function formatSize(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
-/** 解析一行表格：去掉外层管道后按 `|` 切分并去空白 */
-function splitRow(line: string): string[] {
-  const withoutOuter = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-  return withoutOuter.split('|').map((cell) => cell.trim());
-}
-
-/** 表头分隔行，例如 | --- | --- | */
-function isSeparator(line: string): boolean {
-  return line.includes('-') && /^\s*\|?[\s:-]+(\|[\s:-]+)+\|?\s*$/.test(line);
-}
-
-/**
- * 把模型文本拆成普通段落与 Markdown 表格。
- * 表格用 Vue 插值渲染（自动转义），不使用 v-html，避免塞入未净化内容。
- *
- * @param text 模型输出文本
- */
-function parseMarkdown(text: string): TextSegment[] {
-  const lines = text.split('\n');
-  const segments: TextSegment[] = [];
-  let plain: string[] = [];
-  let index = 0;
-
-  const flushPlain = () => {
-    if (plain.length > 0) {
-      segments.push({ kind: 'text', text: plain.join('\n') });
-      plain = [];
-    }
-  };
-
-  while (index < lines.length) {
-    const line = lines[index] ?? '';
-    const nextLine = lines[index + 1] ?? '';
-    if (
-      line.includes('|') &&
-      index + 1 < lines.length &&
-      isSeparator(nextLine)
-    ) {
-      flushPlain();
-      const headers = splitRow(line);
-      index += 2;
-      const rows: string[][] = [];
-      while (index < lines.length && (lines[index] ?? '').includes('|')) {
-        rows.push(splitRow(lines[index] ?? ''));
-        index += 1;
-      }
-      segments.push({ headers, kind: 'table', rows });
-    } else {
-      plain.push(line);
-      index += 1;
-    }
-  }
-  flushPlain();
-  return segments;
-}
-
-const blocks = computed<Block[]>(() => {
-  const result: Block[] = [];
-  const citations: Block[] = [];
-  let lastCitation: null | {
-    citations: Extract<AgentArtifact, { type: 'citation' }>[];
-    kind: 'citation';
-  } = null;
-  for (const raw of props.message.parts as unknown[]) {
-    const part = raw as Record<string, unknown>;
-    const type = String(part.type ?? '');
-    if (type === 'text') {
-      result.push({
-        kind: 'text',
-        segments: parseMarkdown(String(part.text ?? '')),
-        streaming: part.state === 'streaming',
-      });
-      continue;
-    }
-    if (type === 'dynamic-tool' || type.startsWith('tool-')) {
-      const approval = part.approval as undefined | { id?: string };
-      result.push({
-        approvalId: approval?.id ?? '',
-        errorText: part.errorText as string | undefined,
-        input: part.input,
-        kind: 'tool',
-        name: type === 'dynamic-tool' ? String(part.toolName) : type.slice(5),
-        output: part.output,
-        state: String(part.state ?? ''),
-      });
-      continue;
-    }
-    if (type === 'data-artifact') {
-      const artifact = part.data as AgentArtifact;
-      if (artifact.type === 'chart')
-        result.push({ kind: 'chart', spec: artifact });
-      if (artifact.type === 'table') result.push({ kind: 'table', artifact });
-      if (artifact.type === 'citation') {
-        if (lastCitation) lastCitation.citations.push(artifact);
-        else {
-          lastCitation = { citations: [artifact], kind: 'citation' };
-          citations.push(lastCitation);
-        }
-      }
-      continue;
-    }
-    if (type === 'data-error') {
-      const data = part.data as { message?: string };
-      result.push({
-        kind: 'error',
-        message: data.message ?? '当前不可用，请稍后再试',
-      });
-    }
-    if (type === 'attachment') {
-      result.push({
-        kind: 'attachment',
-        meta: part.data as AgentAttachmentMeta,
-      });
-    }
-  }
-  return [...result, ...citations];
-});
-
-const textBlocks = computed(() =>
-  blocks.value.filter((block) => block.kind === 'text'),
-);
-
-const copySource = computed(() =>
-  textBlocks.value
-    .map((block) =>
-      block.kind === 'text'
-        ? block.segments
-            .filter((segment) => segment.kind === 'text')
-            .map((segment) => cleanText((segment as { text: string }).text))
-            .join('\n')
-        : '',
-    )
-    .join('\n')
-    .trim(),
-);
-
-const copyable = computed(() => copySource.value.length > 0);
-
 const copied = ref(false);
 
 async function copyText() {
@@ -250,7 +85,6 @@ async function copyText() {
     await navigator.clipboard.writeText(text);
     markCopied();
   } catch {
-    // 非安全上下文 / 旧浏览器兜底
     try {
       const textarea = document.createElement('textarea');
       textarea.value = text;
@@ -266,6 +100,8 @@ async function copyText() {
     }
   }
 }
+
+type ChartSpec = Extract<AgentArtifact, { type: 'chart' }>;
 </script>
 
 <template>
@@ -294,6 +130,7 @@ async function copyText() {
         </div>
 
         <template v-for="(block, index) in blocks" :key="index">
+          <!-- 文本 / Markdown 表格 -->
           <template v-if="block.kind === 'text'">
             <template
               v-for="(segment, segmentIndex) in block.segments"
@@ -303,7 +140,7 @@ async function copyText() {
                 v-if="segment.kind === 'text'"
                 class="whitespace-pre-wrap break-words"
               >
-                {{ cleanText(segment.text) }}
+                {{ cleanText((segment as TextSegmentText).text) }}
                 <span
                   v-if="
                     block.streaming &&
@@ -362,27 +199,18 @@ async function copyText() {
             </template>
           </template>
 
-          <template v-else-if="block.kind === 'tool'">
-            <ToolCall
-              :error-text="block.errorText"
-              :input="block.input"
-              :name="block.name"
-              :output="block.output"
-              :state="block.state"
-            />
-            <ToolApproval
-              v-if="block.state === 'approval-requested' && block.approvalId"
-              :approval-id="block.approvalId"
-              :tool-name="block.name"
-              @respond="emit('approval', $event)"
-            />
-          </template>
-
-          <ArtifactChart
-            v-else-if="block.kind === 'chart'"
-            :spec="block.spec"
+          <!-- 工具分组 -->
+          <ChatToolGroup
+            v-else-if="block.kind === 'tool-group'"
+            :tools="block.tools"
+            @approval="emit('approval', $event)"
           />
 
+          <!-- 图表 / 表格 / 附件 / 引用 -->
+          <ArtifactChart
+            v-else-if="block.kind === 'chart'"
+            :spec="block.spec as ChartSpec"
+          />
           <ArtifactTable
             v-else-if="block.kind === 'table'"
             :artifact-id="block.artifact.artifactId"
@@ -390,27 +218,11 @@ async function copyText() {
             :preview="block.artifact.preview"
             :row-count="block.artifact.rowCount"
           />
-
-          <div
+          <ChatAttachmentChip
             v-else-if="block.kind === 'attachment'"
-            class="flex flex-wrap items-center gap-2"
-          >
-            <span
-              class="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs"
-            >
-              <span
-                class="inline-flex size-2 shrink-0 rounded-full"
-                :class="
-                  block.meta.kind === 'image' ? 'bg-primary' : 'bg-success'
-                "
-              ></span>
-              <span class="max-w-[160px] truncate">{{ block.meta.name }}</span>
-              <span class="text-muted-foreground">
-                {{ formatSize(block.meta.size) }}
-              </span>
-            </span>
-          </div>
-
+            :meta="block.meta"
+            :removable="false"
+          />
           <ArtifactCitation
             v-else-if="block.kind === 'citation'"
             :citations="block.citations"
