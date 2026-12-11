@@ -140,6 +140,27 @@ export class RedisService implements OnModuleDestroy {
   }
 
   /**
+   * 原子按整数增量累加。
+   *
+   * @param key 缓存键
+   * @param amount 增量（可为负用于回滚）
+   */
+  async incrBy(key: string, amount: number): Promise<number> {
+    return this.client.incrby(key, amount);
+  }
+
+  /**
+   * 原子按浮点增量累加（成本等小数计量）。
+   *
+   * @param key 缓存键
+   * @param amount 增量（可为负用于回滚）
+   */
+  async incrByFloat(key: string, amount: number): Promise<number> {
+    const result = await this.client.incrbyfloat(key, amount);
+    return Number(result);
+  }
+
+  /**
    * 读取 Redis INFO，解析为键值对。
    *
    * @param section 可选分区，如 `memory`

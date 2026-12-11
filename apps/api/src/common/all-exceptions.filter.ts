@@ -63,10 +63,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let message = '服务器内部错误';
     let details: unknown;
     let cause = '';
+    let body: any;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
-      const body = exception.getResponse() as any;
+      body = exception.getResponse() as any;
       if (typeof body === 'string') {
         message = body;
       } else if (body?.message) {
@@ -119,9 +120,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     const dbCode = String((details as any)?.dbCode ?? '');
-    const errorCode = dbCode
-      ? `DB_${dbCode}`
-      : (STATUS_ERROR_CODES[status] ?? 'INTERNAL_ERROR');
+    const bodyErrorCode =
+      typeof body === 'object' && body?.errorCode ? body.errorCode : undefined;
+    const errorCode =
+      bodyErrorCode ??
+      (dbCode
+        ? `DB_${dbCode}`
+        : (STATUS_ERROR_CODES[status] ?? 'INTERNAL_ERROR'));
+
+    const retryAfter = (exception as any)?.retryAfter;
+    if (retryAfter !== null && retryAfter !== undefined) {
+      response.setHeader('Retry-After', String(retryAfter));
+    }
 
     response.setHeader('x-request-id', requestId);
     response.status(status).json({

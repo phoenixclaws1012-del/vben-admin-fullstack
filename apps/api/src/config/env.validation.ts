@@ -99,6 +99,12 @@ export const envValidationSchema = Joi.object({
   AGENT_DB_NAME: Joi.string().allow('').optional(),
   /** artifact 落盘目录 */
   AGENT_ARTIFACT_DIR: Joi.string().default('storage/agent-artifacts'),
+  /** 单用户每日对话请求次数上限，0 或负数表示不限制 */
+  AGENT_DAILY_REQUESTS_PER_USER: Joi.number().min(0).default(200),
+  /** 单用户每日 token 合计上限（输入 + 输出），0 或负数表示不限制 */
+  AGENT_DAILY_TOKENS_PER_USER: Joi.number().min(0).default(200_000),
+  /** 单 Agent 每日折算成本上限，口径复用 run 成本公式，0 或负数表示不限制 */
+  AGENT_DAILY_COST_PER_AGENT: Joi.number().min(0).default(5),
 
   /** 操作日志保留天数，0 表示不自动清理 */
   LOG_RETENTION_DAYS: Joi.number().integer().min(0).default(180),

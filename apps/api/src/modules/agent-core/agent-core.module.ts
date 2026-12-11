@@ -31,6 +31,7 @@ import { AgentEvalController } from './eval.controller';
 import { AgentEvaluationService } from './eval/agent-evaluation.service';
 import { AgentModelTestController } from './model-test.controller';
 import { AgentModelTestService } from './model/model-test.service';
+import { AgentQuotaService } from './quota/agent-quota.service';
 import { AgentReplayService } from './replay/agent-replay.service';
 import { AgentRouterService } from './router/agent-router.service';
 import { AgentRuntimeService } from './runtime/agent-runtime.service';
@@ -87,6 +88,7 @@ import { AgentTraceService } from './trace/trace.service';
     AgentEvaluationService,
     AgentModelFactory,
     AgentQueryRewriterService,
+    AgentQuotaService,
     AgentRouterService,
     AgentRuntimeService,
     AgentSessionService,

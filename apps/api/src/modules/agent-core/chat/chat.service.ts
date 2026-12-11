@@ -30,6 +30,7 @@ import { AgentQueryRewriterService } from '../context/query-rewriter.service';
 import { AgentSummarizerService } from '../context/summarizer.service';
 import { estimateTokens } from '../context/token-estimate';
 import { AgentUserMemoryEntity } from '../entities/agent-user-memory.entity';
+import { AgentQuotaService } from '../quota/agent-quota.service';
 import { AgentRouterService } from '../router/agent-router.service';
 import { AgentRuntimeService } from '../runtime/agent-runtime.service';
 import { mapError } from '../runtime/error-mapper';
@@ -70,6 +71,7 @@ export class AgentChatService {
     private readonly config: ConfigService,
     @InjectRepository(AgentUserMemoryEntity)
     private readonly memories: Repository<AgentUserMemoryEntity>,
+    private readonly quota?: AgentQuotaService,
   ) {}
 
   /**
@@ -221,11 +223,24 @@ export class AgentChatService {
       routeInfo = { matchedBy: route.matchedBy, score: route.score };
       session = await this.sessions.create(user.id, definition, question);
     }
+    // 配额：预占 1 次请求并预检 token / 成本预算；进入模型调用前失败需释放预占
+    const releaseQuota = this.quota
+      ? await this.quota.reserveRequest(user.id)
+      : undefined;
+    let finalized = false;
+    try {
+      await this.quota?.assertBudget(user.id, definition.key);
+    } catch (error) {
+      await releaseQuota?.();
+      throw error;
+    }
+
     const locked = await this.sessions.lock(
       session.id,
       `${user.id}:${Date.now()}`,
     );
     if (!locked) {
+      await releaseQuota?.();
       throw new ServiceUnavailableException('当前会话正在处理，请稍候');
     }
 
@@ -362,12 +377,21 @@ export class AgentChatService {
               usage: result.usage,
             });
 
+            await this.quota?.recordUsage(
+              user.id,
+              definition.key,
+              result.usage.inputTokens + result.usage.outputTokens,
+              result.cost,
+            );
+            finalized = true;
+
             if (result.status === 'succeeded') {
               void this.maybeSummarize(session.id, definition.model);
             }
           } catch (error) {
             const mapped = mapError(error);
             this.logger.error(`run ${runId} 编排失败：${mapped.detail}`);
+            if (!finalized) await releaseQuota?.();
             await this.trace.finishRun({
               cost: 0,
               degraded: mapped.degraded,
@@ -395,6 +419,7 @@ export class AgentChatService {
         stream,
       };
     } catch (error) {
+      if (!finalized) await releaseQuota?.();
       await this.sessions.unlock(session.id);
       throw error;
     }
