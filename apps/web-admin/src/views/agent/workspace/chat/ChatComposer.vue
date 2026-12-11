@@ -181,8 +181,8 @@ function onKeydown(event: KeyboardEvent) {
 </template>
 
 <style scoped>
-/* antdv-next TextArea 内部 textarea，min-height 兜底保证三行高 */
+/* antdv-next TextArea 内部 textarea，内联 min-height 由 auto-size 计算，这里 !important 兜底三行高 */
 .composer-input :deep(textarea) {
-  min-height: 96px;
+  min-height: 96px !important;
 }
 </style>
