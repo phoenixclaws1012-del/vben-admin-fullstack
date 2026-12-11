@@ -75,20 +75,25 @@ export function useAgentChat() {
     },
     headers: () => mergeHeaders(),
     prepareSendMessagesRequest: ({ messages, messageId, trigger }) => {
-      // 附件挂到最后一条用户消息的 parts 上，后端据此解析文档并落库附件名
+      // 附件已随乐观消息 parts 携带；仅当历史消息缺附件时兜底追加，避免重复落库。
       const lastIndex = messages.length - 1;
       const augmented = messages.map((message, index) => {
+        const existingParts = Array.isArray(message.parts) ? message.parts : [];
+        const hasAttachment = existingParts.some(
+          (part) => (part as { type?: string })?.type === 'attachment',
+        );
         if (
           message.role !== 'user' ||
           index !== lastIndex ||
-          pendingAttachments.value.length === 0
+          pendingAttachments.value.length === 0 ||
+          hasAttachment
         ) {
           return message;
         }
         return {
           ...message,
           parts: [
-            ...(message.parts ?? []),
+            ...existingParts,
             ...pendingAttachments.value.map((attachment) => ({
               data: attachment,
               type: 'attachment',
@@ -130,27 +135,17 @@ export function useAgentChat() {
     const content = text.trim();
     if (!content && attachments.length === 0) return;
     pendingAttachments.value = attachments;
-    await chat.sendMessage({ text: content });
-
-    // 本地乐观用户消息立即挂上附件 part，发送后即可看到 chip；
-    // 不可变替换消息数组以触发响应式（SDK 消息元素不是响应式代理，直接改属性不更新视图）。
-    // 出站请求的附件挂接仍由 prepareSendMessagesRequest 完成，后端据此解析并落库附件名。
     const attachmentParts = attachments.map((attachment) => ({
       data: attachment,
       type: 'attachment',
     }));
-    const list = chat.messages.value;
-    const lastIndex = list.length - 1;
-    chat.messages.value = list.map((message, index) => {
-      if (message.role !== 'user' || index !== lastIndex) return message;
-      return {
-        ...message,
-        parts: [
-          ...(Array.isArray(message.parts) ? message.parts : []),
-          ...attachmentParts,
-        ],
-      };
-    }) as unknown as AgentUIMessage[];
+    // 直接把文本 + 附件 part 交给 SDK 构造乐观用户消息，发送瞬间即渲染 chip；
+    // 出站消息已携带附件，后端据此解析并落库附件名。
+    const parts = [
+      { type: 'text', text: content },
+      ...attachmentParts,
+    ] as AgentUIMessage['parts'];
+    await chat.sendMessage({ parts });
     pendingAttachments.value = [];
   }
 
