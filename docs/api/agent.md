@@ -17,7 +17,8 @@
 - **定义版本删除约束**：
   - 单版本删除（`DELETE /agent/definition/:id`）只允许删除 `draft` 版本；已发布版本需先下线；该版本存在 `running` 会话时拦截。违反任一条件返回 422。
   - 删除全部版本（`DELETE /agent/definition/:id/versions`）要求该 key 下无已发布版本、无任何版本处于 `running` 会话；存在已发布版本或运行中会话时返回 422。
-- **删除模型的引用拦截**：模型被任意 Agent 版本（草稿或已发布）的主模型或兜底模型引用时，删除返回 422，响应 `details.agents` 为逐版本引用明细（含 key、name、version、status、model、fallbackModel）；无引用时正常删除，供应商不随模型删除。
+- **保存定义时的引用校验**：新增 / 更新定义时，主模型、兜底模型、工具 key 必须存在且未停用，否则返回 400 并指明缺失项；向量模型不能作为 Agent 主模型或兜底模型；单个 Agent 工具不超过 8 个；可见范围只支持 `all`、`role:xxx`、`dept:xxx`（逗号分隔）。
+- **删除模型的引用拦截**：模型被任意 Agent 版本（草稿或已发布）的主模型或兜底模型引用时，删除返回 422，响应 `details.agents` 为逐版本引用明细（含 key、name、version、status、model、fallbackModel）；无引用时正常删除，供应商不随模型删除。工具、模型均提供引用反查接口（见 §6、§8.1）。
 - **模型与供应商密钥**：供应商列表只回掩码字段 `apiKeyMask`（已配置为 `****已配置`，未配置为空串），不回明文；更新供应商时 `apiKey` 留空表示不修改，传值才更新密钥。
 - **工具构成（当前实现）**：登记工具共 6 个 —— 5 个只读（`search_metrics`、`describe_metric`、`query_metric`、`render_chart`、`search_knowledge`）+ 1 个交互（`clarify`，interactive）。
 - **CSV 导出口径**：UTF-8 BOM + CRLF（RFC4180），文件名 `agent-runs-YYYYMMDD-HHmm.csv`；列顺序见「运行记录 · 导出」小节。
@@ -31,6 +32,8 @@
 | POST | `/agent/chat` | Agent:Workspace:Use | 发起对话，返回 UIMessageStream（SSE）。请求体：`messages`（AI SDK UIMessage 数组，必填；后端只取最后一条用户消息文本）、`sessionId`（省略则新建会话）、`trigger`（`submit-message` / `regenerate-message`）、`messageId`（重新生成的消息 ID）。 |
 | GET | `/agent/chat/:sessionId/stream` | Agent:Workspace:Use | 续流：先回放该 run 已产出的 chunk，再接实时流。查询参数 `runId`；响应头 `x-agent-run-id`。 |
 | POST | `/agent/chat/:sessionId/stop` | Agent:Workspace:Use | 停止会话当前活跃 run。请求体 `runId`（省略则停当前会话活跃 run）；返回 `{ runId, stopped }`。由 runtime 中止模型调用，不靠断连接。 |
+
+**配额与限流**：对话开始按 Redis 计数预检三类每日配额——单用户请求数、单用户 token 合计、单 Agent 成本（默认值与环境变量见 [`../deploy.md`](../deploy.md)）。任一维度超限返回 **429**，错误码 `AGENT_QUOTA_EXCEEDED`，响应头 `Retry-After` 为到次日零点的剩余秒数，错误体 `details: { dimension, limit, used }`（`dimension` 为 `requests` / `tokens` / `cost`）。Redis 不可用时 fail-open 放行并记 warn；token / 成本在 run 结束后按实际用量补差累加。
 
 ## 2. 会话
 
@@ -174,3 +177,13 @@
 | POST | `/agent/knowledge/:id/reindex` | Agent:Knowledge:Reindex | 重建文档切片与向量（重新入队摄取任务）。返回 `{ queued: true }`；文档正在处理中返回 400。 |
 | DELETE | `/agent/knowledge/:id` | Agent:Knowledge:Delete | 软删文档并释放文件引用；不可见或不存在返回 404。 |
 | POST | `/agent/knowledge/search` | Agent:Knowledge:Search | 检索测试：用真实检索服务跑一条问题，验收召回效果。请求体 `query`（必填，1–200 字符）、`topK`（3–5，默认 4）。返回 `{ items, total }`；命中条目含 `documentId`、`chunkId`、`headingPath`、`content`、`score` 等。 |
+
+## 11. 变更记录（审计）
+
+控制器：`audit.controller.ts`，前缀 `/api/agent`。只读审计列表，记录 Agent 配置与运维操作的 before/after 字段级 diff；不复制对话正文与 prompt 原文，密钥类字段掩码。
+
+| 方法 | 路径 | 权限码 | 说明 |
+| --- | --- | --- | --- |
+| GET | `/agent/audit/list` | Agent:Audit:List | 变更记录分页列表，按操作时间倒序。查询参数：`resourceType`（定义 / 用例 / 工具 / 模型 / 供应商 / 指标 / 知识文档）、`resourceKey`（业务标识模糊）、`action`（动作精确）、`actorId`（操作人）、`startTime` / `endTime`（ISO 闭区间）、`page`、`pageSize`。返回 `{ items, total }`，条目含 `id`、`actorId`、`actorName`、`action`、`resourceType`、`resourceId`、`resourceKey`、`before`、`after`、`ip`、`requestId`、`createdAt`。 |
+
+审计写入为 best-effort：落库失败只记 warn，不阻断业务；只读接口（列表、详情、引用反查、检索测试）不落审计行。

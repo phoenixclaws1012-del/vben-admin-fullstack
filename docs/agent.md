@@ -132,7 +132,7 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 
 ## 11. 已知边界 / 待办
 
-- 越权取数返回 `PERMISSION_DENIED`，错误写入 run/span；Agent 配置变更与越权操作**暂未接入 `sys_log` 操作审计**。全局日志拦截器只覆盖 `/system/*`、`/user/profile`、`/auth/password`，`/api/agent/*` 不在其列。
+- 越权取数返回 `PERMISSION_DENIED`，错误写入 run/span；Agent 配置变更由独立审计模块写入 `sys_agent_audit_log`（before/after 字段级 diff，见 [`api/agent.md`](./api/agent.md) §11）。全局 `sys_log` 拦截器仍只覆盖 `/system/*`、`/user/profile`、`/auth/password`，`/api/agent/*` 不进 `sys_log`，两套日志口径不同。
 
 ## 12. P0 后的能力边界（Agent 管理台）
 
@@ -141,5 +141,7 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 - 评测用例 CRUD 与立即评测：用例新增 / 列表 / 更新 / 删除，以及对某一定义跑一次评测（不改变定义发布状态）。
 - 版本生命周期：单版本删除、删除某 key 全部版本、下线（撤回已发布版本）。
 - 复制为草稿：以某版本配置为模板派生新的草稿定义。
-- 工具引用反查：查看某个工具被哪些 Agent（draft + published）引用。
+- 工具 / 模型引用反查：查看某个工具或模型被哪些 Agent 版本（draft + published）引用；模型被引用时禁止删除并返回逐版本明细。
 - 工具只读试运行：干跑上下文执行 read 类工具，不写库、不发消息；interactive 工具不支持试运行。
+- 变更记录审计：配置与运维操作写入 `sys_agent_audit_log`，支持按资源类型 / key / 操作人 / 时间范围查询。
+- 每日配额限流：按单用户请求数、单用户 token、单 Agent 成本三类维度 Redis 计数，超限 429。

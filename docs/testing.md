@@ -6,8 +6,8 @@
 
 | 层级 | 位置 | 数量（2026-12-11） | 覆盖内容 |
 | --- | --- | --- | --- |
-| 后端单测 | `apps/api/src/**/*.spec.ts` | 64 个套件 / 463 个用例 | 登录、验证码、权限、数据范围、用户、角色、菜单、部门、岗位、字典、参数、文件、日志、公告、任务、缓存、监控、导入导出、CSV、工作台、富文本，以及 Agent runtime / 工具 / 评测 / 配置 |
-| API E2E | `tests/e2e/api.spec.ts`、`tests/e2e/data-scope.spec.ts` | 39 个用例 | 健康检查、登录日志、用户 CRUD 与导入导出、角色、菜单分组、数据权限矩阵、参数加密、任务与失败重导、岗位约束、文件上传与引用保护 |
+| 后端单测 | `apps/api/src/**/*.spec.ts` | 68 个套件 / 505 个用例 | 登录、验证码、权限、数据范围、用户、角色、菜单、部门、岗位、字典、参数、文件、日志、公告、任务、缓存、监控、导入导出、CSV、工作台、富文本，以及 Agent runtime / 工具 / 评测 / 配置 / 审计 / 配额 / 引用反查 |
+| API E2E | `tests/e2e/api.spec.ts`、`tests/e2e/data-scope.spec.ts`、`tests/e2e/agent.spec.ts` | 45 个用例 | 健康检查、登录日志、用户 CRUD 与导入导出、角色、菜单分组、数据权限矩阵、参数加密、任务与失败重导、岗位约束、文件上传与引用保护；Agent 发布门槛 / 删除版本前置 / 工具试运行 / 导出鉴权 / 模型删除 403 等 6 条 |
 | 浏览器 E2E | `tests/e2e-ui/*.spec.ts`（6 个 `.spec.ts`：`config-watermark`、`dashboard`、`file`、`post`、`system-pages`、`ui`） | 15 个用例 | 登录→用户 CRUD→操作历史、部门/字典/菜单/公告/任务/导入导出/参数、工作台与运营概况、岗位 CRUD、文件上传与删除 |
 
 浏览器 E2E 里 `ui.spec.ts` 是一条完整业务链路，其余按模块拆分；共同覆盖真实登录页、真实 API 与真实前端。**Agent 目前只有后端单测，没有 Agent 浏览器 E2E**：上述 6 个 spec、15 个 UI E2E 均为系统管理与工作台页面，不包含 Agent 配置页、工作台对话页或运行记录页，不要把 Agent 算进已有 UI E2E 覆盖。
@@ -30,7 +30,7 @@ pnpm --filter @vben/api migration:run
 pnpm -F @vben/api exec jest --runInBand
 ```
 
-预期：64 个套件、463 个用例全部通过。单测不依赖正在运行的 API，但部分用例需要测试数据库配置。
+预期：68 个套件、505 个用例全部通过。单测不依赖正在运行的 API，但部分用例需要测试数据库配置。
 
 ## 4. API E2E
 
@@ -48,7 +48,7 @@ pnpm -F @vben/api build && node apps/api/dist/main.js
 pnpm exec playwright test --config=playwright.e2e.config.ts
 ```
 
-预期：39/39 通过。可通过环境变量覆盖地址与账号：
+预期：45/45 通过。可通过环境变量覆盖地址与账号：
 
 ```bash
 API_BASE_URL=http://127.0.0.1:5320 \
@@ -104,7 +104,7 @@ pnpm exec playwright test --config=playwright.ui.config.ts
 3. Jest 单测。
 4. 构建 API 与 Web。
 5. 启动 API，等待 `/api/health` 返回 200。
-6. 运行 39 个 API E2E。
+6. 运行 45 个 API E2E。
 7. 安装 Chromium 及其系统依赖。
 8. 运行浏览器 E2E；`CI=true` 时由 Playwright 自动启动 Vite，端口 5777。
 9. 失败时上传 `test-results/` 和 API 日志。
@@ -134,11 +134,11 @@ curl -s 'http://127.0.0.1:5320/api/system/user/list?page=1&pageSize=50&username=
 2026-12-11 本地复跑：
 
 ```text
-Jest：64 suites / 463 tests passed
-API E2E：39/39 passed
+Jest：68 suites / 505 tests passed
+API E2E：45/45 passed
 浏览器 E2E：15/15 passed（约 1.5 分钟）
 ```
 
-Agent 目前只由后端单测覆盖（runtime、工具、评测、配置等），没有 Agent 浏览器 E2E；上面 15 个浏览器 E2E 不包含 Agent 相关页面。
+Agent 目前由后端单测与 API E2E 覆盖（runtime、工具、评测、配置、审计、配额、引用反查、发布门槛等），**没有 Agent 浏览器 E2E**；上面 15 个浏览器 E2E 不包含 Agent 配置页、工作台对话页或运行记录页。
 
 浏览器 E2E 同时用 `CI=1`、独立端口 5778 验证过自动启动 Web 的路径，用户已启动的 5777/5320 服务未被停止。

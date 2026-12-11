@@ -1,9 +1,11 @@
-# Agent 操作审计与配额设计（阶段 0 草案）
+# Agent 操作审计与配额设计
 
-> 范围：本文覆盖 **阶段 1（Agent 操作审计）** 落地设计与 **阶段 3（配额与限流）** 实现口径。阶段 2/4 不在本文展开。
+> **落地状态（2026-12-11）**：阶段 1（Agent 操作审计）与阶段 3（配额与限流）**已实现**，下文字段、键、权限码、默认值均与代码对齐；阶段 2 权限矩阵见 [`agent-permission-matrix.md`](./agent-permission-matrix.md)，阶段 4 引用一致性与巡检见 [`agent-admin-operations.md`](./agent-admin-operations.md) §六。
 > 基线复核日期：2026-12-11；代码口径以 `apps/api/src/modules/agent-core/**`、`apps/api/src/modules/agent-tools/**`、`apps/api/src/modules/knowledge/**` 为准。
 
-## 1. 基线复核结论
+## 1. 基线复核结论（阶段 0 历史快照）
+
+> 以下为阶段 0 复核时的基线记录，仅作历史对照；当前实现以 §2–§7 与代码为准。
 
 复核时的真实状态（本地仓库 `/Users/y2001/code/agent/vben`）：
 
@@ -16,7 +18,7 @@
 | 最新迁移号 | `1796652000000-AgentRunTiming`（新增迁移从 `1796653000000` 起编，不改历史迁移） |
 | 既有审计缺口 | 全局日志拦截器只覆盖 `/system/*`、`/user/profile`、`/auth/password`，`/api/agent/*` 配置变更与越权操作**未落 `sys_log`**（见 `docs/agent.md` §11、`docs/agent-admin-operations.md` §五） |
 
-## 2. 审计表 `sys_agent_audit_log`
+## 2. 审计表 `sys_agent_audit_log`（阶段 1 已实现）
 
 ### 2.1 字段
 
