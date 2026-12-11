@@ -1,7 +1,11 @@
 <script setup lang="ts">
+import type { AgentApi } from '#/api/agent';
+
 import { computed } from 'vue';
 
 import { Alert, Tag } from 'antdv-next';
+
+import { DEFINITION_STATUS_META, unknownMeta } from '../../shared/status';
 
 const props = defineProps<{
   kind: 'model' | 'provider';
@@ -11,8 +15,10 @@ const props = defineProps<{
   name: string;
   /** 模型 key，删除模型时在标题里展示 */
   code?: string;
-  /** 引用该模型的 Agent key（模型停用 / 删除场景） */
+  /** 引用该模型的 Agent key（停用场景兜底） */
   agentKeys?: string[];
+  /** 引用该模型的逐版本明细（删除场景优先使用） */
+  references?: AgentApi.ModelReference[];
   /** 模型引用数据是否加载成功（模型停用 / 删除场景） */
   loaded?: boolean;
   /** 供应商下挂模型数量（供应商停用场景） */
@@ -22,10 +28,16 @@ const props = defineProps<{
 }>();
 
 const agentKeys = computed(() => props.agentKeys ?? []);
+const references = computed(() => props.references ?? []);
 const loaded = computed(() => props.loaded ?? true);
 const modelCount = computed(() => props.modelCount ?? 0);
 const modelCountLoaded = computed(() => props.modelCountLoaded ?? true);
 const isDelete = computed(() => props.action === 'delete');
+
+/** 版本状态文案统一走 shared/status.ts，未知状态降级中性样式 */
+function statusLabel(status: AgentApi.ModelReference['status']) {
+  return (DEFINITION_STATUS_META[status] ?? unknownMeta(status)).label;
+}
 </script>
 
 <template>
@@ -49,6 +61,27 @@ const isDelete = computed(() => props.action === 'delete');
                 : '当前账号无法获取 Agent 引用信息（权限不足或接口异常），请确认没有 Agent 正在使用该模型后再停用。'
             }}
           </p>
+          <template v-else-if="references.length > 0">
+            <p>
+              以下 {{ references.length }} 个 Agent
+              版本正在把该模型作为主模型或兜底模型：
+            </p>
+            <div class="flex flex-col gap-1">
+              <div
+                v-for="ref in references"
+                :key="ref.id"
+                class="flex flex-wrap items-center gap-1"
+              >
+                <Tag>{{ ref.key }} v{{ ref.version }}</Tag>
+                <span class="text-xs text-muted-foreground">
+                  {{ ref.name }} · {{ statusLabel(ref.status) }}
+                </span>
+              </div>
+            </div>
+            <p v-if="isDelete" class="text-muted-foreground">
+              需先解除这些 Agent 版本的引用后才能删除。
+            </p>
+          </template>
           <template v-else-if="agentKeys.length > 0">
             <p>
               以下 {{ agentKeys.length }} 个 Agent

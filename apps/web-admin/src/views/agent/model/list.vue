@@ -20,6 +20,7 @@ import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
   deleteModel,
   getModelList,
+  getModelReferences,
   testModelConnection,
   updateModel,
 } from '#/api/agent';
@@ -32,6 +33,7 @@ import { MODAL_WIDTH } from '../shared/layout';
 import { ENABLED_META } from '../shared/status';
 import CapabilityTags from './components/capability-tags.vue';
 import { collectModelReferences } from './components/impact';
+import ModelReferenceDrawer from './components/reference-drawer.vue';
 import StopConfirmContent from './components/stop-confirm-content.vue';
 import EmbeddingForm from './modules/embedding-form.vue';
 import ModelForm from './modules/model-form.vue';
@@ -58,10 +60,15 @@ const rows = ref<AgentApi.Model[]>([]);
 /** 正在启停的模型 id，防止重复提交与界面抖动 */
 const pendingId = ref<null | string>(null);
 
-/** 删除确认弹窗的目标模型与引用统计 */
+/** 删除确认弹窗的目标模型与引用明细（逐版本对象数组） */
 const deleteTarget = ref<AgentApi.Model | null>(null);
-const deleteAgentKeys = ref<string[]>([]);
+const deleteReferences = ref<AgentApi.ModelReference[]>([]);
 const deleteLoaded = ref(true);
+
+/** 引用明细抽屉 */
+const referenceDrawerRef = ref<InstanceType<
+  typeof ModelReferenceDrawer
+> | null>(null);
 
 /** 正在测试连接的模型 id，防连点；结果与兜底错误填进结果弹窗 */
 const testingId = ref<null | string>(null);
@@ -111,12 +118,14 @@ const [DeleteModal, deleteModalApi] = useVbenModal<AgentApi.Model | null>({
       deleteModalApi.close();
       await gridApi.query();
     } catch (error) {
-      const agents = extractReferenceAgents(error);
-      if (agents) {
-        // 422：回填服务端引用清单，保持弹窗打开、列表行不动
-        deleteAgentKeys.value = agents;
+      const refs = extractReferenceReferences(error);
+      if (refs) {
+        // 422：回填服务端逐版本引用清单，保持弹窗打开、列表行不动
+        deleteReferences.value = refs;
         deleteLoaded.value = true;
         deleteModalApi.setState({ confirmDisabled: true });
+        // 自动打开引用抽屉，直接看到剩余被引用版本
+        referenceDrawerRef.value?.showWithReferences(row, refs);
       } else if (!isHandledHttpError(error)) {
         message.error('操作失败，模型未删除');
       }
@@ -181,7 +190,7 @@ const columns = [
     fixed: 'right',
     slots: { default: 'action' },
     title: '操作',
-    width: 180,
+    width: 230,
   },
 ];
 
@@ -234,6 +243,11 @@ function onEdit(row: AgentApi.Model) {
     .open();
 }
 
+/** 打开引用明细抽屉：展示哪些 Agent 版本引用了该模型 */
+function onReference(row: AgentApi.Model) {
+  referenceDrawerRef.value?.show(row);
+}
+
 /** 列表直接启停；失败回滚到原状态并提示 */
 async function onToggleModel(row: AgentApi.Model) {
   const willEnable = row.status !== 1;
@@ -277,33 +291,47 @@ async function applyModelStatus(row: AgentApi.Model, status: 0 | 1) {
   }
 }
 
-/** 删除前统计引用方；有引用时禁用确认按钮，取不到定义列表时走降级提示 */
+/** 删除前按引用明细接口预检；有引用禁用确认按钮，取不到时走降级提示 */
 async function onDelete(row: AgentApi.Model) {
-  const refs = await collectModelReferences(row.key);
   deleteTarget.value = row;
-  deleteAgentKeys.value = refs.agentKeys;
-  deleteLoaded.value = refs.loaded;
-  deleteModalApi.setState({
-    confirmDisabled: refs.loaded && refs.agentKeys.length > 0,
-  });
+  deleteReferences.value = [];
+  deleteLoaded.value = false;
+  deleteModalApi.setState({ confirmDisabled: true });
   deleteModalApi.setData(row).open();
+  try {
+    const refs = await getModelReferences(row.id);
+    deleteReferences.value = refs;
+    deleteLoaded.value = true;
+    deleteModalApi.setState({ confirmDisabled: refs.length > 0 });
+  } catch {
+    // 无权限或接口异常：允许提交，真实拦截由后端 422 兜底
+    deleteLoaded.value = false;
+    deleteModalApi.setState({ confirmDisabled: false });
+  }
 }
 
 /**
- * 从 422 响应体提取引用该模型的 Agent key；非 422 或清单为空时返回 null。
+ * 从 422 响应体提取引用该模型的逐版本明细；非 422 或清单为空时返回 null。
  */
-function extractReferenceAgents(error: unknown): null | string[] {
+function extractReferenceReferences(
+  error: unknown,
+): AgentApi.ModelReference[] | null {
   const response = (
     error as {
       response?: {
         status?: number;
-        data?: { details?: { agents?: string[] } };
+        data?: { details?: { agents?: unknown } };
       };
     }
   )?.response;
   if (response?.status !== 422) return null;
   const agents = response.data?.details?.agents;
-  return Array.isArray(agents) && agents.length > 0 ? [...agents] : null;
+  if (!Array.isArray(agents) || agents.length === 0) return null;
+  return agents.filter((item): item is AgentApi.ModelReference => {
+    if (!item || typeof item !== 'object') return false;
+    const record = item as Record<string, unknown>;
+    return 'key' in record && 'version' in record;
+  });
 }
 
 /** 测试连接：先开结果弹窗再请求；结果用 Modal + Descriptions 展示，不用 message 承载 */
@@ -358,6 +386,7 @@ function onProvidersChanged() {
     <ModelFormModal @success="gridApi.query()" />
     <EmbeddingFormModal @success="gridApi.query()" />
     <ProviderListModal @changed="onProvidersChanged" />
+    <ModelReferenceDrawer ref="referenceDrawerRef" />
     <DeleteModal
       :class="MODAL_WIDTH.sm"
       confirm-text="确认删除"
@@ -365,10 +394,10 @@ function onProvidersChanged() {
     >
       <StopConfirmContent
         action="delete"
-        :agent-keys="deleteAgentKeys"
         :code="deleteTarget?.key"
         :loaded="deleteLoaded"
         :name="deleteTarget?.modelId ?? ''"
+        :references="deleteReferences"
         kind="model"
       />
     </DeleteModal>
@@ -515,6 +544,14 @@ function onProvidersChanged() {
           @click="onTestConnection(row)"
         >
           测试连接
+        </Button>
+        <Button
+          v-access:code="'Agent:Model:List'"
+          size="small"
+          type="link"
+          @click="onReference(row)"
+        >
+          引用
         </Button>
         <Button
           v-access:code="'Agent:Model:Delete'"

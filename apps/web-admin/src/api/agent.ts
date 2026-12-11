@@ -1,6 +1,7 @@
 import type {
   AgentArtifact,
   AgentDefinition,
+  AgentDefinitionDeleteResult,
   AgentEvalCase,
   AgentEvalCaseInput,
   AgentEvalReport,
@@ -9,6 +10,7 @@ import type {
   AgentMetricPreviewResult,
   AgentModel,
   AgentModelProvider,
+  AgentModelReference,
   AgentModelTestResult,
   AgentRun,
   AgentRunListQuery,
@@ -28,9 +30,11 @@ import { requestClient } from '#/api/request';
 
 export namespace AgentApi {
   export type Definition = AgentDefinition;
+  export type DefinitionDeleteResult = AgentDefinitionDeleteResult;
   export type Tool = AgentToolItem;
   export type Metric = MetricDefinition;
   export type Model = AgentModel;
+  export type ModelReference = AgentModelReference;
   export type Provider = AgentModelProvider;
   export type Session = AgentSession;
   export type Message = AgentMessage;
@@ -216,7 +220,7 @@ export function updateModel(id: string, data: Partial<AgentApi.Model>) {
  * 删除模型（物理删除）。
  *
  * 被任一 Agent 定义（含草稿与已发布，主模型或兜底模型）引用时，
- * 后端返回 422，`details.agents` 是被引用的 Agent key 列表。
+ * 后端返回 422，`details.agents` 是被引用的逐版本对象数组（AgentModelReference）。
  */
 export function deleteModel(id: string) {
   return requestClient.delete<{ id: string }>(`/agent/model/${id}`);
@@ -392,6 +396,13 @@ export function deleteDefinition(id: string) {
   return requestClient.delete<{ id: string }>(`/agent/definition/${id}`);
 }
 
+/** 删除同一 key 的全部版本（存在已发布版本或运行中会话会被后端拒绝） */
+export function deleteDefinitionVersions(id: string) {
+  return requestClient.delete<AgentApi.DefinitionDeleteResult>(
+    `/agent/definition/${id}/versions`,
+  );
+}
+
 /** 下线：把该 key 的已发布版本转回草稿 */
 export function unpublishDefinition(id: string) {
   return requestClient.post<AgentDefinition>(
@@ -403,6 +414,13 @@ export function unpublishDefinition(id: string) {
 export function getToolReferences(id: string) {
   return requestClient.get<{ items: AgentToolReference[] }>(
     `/agent/tool/${id}/references`,
+  );
+}
+
+/** 模型被哪些 Agent 版本引用（主模型或兜底模型，逐版本明细） */
+export function getModelReferences(id: string) {
+  return requestClient.get<AgentApi.ModelReference[]>(
+    `/agent/model/${id}/references`,
   );
 }
 

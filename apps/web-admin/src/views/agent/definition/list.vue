@@ -16,6 +16,7 @@ import { useVbenVxeGrid, VbenTableAction } from '#/adapter/vxe-table';
 import {
   createDefinition,
   deleteDefinition,
+  deleteDefinitionVersions,
   getDefinitionList,
   getModelList,
   getToolList,
@@ -588,7 +589,7 @@ function onDelete(group: DefinitionGroup) {
     DEFINITION_STATUS_META[target.status as AgentApi.Definition['status']]
       .label;
   AntModal.confirm({
-    title: '删除定义版本',
+    title: '删除版本',
     content: `确定删除 Key「${group.key}」的 v${target.version}（${statusLabel}）？删除后不可恢复，历史运行记录仍会保留。`,
     okText: '删除',
     okButtonProps: { danger: true },
@@ -597,6 +598,34 @@ function onDelete(group: DefinitionGroup) {
       try {
         await deleteDefinition(target.id);
         message.success(`已删除 v${target.version}`);
+        gridApi.query();
+      } catch (error) {
+        // 422（已发布 / 运行中会话）等后端可读原因由拦截器统一弹出
+        if (!isHandledHttpError(error)) {
+          message.error(readErrorMessage(error));
+        }
+      }
+    },
+  });
+}
+
+/** 删除同一 key 的全部版本；存在已发布版本时入口置灰，点击由 handler 内拦截 */
+function onDeleteAll(group: DefinitionGroup) {
+  if (group.published) return;
+  const versionLabels = group.versions
+    .toSorted((a, b) => a.version - b.version)
+    .map((v) => `v${v.version}`)
+    .join('、');
+  AntModal.confirm({
+    title: '删除全部版本',
+    content: `确定删除 Key「${group.key}」的全部 ${group.versions.length} 个版本（${versionLabels}）？删除后不可恢复，历史运行记录仍会保留。`,
+    okText: '删除全部版本',
+    okButtonProps: { danger: true },
+    maskClosable: false,
+    onOk: async () => {
+      try {
+        const result = await deleteDefinitionVersions(group.editTarget.id);
+        message.success(`已删除 ${result.deleted} 个版本`);
         gridApi.query();
       } catch (error) {
         // 422（已发布 / 运行中会话）等后端可读原因由拦截器统一弹出
@@ -645,11 +674,12 @@ function applySavedDefinition(saved: AgentApi.Definition) {
 }
 
 /**
- * 行操作：高频（编辑 / 发布 / 下线 / 删除）行内展示，
- * 低频（评测 / 复制为草稿 / 历史）收进「更多」下拉。
+ * 行操作：高频（编辑 / 发布 / 下线 / 删除版本）行内展示，
+ * 低频（评测 / 复制为草稿 / 历史 / 删除全部版本）收进「更多」下拉。
  */
 function rowActions(row: DefinitionGroup) {
   const deletable = deleteTarget(row);
+  const allDeletable = !row.published;
   return {
     actions: [
       {
@@ -670,7 +700,7 @@ function rowActions(row: DefinitionGroup) {
         onClick: () => onUnpublish(row),
       },
       {
-        text: '删除',
+        text: '删除版本',
         icon: 'lucide:trash-2',
         danger: true,
         auth: ['Agent:Definition:Edit'],
@@ -697,6 +727,16 @@ function rowActions(row: DefinitionGroup) {
         text: '历史',
         icon: 'lucide:history',
         onClick: () => onHistory(row),
+      },
+      {
+        text: '删除全部版本',
+        icon: 'lucide:trash-2',
+        danger: true,
+        auth: ['Agent:Definition:Edit'],
+        // 同入口径：不用原生 disabled，置灰类 + tooltip，点击由 onDeleteAll 内拦截
+        class: allDeletable ? undefined : 'cursor-not-allowed opacity-50',
+        tooltip: allDeletable ? undefined : '请先下线已发布版本',
+        onClick: () => onDeleteAll(row),
       },
     ],
   };
