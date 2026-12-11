@@ -132,7 +132,7 @@ function onKeydown(event: KeyboardEvent) {
         v-model:value="text"
         :auto-size="{ maxRows: 8, minRows: 3 }"
         :bordered="false"
-        class="min-w-0 flex-1 bg-transparent"
+        class="min-w-0 flex-1 bg-transparent min-h-[96px]"
         placeholder="问一个业务问题，工作台会自动选择合适的 Agent"
         @keydown="onKeydown"
         @paste="onPaste"
