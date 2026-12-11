@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { AgentApi } from '#/api/agent';
+import type { AgentApi, AgentAttachmentMeta } from '#/api/agent';
 
 import { nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
@@ -173,8 +173,8 @@ function onCreate() {
   newSession();
 }
 
-async function onSend(text: string) {
-  await send(text);
+async function onSend(text: string, attachments: AgentAttachmentMeta[] = []) {
+  await send(text, attachments);
 }
 
 function onPrompt(text: string) {
@@ -270,9 +270,9 @@ function onApproval(payload: { approved: boolean; id: string }) {
           </div>
 
           <MessageItem
-            v-for="message in messages"
-            :key="message.id"
-            :message="message"
+            v-for="msg in messages"
+            :key="msg.id"
+            :message="msg"
             @approval="onApproval"
           />
 

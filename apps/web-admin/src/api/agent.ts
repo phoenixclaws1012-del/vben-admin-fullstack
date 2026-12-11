@@ -312,6 +312,24 @@ export function getArtifact(id: string) {
   return requestClient.get<AgentApi.ArtifactData>(`/agent/artifact/${id}`);
 }
 
+/** 工作台附件元信息 */
+export interface AgentAttachmentMeta {
+  ext: string;
+  id: string;
+  kind: 'document' | 'image';
+  mime: string;
+  name: string;
+  size: number;
+  url: string;
+}
+
+/** 工作台附件上传 */
+export function uploadAgentAttachment(file: File) {
+  return requestClient.upload<AgentAttachmentMeta>('/agent/attachment/upload', {
+    file,
+  });
+}
+
 /** 知识库文档列表 */
 export function getKnowledgeList(params: AgentApi.KnowledgeListParams) {
   return requestClient.get<{

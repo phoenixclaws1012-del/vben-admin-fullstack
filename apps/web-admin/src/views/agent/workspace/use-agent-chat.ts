@@ -1,5 +1,7 @@
 import type { AgentUIMessage } from './types';
 
+import type { AgentAttachmentMeta } from '#/api/agent';
+
 import { computed, ref } from 'vue';
 
 import { useAccessStore } from '@vben/stores';
@@ -43,6 +45,9 @@ export function useAgentChat() {
       ? { Authorization: `Bearer ${accessStore.accessToken}` }
       : {};
 
+  /** 本轮待发送的附件，随最后一条用户消息 parts 一起提交 */
+  const pendingAttachments = ref<AgentAttachmentMeta[]>([]);
+
   /** 合并鉴权头，HeadersInit 可能是 Headers 或数组，统一转 Headers */
   const mergeHeaders = (base?: HeadersInit): Headers => {
     const headers = new Headers(base);
@@ -69,14 +74,37 @@ export function useAgentChat() {
       return response;
     },
     headers: () => mergeHeaders(),
-    prepareSendMessagesRequest: ({ messages, messageId, trigger }) => ({
-      body: {
-        messageId,
-        messages,
-        sessionId: sessionId.value,
-        trigger,
-      },
-    }),
+    prepareSendMessagesRequest: ({ messages, messageId, trigger }) => {
+      // 附件挂到最后一条用户消息的 parts 上，后端据此解析文档并落库附件名
+      const lastIndex = messages.length - 1;
+      const augmented = messages.map((message, index) => {
+        if (
+          message.role !== 'user' ||
+          index !== lastIndex ||
+          pendingAttachments.value.length === 0
+        ) {
+          return message;
+        }
+        return {
+          ...message,
+          parts: [
+            ...(message.parts ?? []),
+            ...pendingAttachments.value.map((attachment) => ({
+              data: attachment,
+              type: 'attachment',
+            })),
+          ],
+        };
+      });
+      return {
+        body: {
+          messageId,
+          messages: augmented,
+          sessionId: sessionId.value,
+          trigger,
+        },
+      };
+    },
     prepareReconnectToStreamRequest: ({ credentials, headers }) => ({
       api: `/api/agent/chat/${sessionId.value}/stream?runId=${runId.value}`,
       credentials,
@@ -97,11 +125,13 @@ export function useAgentChat() {
     transport,
   });
 
-  /** 发送一条消息 */
-  async function send(text: string) {
+  /** 发送一条消息，可携带附件元信息 */
+  async function send(text: string, attachments: AgentAttachmentMeta[] = []) {
     const content = text.trim();
-    if (!content) return;
+    if (!content && attachments.length === 0) return;
+    pendingAttachments.value = attachments;
     await chat.sendMessage({ text: content });
+    pendingAttachments.value = [];
   }
 
   /** 停止生成：先停服务端 run，再断本地流 */

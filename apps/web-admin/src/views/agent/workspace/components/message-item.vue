@@ -3,6 +3,8 @@ import type { AgentArtifact } from '@vben/contracts';
 
 import type { AgentUIMessage } from '../types';
 
+import type { AgentAttachmentMeta } from '#/api/agent';
+
 import { computed, onMounted, ref } from 'vue';
 
 import { VbenAvatar } from '@vben/common-ui';
@@ -40,10 +42,16 @@ type Block =
       citations: Extract<AgentArtifact, { type: 'citation' }>[];
       kind: 'citation';
     }
+  | { kind: 'attachment'; meta: AgentAttachmentMeta }
   | { kind: 'chart'; spec: Extract<AgentArtifact, { type: 'chart' }> }
   | { kind: 'error'; message: string }
   | { kind: 'table'; artifact: Extract<AgentArtifact, { type: 'table' }> }
-  | { kind: 'text'; streaming: boolean; text: string };
+  | { kind: 'text'; segments: TextSegment[]; streaming: boolean };
+
+/** 文本块内的普通段落或 Markdown 表格 */
+type TextSegment =
+  | { headers: string[]; kind: 'table'; rows: string[][] }
+  | { kind: 'text'; text: string };
 
 const props = defineProps<{ message: AgentUIMessage }>();
 
@@ -82,6 +90,68 @@ function cleanText(text: string) {
   return text.replaceAll('**', '').replaceAll('`', '');
 }
 
+/** 附件大小展示 */
+function formatSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** 解析一行表格：去掉外层管道后按 `|` 切分并去空白 */
+function splitRow(line: string): string[] {
+  const withoutOuter = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return withoutOuter.split('|').map((cell) => cell.trim());
+}
+
+/** 表头分隔行，例如 | --- | --- | */
+function isSeparator(line: string): boolean {
+  return line.includes('-') && /^\s*\|?[\s:-]+(\|[\s:-]+)+\|?\s*$/.test(line);
+}
+
+/**
+ * 把模型文本拆成普通段落与 Markdown 表格。
+ * 表格用 Vue 插值渲染（自动转义），不使用 v-html，避免塞入未净化内容。
+ *
+ * @param text 模型输出文本
+ */
+function parseMarkdown(text: string): TextSegment[] {
+  const lines = text.split('\n');
+  const segments: TextSegment[] = [];
+  let plain: string[] = [];
+  let index = 0;
+
+  const flushPlain = () => {
+    if (plain.length > 0) {
+      segments.push({ kind: 'text', text: plain.join('\n') });
+      plain = [];
+    }
+  };
+
+  while (index < lines.length) {
+    const line = lines[index] ?? '';
+    const nextLine = lines[index + 1] ?? '';
+    if (
+      line.includes('|') &&
+      index + 1 < lines.length &&
+      isSeparator(nextLine)
+    ) {
+      flushPlain();
+      const headers = splitRow(line);
+      index += 2;
+      const rows: string[][] = [];
+      while (index < lines.length && (lines[index] ?? '').includes('|')) {
+        rows.push(splitRow(lines[index] ?? ''));
+        index += 1;
+      }
+      segments.push({ headers, kind: 'table', rows });
+    } else {
+      plain.push(line);
+      index += 1;
+    }
+  }
+  flushPlain();
+  return segments;
+}
+
 const blocks = computed<Block[]>(() => {
   const result: Block[] = [];
   const citations: Block[] = [];
@@ -95,8 +165,8 @@ const blocks = computed<Block[]>(() => {
     if (type === 'text') {
       result.push({
         kind: 'text',
+        segments: parseMarkdown(String(part.text ?? '')),
         streaming: part.state === 'streaming',
-        text: String(part.text ?? ''),
       });
       continue;
     }
@@ -134,6 +204,12 @@ const blocks = computed<Block[]>(() => {
         message: data.message ?? '当前不可用，请稍后再试',
       });
     }
+    if (type === 'attachment') {
+      result.push({
+        kind: 'attachment',
+        meta: part.data as AgentAttachmentMeta,
+      });
+    }
   }
   return [...result, ...citations];
 });
@@ -144,7 +220,14 @@ const textBlocks = computed(() =>
 
 const copySource = computed(() =>
   textBlocks.value
-    .map((block) => (block.kind === 'text' ? cleanText(block.text) : ''))
+    .map((block) =>
+      block.kind === 'text'
+        ? block.segments
+            .filter((segment) => segment.kind === 'text')
+            .map((segment) => cleanText((segment as { text: string }).text))
+            .join('\n')
+        : '',
+    )
     .join('\n')
     .trim(),
 );
@@ -211,27 +294,73 @@ async function copyText() {
         </div>
 
         <template v-for="(block, index) in blocks" :key="index">
-          <p
-            v-if="block.kind === 'text'"
-            class="whitespace-pre-wrap break-words"
-          >
-            {{ cleanText(block.text) }}
-            <span
-              v-if="block.streaming"
-              class="ml-1 inline-flex items-center gap-0.5 align-middle"
-              aria-label="正在生成"
+          <template v-if="block.kind === 'text'">
+            <template
+              v-for="(segment, segmentIndex) in block.segments"
+              :key="segmentIndex"
             >
-              <span class="size-1 animate-pulse rounded-full bg-current"></span>
-              <span
-                class="size-1 animate-pulse rounded-full bg-current"
-                style="animation-delay: 160ms"
-              ></span>
-              <span
-                class="size-1 animate-pulse rounded-full bg-current"
-                style="animation-delay: 320ms"
-              ></span>
-            </span>
-          </p>
+              <p
+                v-if="segment.kind === 'text'"
+                class="whitespace-pre-wrap break-words"
+              >
+                {{ cleanText(segment.text) }}
+                <span
+                  v-if="
+                    block.streaming &&
+                    segmentIndex === block.segments.length - 1
+                  "
+                  class="ml-1 inline-flex items-center gap-0.5 align-middle"
+                  aria-label="正在生成"
+                >
+                  <span
+                    class="size-1 animate-pulse rounded-full bg-current"
+                  ></span>
+                  <span
+                    class="size-1 animate-pulse rounded-full bg-current"
+                    style="animation-delay: 160ms"
+                  ></span>
+                  <span
+                    class="size-1 animate-pulse rounded-full bg-current"
+                    style="animation-delay: 320ms"
+                  ></span>
+                </span>
+              </p>
+
+              <div
+                v-else
+                class="overflow-x-auto rounded-xl border border-border"
+              >
+                <table class="w-full text-sm">
+                  <thead class="bg-muted text-left text-muted-foreground">
+                    <tr>
+                      <th
+                        v-for="(header, headerIndex) in segment.headers"
+                        :key="headerIndex"
+                        class="px-3 py-2"
+                      >
+                        {{ header }}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="(row, rowIndex) in segment.rows"
+                      :key="rowIndex"
+                      class="border-t border-border"
+                    >
+                      <td
+                        v-for="(cell, cellIndex) in row"
+                        :key="cellIndex"
+                        class="break-words px-3 py-2"
+                      >
+                        {{ cell }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </template>
+          </template>
 
           <template v-else-if="block.kind === 'tool'">
             <ToolCall
@@ -261,6 +390,26 @@ async function copyText() {
             :preview="block.artifact.preview"
             :row-count="block.artifact.rowCount"
           />
+
+          <div
+            v-else-if="block.kind === 'attachment'"
+            class="flex flex-wrap items-center gap-2"
+          >
+            <span
+              class="inline-flex items-center gap-2 rounded-full border border-border px-3 py-1 text-xs"
+            >
+              <span
+                class="inline-flex size-2 shrink-0 rounded-full"
+                :class="
+                  block.meta.kind === 'image' ? 'bg-primary' : 'bg-success'
+                "
+              ></span>
+              <span class="max-w-[160px] truncate">{{ block.meta.name }}</span>
+              <span class="text-muted-foreground">
+                {{ formatSize(block.meta.size) }}
+              </span>
+            </span>
+          </div>
 
           <ArtifactCitation
             v-else-if="block.kind === 'citation'"
