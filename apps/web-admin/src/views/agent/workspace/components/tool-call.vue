@@ -6,7 +6,7 @@ import { ChevronDown } from '@vben/icons';
 import AgentJsonViewer from '../../shared/agent-json-viewer.vue';
 
 /**
- * 工具调用展示。
+ * 工具调用展示（紧凑卡片）。
  *
  * 入参/出参默认折叠，只露工具名与状态；
  * 状态文案与 AI SDK 的 tool part state 一一对应。
@@ -45,7 +45,7 @@ const stateTone = computed(() => {
 </script>
 
 <template>
-  <div class="rounded border border-border bg-card text-sm">
+  <div class="rounded-xl border border-border bg-card">
     <button
       class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
       type="button"

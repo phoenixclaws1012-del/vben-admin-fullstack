@@ -1,17 +1,23 @@
 <script lang="ts" setup>
 import type { AgentApi } from '#/api/agent';
 
-import { onMounted, ref, watch } from 'vue';
+import { nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
-import { Alert, Button, Empty, Spin } from 'antdv-next';
+import { VbenAvatar } from '@vben/common-ui';
+import { Menu, Plus } from '@vben/icons';
+import { preferences } from '@vben/preferences';
+
+import { Alert, Button, Spin, Tooltip } from 'antdv-next';
 
 import { getSessionList } from '#/api/agent';
 import { message } from '#/utils/message';
 import { isHandledHttpError } from '#/utils/request-error';
 
 import Composer from './components/composer.vue';
+import EmptyState from './components/empty-state.vue';
 import MessageItem from './components/message-item.vue';
+import ScrollToBottom from './components/scroll-to-bottom.vue';
 import SessionList from './components/session-list.vue';
 import StageBar from './components/stage-bar.vue';
 import { useAgentChat } from './use-agent-chat';
@@ -24,6 +30,7 @@ import { useAgentChat } from './use-agent-chat';
  */
 const sessions = ref<AgentApi.Session[]>([]);
 const sessionsLoading = ref(false);
+const drawerOpen = ref(false);
 
 const {
   activeSessionHolder,
@@ -45,6 +52,10 @@ const {
 
 const route = useRoute();
 const router = useRouter();
+
+const scrollRef = ref<HTMLDivElement>();
+const nearBottom = ref(true);
+const SCROLL_THRESHOLD = 80;
 
 async function loadSessions() {
   sessionsLoading.value = true;
@@ -118,7 +129,39 @@ watch(status, (value, previous) => {
   if (value === 'ready' && previous !== 'ready') void loadSessions();
 });
 
+async function scrollToBottom(smooth = true) {
+  await nextTick();
+  const el = scrollRef.value;
+  if (!el) return;
+  el.scrollTo({
+    top: el.scrollHeight,
+    behavior: smooth ? 'smooth' : 'auto',
+  });
+}
+
+function onScroll() {
+  const el = scrollRef.value;
+  if (!el) return;
+  const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+  nearBottom.value = distance < SCROLL_THRESHOLD;
+}
+
+// 新消息到达时，仅当用户已接近底部才跟随滚动，避免打断上滚阅读
+watch(
+  () => messages.value.length,
+  async () => {
+    if (nearBottom.value) await scrollToBottom(false);
+  },
+);
+
+watch(busy, async (value, previous) => {
+  if (value && !previous && nearBottom.value) await scrollToBottom(false);
+});
+
+const showFloat = () => !nearBottom.value && messages.value.length > 0;
+
 async function onSelect(session: AgentApi.Session) {
+  drawerOpen.value = false;
   await openSession(session.id, {
     agentKey: session.agentKey,
     agentName: session.agentName,
@@ -126,11 +169,17 @@ async function onSelect(session: AgentApi.Session) {
 }
 
 function onCreate() {
+  drawerOpen.value = false;
   newSession();
 }
 
 async function onSend(text: string) {
   await send(text);
+}
+
+function onPrompt(text: string) {
+  drawerOpen.value = false;
+  void onSend(text);
 }
 
 function onApproval(payload: { approved: boolean; id: string }) {
@@ -143,21 +192,49 @@ function onApproval(payload: { approved: boolean; id: string }) {
     <SessionList
       :active-id="sessionId"
       :loading="sessionsLoading"
+      :mobile-open="drawerOpen"
       :sessions="sessions"
+      @close="drawerOpen = false"
       @create="onCreate"
-      @refresh="loadSessions"
       @select="onSelect"
     />
 
     <section class="flex min-w-0 flex-1 flex-col bg-background">
       <header
-        class="flex items-center justify-between gap-2 border-b border-border bg-card px-4 py-3"
+        class="flex items-center gap-3 border-b border-border bg-card px-4 py-3"
       >
-        <div class="min-w-0">
-          <h2 class="truncate text-base font-medium text-foreground">
-            {{ agentName || 'Agent 工作台' }}
-          </h2>
-          <p class="mt-0.5 text-xs text-muted-foreground">
+        <button
+          class="flex size-8 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted xl:hidden"
+          type="button"
+          aria-label="打开会话列表"
+          @click="drawerOpen = true"
+        >
+          <Menu class="size-4" />
+        </button>
+
+        <VbenAvatar
+          :src="preferences.app.defaultAvatar"
+          :alt="agentName || 'Agent'"
+          class="size-10 shrink-0"
+        />
+
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <h2 class="truncate text-base font-medium text-foreground">
+              {{ agentName || 'Agent 工作台' }}
+            </h2>
+            <span
+              class="inline-flex shrink-0 items-center gap-1 text-xs"
+              :class="busy ? 'text-primary' : 'text-success'"
+            >
+              <span
+                class="size-1.5 rounded-full"
+                :class="[busy ? 'animate-pulse bg-primary' : 'bg-success']"
+              ></span>
+              {{ busy ? '处理中' : '在线' }}
+            </span>
+          </div>
+          <p class="mt-0.5 truncate text-xs text-muted-foreground">
             {{
               agentName
                 ? `当前会话由「${agentName}」处理，所有 Agent 共用一个入口；每个请求都有 traceId`
@@ -165,28 +242,53 @@ function onApproval(payload: { approved: boolean; id: string }) {
             }}
           </p>
         </div>
+
+        <Tooltip title="新会话">
+          <button
+            class="flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:bg-muted"
+            type="button"
+            aria-label="新会话"
+            @click="onCreate"
+          >
+            <Plus class="size-4" />
+          </button>
+        </Tooltip>
+
         <Button v-if="error" size="small" @click="resume">重新连接</Button>
       </header>
 
-      <div class="flex-1 space-y-4 overflow-y-auto p-4">
-        <Empty
-          v-if="!messages.length && !loading"
-          description="问一个业务问题开始，工作台会自动选择合适的 Agent"
-        />
-        <Spin v-if="loading" />
-        <MessageItem
-          v-for="message in messages"
-          :key="message.id"
-          :message="message"
-          @approval="onApproval"
-        />
-        <StageBar v-if="busy && stage" :label="stage" />
-        <Alert
-          v-if="error"
-          :message="error.message || '当前不可用，请稍后再试'"
-          show-icon
-          type="error"
-        />
+      <div
+        ref="scrollRef"
+        class="relative flex-1 overflow-y-auto"
+        @scroll="onScroll"
+      >
+        <EmptyState v-if="!messages.length && !loading" @select="onPrompt" />
+
+        <div v-else class="mx-auto max-w-3xl space-y-4 py-4">
+          <div v-if="loading" class="flex justify-center py-6">
+            <Spin />
+          </div>
+
+          <MessageItem
+            v-for="message in messages"
+            :key="message.id"
+            :message="message"
+            @approval="onApproval"
+          />
+
+          <StageBar v-if="busy && stage" :label="stage" />
+
+          <Alert
+            v-if="error"
+            :message="error.message || '当前不可用，请稍后再试'"
+            show-icon
+            type="error"
+          />
+        </div>
+
+        <div v-if="showFloat()" class="absolute bottom-4 right-4">
+          <ScrollToBottom @bottom-click="scrollToBottom" />
+        </div>
       </div>
 
       <Composer :busy="busy" @send="onSend" @stop="stop" />

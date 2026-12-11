@@ -52,7 +52,7 @@ function openOriginal(item: Citation) {
     <div
       v-for="item in items"
       :key="item.chunkId"
-      class="rounded-md border border-border bg-muted p-3"
+      class="rounded-xl border border-border bg-muted p-3"
     >
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">

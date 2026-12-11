@@ -35,7 +35,7 @@ async function loadAll() {
 
 <template>
   <div class="space-y-2">
-    <div class="overflow-x-auto rounded border border-border">
+    <div class="overflow-x-auto rounded-xl border border-border">
       <table class="w-full text-sm">
         <thead class="bg-muted text-left text-muted-foreground">
           <tr>

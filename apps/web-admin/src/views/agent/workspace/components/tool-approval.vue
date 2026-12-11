@@ -2,7 +2,7 @@
 import { Button } from 'antdv-next';
 
 /**
- * 工具审批。
+ * 工具审批（紧凑卡片）。
  *
  * 只在 `approval-requested` 状态出现；写入类工具在 runtime 里配了
  * `toolApproval`，模型必须先拿到用户同意才能执行。
@@ -23,7 +23,7 @@ function respond(approved: boolean) {
 
 <template>
   <div
-    class="flex items-center justify-between gap-3 rounded border border-warning/30 bg-warning/10 px-3 py-2 text-sm"
+    class="flex items-center justify-between gap-3 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2.5"
   >
     <span class="min-w-0 text-warning">
       工具

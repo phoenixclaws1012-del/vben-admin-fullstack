@@ -3,9 +3,15 @@ import type { AgentArtifact } from '@vben/contracts';
 
 import type { AgentUIMessage } from '../types';
 
-import { computed } from 'vue';
+import { computed, onMounted, ref } from 'vue';
+
+import { VbenAvatar } from '@vben/common-ui';
+import { Check, Copy } from '@vben/icons';
+import { preferences } from '@vben/preferences';
 
 import { Alert, Tag } from 'antdv-next';
+
+import { message as messageApi } from '#/utils/message';
 
 import { DEGRADED_META } from '../../shared/status';
 import ArtifactChart from './artifact-chart.vue';
@@ -37,7 +43,7 @@ type Block =
   | { kind: 'chart'; spec: Extract<AgentArtifact, { type: 'chart' }> }
   | { kind: 'error'; message: string }
   | { kind: 'table'; artifact: Extract<AgentArtifact, { type: 'table' }> }
-  | { kind: 'text'; text: string };
+  | { kind: 'text'; streaming: boolean; text: string };
 
 const props = defineProps<{ message: AgentUIMessage }>();
 
@@ -48,6 +54,28 @@ const emit = defineEmits<{
 const isUser = computed(() => props.message.role === 'user');
 
 const degraded = computed(() => props.message.metadata?.degraded === true);
+
+const agentAlt = computed(() => props.message.metadata?.agentKey || 'Agent');
+
+/** 历史消息携带 createTime；流式新消息用挂载时间兜底 */
+const mountedAt = ref('');
+
+onMounted(() => {
+  mountedAt.value = formatClock(new Date());
+});
+
+function formatClock(date: Date): string {
+  const hour = `${date.getHours()}`.padStart(2, '0');
+  const minute = `${date.getMinutes()}`.padStart(2, '0');
+  return `${hour}:${minute}`;
+}
+
+const historyTime = computed(() => {
+  const record = props.message as AgentUIMessage & { createTime?: string };
+  return record.createTime ? formatClock(new Date(record.createTime)) : '';
+});
+
+const timeText = computed(() => historyTime.value || mountedAt.value);
 
 /** 聊天区不做完整 Markdown 渲染，先去掉模型常带的轻量标记 */
 function cleanText(text: string) {
@@ -65,7 +93,11 @@ const blocks = computed<Block[]>(() => {
     const part = raw as Record<string, unknown>;
     const type = String(part.type ?? '');
     if (type === 'text') {
-      result.push({ kind: 'text', text: String(part.text ?? '') });
+      result.push({
+        kind: 'text',
+        streaming: part.state === 'streaming',
+        text: String(part.text ?? ''),
+      });
       continue;
     }
     if (type === 'dynamic-tool' || type.startsWith('tool-')) {
@@ -105,64 +137,194 @@ const blocks = computed<Block[]>(() => {
   }
   return [...result, ...citations];
 });
+
+const textBlocks = computed(() =>
+  blocks.value.filter((block) => block.kind === 'text'),
+);
+
+const copySource = computed(() =>
+  textBlocks.value
+    .map((block) => (block.kind === 'text' ? cleanText(block.text) : ''))
+    .join('\n')
+    .trim(),
+);
+
+const copyable = computed(() => copySource.value.length > 0);
+
+const copied = ref(false);
+
+async function copyText() {
+  if (!copyable.value) return;
+  const text = copySource.value;
+  const markCopied = () => {
+    copied.value = true;
+    messageApi.success('已复制');
+    window.setTimeout(() => {
+      copied.value = false;
+    }, 2000);
+  };
+  try {
+    await navigator.clipboard.writeText(text);
+    markCopied();
+  } catch {
+    // 非安全上下文 / 旧浏览器兜底
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.append(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      textarea.remove();
+      markCopied();
+    } catch {
+      messageApi.error('复制失败，请手动复制');
+    }
+  }
+}
 </script>
 
 <template>
-  <div class="flex" :class="isUser ? 'justify-end' : 'justify-start'">
-    <div
-      class="max-w-[80%] min-w-0 space-y-2 rounded-lg border px-4 py-3 text-sm"
-      :class="
-        isUser
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border bg-card text-foreground'
-      "
-    >
-      <div v-if="degraded" class="flex justify-start">
-        <Tag :color="DEGRADED_META.tag">{{ DEGRADED_META.label }}</Tag>
-      </div>
-      <template v-for="(block, index) in blocks" :key="index">
-        <p v-if="block.kind === 'text'" class="whitespace-pre-wrap break-words">
-          {{ cleanText(block.text) }}
-        </p>
+  <div
+    class="message-row flex gap-3 px-4 py-3"
+    :class="isUser ? 'flex-row-reverse' : ''"
+  >
+    <VbenAvatar
+      v-if="!isUser"
+      :src="preferences.app.defaultAvatar"
+      :alt="agentAlt"
+      class="size-8 shrink-0"
+    />
 
-        <template v-else-if="block.kind === 'tool'">
-          <ToolCall
-            :error-text="block.errorText"
-            :input="block.input"
-            :name="block.name"
-            :output="block.output"
-            :state="block.state"
+    <div
+      class="flex min-w-0 max-w-[80%] flex-col"
+      :class="isUser ? 'items-end' : 'items-start'"
+    >
+      <div
+        class="space-y-2 break-words rounded-2xl border px-4 py-3 text-sm"
+        :class="
+          isUser
+            ? 'border-primary bg-primary text-primary-foreground'
+            : 'border-border bg-card text-foreground'
+        "
+      >
+        <div v-if="degraded" class="flex justify-start">
+          <Tag :color="DEGRADED_META.tag">{{ DEGRADED_META.label }}</Tag>
+        </div>
+
+        <template v-for="(block, index) in blocks" :key="index">
+          <p
+            v-if="block.kind === 'text'"
+            class="whitespace-pre-wrap break-words"
+          >
+            {{ cleanText(block.text) }}
+            <span
+              v-if="block.streaming"
+              class="ml-1 inline-flex items-center gap-0.5 align-middle"
+              aria-label="正在生成"
+            >
+              <span class="size-1 animate-pulse rounded-full bg-current"></span>
+              <span
+                class="size-1 animate-pulse rounded-full bg-current"
+                style="animation-delay: 160ms"
+              ></span>
+              <span
+                class="size-1 animate-pulse rounded-full bg-current"
+                style="animation-delay: 320ms"
+              ></span>
+            </span>
+          </p>
+
+          <template v-else-if="block.kind === 'tool'">
+            <ToolCall
+              :error-text="block.errorText"
+              :input="block.input"
+              :name="block.name"
+              :output="block.output"
+              :state="block.state"
+            />
+            <ToolApproval
+              v-if="block.state === 'approval-requested' && block.approvalId"
+              :approval-id="block.approvalId"
+              :tool-name="block.name"
+              @respond="emit('approval', $event)"
+            />
+          </template>
+
+          <ArtifactChart
+            v-else-if="block.kind === 'chart'"
+            :spec="block.spec"
           />
-          <ToolApproval
-            v-if="block.state === 'approval-requested' && block.approvalId"
-            :approval-id="block.approvalId"
-            :tool-name="block.name"
-            @respond="emit('approval', $event)"
+
+          <ArtifactTable
+            v-else-if="block.kind === 'table'"
+            :artifact-id="block.artifact.artifactId"
+            :columns="block.artifact.columns"
+            :preview="block.artifact.preview"
+            :row-count="block.artifact.rowCount"
+          />
+
+          <ArtifactCitation
+            v-else-if="block.kind === 'citation'"
+            :citations="block.citations"
+          />
+
+          <Alert
+            v-else-if="block.kind === 'error'"
+            :message="block.message"
+            show-icon
+            type="warning"
           />
         </template>
+      </div>
 
-        <ArtifactChart v-else-if="block.kind === 'chart'" :spec="block.spec" />
-
-        <ArtifactTable
-          v-else-if="block.kind === 'table'"
-          :artifact-id="block.artifact.artifactId"
-          :columns="block.artifact.columns"
-          :preview="block.artifact.preview"
-          :row-count="block.artifact.rowCount"
-        />
-
-        <ArtifactCitation
-          v-else-if="block.kind === 'citation'"
-          :citations="block.citations"
-        />
-
-        <Alert
-          v-else-if="block.kind === 'error'"
-          :message="block.message"
-          show-icon
-          type="warning"
-        />
-      </template>
+      <div
+        class="mt-1 flex items-center gap-2 px-1 text-xs text-muted-foreground"
+      >
+        <span v-if="timeText">{{ timeText }}</span>
+        <button
+          v-if="copyable"
+          class="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+          type="button"
+          @click="copyText"
+        >
+          <Check v-if="copied" class="size-3" />
+          <Copy v-else class="size-3" />
+          {{ copied ? '已复制' : '复制' }}
+        </button>
+      </div>
     </div>
+
+    <VbenAvatar
+      v-if="isUser"
+      :src="preferences.app.defaultAvatar"
+      alt="我"
+      class="size-8 shrink-0"
+    />
   </div>
 </template>
+
+<style scoped>
+.message-row {
+  animation: message-fade-in 0.2s ease-out;
+}
+
+@keyframes message-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message-row {
+    animation: none;
+  }
+}
+</style>

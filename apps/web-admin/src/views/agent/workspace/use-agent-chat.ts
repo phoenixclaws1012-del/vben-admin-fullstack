@@ -144,6 +144,8 @@ export function useAgentChat() {
         id: item.id,
         parts: item.parts,
         role: item.role,
+        // 仅用于消息列表时间展示，不参与流式 / 审批逻辑
+        createTime: item.createTime,
       })) as unknown as AgentUIMessage[];
     } finally {
       loading.value = false;
