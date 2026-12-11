@@ -133,6 +133,43 @@ describe('agentDefinitionService', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('工具不存在或已停用时拒绝保存，并列出缺失工具', async () => {
+    repo.findOne.mockResolvedValue(null);
+    tools.find.mockResolvedValue([{ key: 'search_metrics' }]);
+
+    const error = await service
+      .create({
+        description: '统计问题',
+        key: 'statistics',
+        model: 'standard-chat',
+        name: '统计助手',
+        systemPrompt: '只回答指标问题',
+        toolKeys: ['search_metrics', 'missing_tool'],
+      })
+      .catch((error) => error);
+
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error.message).toContain('missing_tool');
+  });
+
+  it('兜底模型不存在或已停用时拒绝保存', async () => {
+    repo.findOne.mockResolvedValue(null);
+    models.findOne.mockImplementation(({ where }) =>
+      where.key === 'standard-chat' ? { key: 'standard-chat' } : null,
+    );
+
+    await expect(
+      service.create({
+        description: '统计问题',
+        fallbackModel: 'missing-fallback',
+        key: 'statistics',
+        model: 'standard-chat',
+        name: '统计助手',
+        systemPrompt: '只回答指标问题',
+      }),
+    ).rejects.toThrow('兜底模型 missing-fallback 不存在或已停用');
+  });
+
   it('golden set 未过 85% 时拒绝发布', async () => {
     repo.findOne.mockResolvedValue({ ...base });
     evaluations.evaluate.mockResolvedValue({
