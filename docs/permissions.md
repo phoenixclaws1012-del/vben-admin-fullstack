@@ -93,6 +93,11 @@ System:<模块>:<动作>
 | `Agent:Model:Edit` | 2180401 | 修改模型参数、启用/停用、维护供应商 |
 | `Agent:Model:Create` | 2180402 | 新增模型、新增供应商 |
 | `Agent:Model:Delete` | 2180403 | 删除模型；只授 `super` |
+| `Agent:Knowledge:List` | 21805 | 知识库页面、列表、详情、切片与原件查看 |
+| `Agent:Knowledge:Upload` | 2180501 | 上传文档 |
+| `Agent:Knowledge:Reindex` | 2180502 | 重建索引 |
+| `Agent:Knowledge:Delete` | 2180503 | 删除文档 |
+| `Agent:Knowledge:Search` | 2180504 | 检索测试；同时是 `search_knowledge` 工具的权限 |
 | `Agent:Run:List` | 219 | 运行记录、span 树与用量 |
 
 ## Agent 操作与权限码对应
@@ -119,6 +124,8 @@ System:<模块>:<动作>
 | 访客 | `guest` | 仅本人 | 概览、工作台 |
 
 `admin` 的定位是“可查看与维护、不可新建”：适合给运维/审计人员。需要新建能力时，在角色编辑里勾选对应按钮权限即可。
+
+知识库权限由迁移 `1796649000000-KnowledgeMenu` 落地：`admin` 默认获得 5 个知识库菜单 ID（`21805`、`2180501`–`2180504`），`super` 按通配放行。
 
 ## 新增一个权限的完整流程
 
