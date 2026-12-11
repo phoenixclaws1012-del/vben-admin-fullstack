@@ -53,8 +53,13 @@ export function buildMetricSql(input: MetricSqlInput): MetricSql {
   const scope = buildScopeFragment(tag, input.scope, params.length + 1);
   params.push(...scope.params);
 
+  // log 分支关联 sys_user 只取数据范围/维度用到的 id、username、dept_id；
+  // 用子查询只投影这三列，避免 u 带出 sys_user.status 等与取数表 t 同名的列，
+  // 导致表达式里未限定的 `status` 出现 42702 列名歧义。
   const join =
-    tag === 'log' ? 'JOIN "sys_user" u ON u."username" = t."username"' : '';
+    tag === 'log'
+      ? 'JOIN (SELECT "id", "username", "dept_id" FROM "sys_user") u ON u."username" = t."username"'
+      : '';
   const timeFilter = `(t."${metric.timeField}" AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date`;
 
   let dimensionSelect = '';

@@ -6,7 +6,7 @@
 
 | 层级 | 位置 | 数量（2026-12-11） | 覆盖内容 |
 | --- | --- | --- | --- |
-| 后端单测 | `apps/api/src/**/*.spec.ts` | 68 个套件 / 505 个用例 | 登录、验证码、权限、数据范围、用户、角色、菜单、部门、岗位、字典、参数、文件、日志、公告、任务、缓存、监控、导入导出、CSV、工作台、富文本，以及 Agent runtime / 工具 / 评测 / 配置 / 审计 / 配额 / 引用反查 |
+| 后端单测 | `apps/api/src/**/*.spec.ts` | 70 个套件 / 508 个用例 | 登录、验证码、权限、数据范围、用户、角色、菜单、部门、岗位、字典、参数、文件、日志、公告、任务、缓存、监控、导入导出、CSV、工作台、富文本，以及 Agent runtime / 工具 / 评测 / 配置 / 审计 / 配额 / 引用反查 |
 | API E2E | `tests/e2e/api.spec.ts`、`tests/e2e/data-scope.spec.ts`、`tests/e2e/agent.spec.ts` | 45 个用例 | 健康检查、登录日志、用户 CRUD 与导入导出、角色、菜单分组、数据权限矩阵、参数加密、任务与失败重导、岗位约束、文件上传与引用保护；Agent 发布门槛 / 删除版本前置 / 工具试运行 / 导出鉴权 / 模型删除 403 等 6 条 |
 | 浏览器 E2E | `tests/e2e-ui/*.spec.ts`（6 个 `.spec.ts`：`config-watermark`、`dashboard`、`file`、`post`、`system-pages`、`ui`） | 15 个用例 | 登录→用户 CRUD→操作历史、部门/字典/菜单/公告/任务/导入导出/参数、工作台与运营概况、岗位 CRUD、文件上传与删除 |
 
@@ -30,7 +30,7 @@ pnpm --filter @vben/api migration:run
 pnpm -F @vben/api exec jest --runInBand
 ```
 
-预期：68 个套件、505 个用例全部通过。单测不依赖正在运行的 API，但部分用例需要测试数据库配置。
+预期：70 个套件、508 个用例全部通过。单测不依赖正在运行的 API；其中 2 个集成套件（指标 SQL、审计落库）直连本地测试库，无库环境自动跳过。
 
 ## 4. API E2E
 
@@ -134,7 +134,7 @@ curl -s 'http://127.0.0.1:5320/api/system/user/list?page=1&pageSize=50&username=
 2026-12-11 本地复跑：
 
 ```text
-Jest：68 suites / 505 tests passed
+Jest：70 suites / 508 tests passed（含 2 个连本地库的集成套件：指标 SQL 真实执行、审计真实落库）
 API E2E：45/45 passed
 浏览器 E2E：15/15 passed（约 1.5 分钟）
 ```

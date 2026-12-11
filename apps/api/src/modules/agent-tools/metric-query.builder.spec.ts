@@ -54,9 +54,11 @@ describe('log 分支维度列解析', () => {
     to: '2026-12-31',
   };
 
-  it('dept_id 解析到关联用户表 u."dept_id"，并带出 sys_user JOIN', () => {
+  it('dept_id 解析到关联用户表 u."dept_id"，并带出 sys_user 子查询 JOIN', () => {
     const { sql } = buildMetricSql({ ...common, dimension: 'dept_id' });
-    expect(sql).toContain('JOIN "sys_user" u ON u."username" = t."username"');
+    expect(sql).toContain(
+      'JOIN (SELECT "id", "username", "dept_id" FROM "sys_user") u ON u."username" = t."username"',
+    );
     expect(sql).toContain(', u."dept_id" AS dimension');
     expect(sql).not.toContain('t."dept_id"');
   });

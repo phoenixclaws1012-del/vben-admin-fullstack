@@ -1,0 +1,104 @@
+import type { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+
+import { Pool } from 'pg';
+
+import { buildMetricSql } from './metric-query.builder';
+
+import 'dotenv/config';
+
+/** 本地库连接（与 data-source 默认值一致；CI/无库环境自动跳过） */
+const pool = new Pool({
+  database: process.env.DB_NAME ?? 'vben_admin',
+  host: process.env.DB_HOST ?? '127.0.0.1',
+  max: 1,
+  password: process.env.DB_PASSWORD ?? 'vben123456',
+  port: Number(process.env.DB_PORT ?? 55_432),
+  user: process.env.DB_USER ?? 'vben',
+});
+
+function metric(
+  overrides: Partial<MetricDefinitionEntity>,
+): MetricDefinitionEntity {
+  return {
+    dimensions: ['dept_id', 'username'],
+    expression: 'COUNT(*)',
+    key: 'metric',
+    name: '指标',
+    scopeTag: 'none',
+    sourceTable: 'sys_user',
+    timeField: 'create_time',
+    ...overrides,
+  } as MetricDefinitionEntity;
+}
+
+const allScope = { all: true, deptIds: [], selfOnly: false, userId: '' };
+
+/** 组装并在本地库真实执行，返回首行 value */
+async function runPreview(overrides: Partial<MetricDefinitionEntity>) {
+  const built = buildMetricSql({
+    from: '2000-01-01',
+    limit: 20,
+    metric: metric(overrides),
+    scope: allScope,
+    timeZone: 'Asia/Shanghai',
+    to: '2100-01-01',
+  });
+  const result = await pool.query(built.sql, built.params);
+  return { built, rows: result.rows };
+}
+
+describe('指标 SQL 本地库真实执行', () => {
+  let dbAvailable = false;
+
+  beforeAll(async () => {
+    try {
+      await pool.query('SELECT 1');
+      dbAvailable = true;
+    } catch {
+      dbAvailable = false;
+    }
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  it('log 分支未限定列名 status 不再歧义：子查询不暴露 status，真实执行通过', async () => {
+    if (!dbAvailable) return;
+
+    const { built, rows } = await runPreview({
+      expression: 'COUNT(*) FILTER (WHERE status = 0)',
+      key: 'failed_logins',
+      scopeTag: 'log',
+      sourceTable: 'sys_login_log',
+      timeField: 'login_time',
+    });
+
+    // u 子查询只投影 id/username/dept_id，不带 sys_user.status
+    expect(built.sql).not.toContain('u.status');
+    expect(built.sql).not.toContain('"sys_user" u');
+    expect(rows.length).toBeGreaterThan(0);
+    const value = Number(rows[0].value);
+    expect(Number.isFinite(value)).toBe(true);
+  });
+
+  it('logins（log）与 new_users（user）回归真实执行均返回数值', async () => {
+    if (!dbAvailable) return;
+
+    const logins = await runPreview({
+      key: 'logins',
+      scopeTag: 'log',
+      sourceTable: 'sys_login_log',
+      timeField: 'login_time',
+    });
+    expect(Number.isFinite(Number(logins.rows[0].value))).toBe(true);
+
+    const newUsers = await runPreview({
+      key: 'new_users',
+      scopeTag: 'user',
+      sourceTable: 'sys_user',
+      timeField: 'create_time',
+    });
+    expect(Number.isFinite(Number(newUsers.rows[0].value))).toBe(true);
+  });
+});
