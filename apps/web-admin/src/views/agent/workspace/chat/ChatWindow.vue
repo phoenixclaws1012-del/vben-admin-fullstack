@@ -17,17 +17,25 @@ import ChatMessageList from './ChatMessageList.vue';
  * `min-h-0` + `overflow-hidden`，消息区独立滚动，输入区不被挤走。
  * 纯展示容器：业务状态（请求、会话 CRUD、SSE）留在上层 composable，组件只吃 props / emit。
  */
-const props = defineProps<{
-  agentKey?: string;
-  agentName?: string;
-  busy: boolean;
-  error: null | { message?: string };
-  loading: boolean;
-  messages: AgentUIMessage[];
-  sessionId?: string;
-  showNewSession?: boolean;
-  stage: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    agentKey?: string;
+    agentName?: string;
+    busy: boolean;
+    error: null | { message?: string };
+    loading: boolean;
+    messages: AgentUIMessage[];
+    sessionId?: string;
+    showNewSession?: boolean;
+    stage: string;
+  }>(),
+  {
+    agentKey: '',
+    agentName: '',
+    sessionId: '',
+    showNewSession: true,
+  },
+);
 
 const emit = defineEmits<{
   approval: [payload: { approved: boolean; id: string }];

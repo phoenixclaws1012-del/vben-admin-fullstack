@@ -7,10 +7,13 @@ import { formatSize } from './model';
  * 附件 chip：图片缩略 / 文档图标、文件名、大小、移除按钮。
  * 展示组件只吃 props / emit，不上传、不落库。
  */
-const props = defineProps<{
-  meta: AgentAttachmentMeta;
-  removable?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    meta: AgentAttachmentMeta;
+    removable?: boolean;
+  }>(),
+  { removable: true },
+);
 
 const emit = defineEmits<{
   remove: [id: string];
