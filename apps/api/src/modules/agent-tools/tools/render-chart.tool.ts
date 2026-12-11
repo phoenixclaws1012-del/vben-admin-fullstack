@@ -50,7 +50,17 @@ export class RenderChartTool implements ToolImplementation {
           measures: [measure],
           series: [{ data, name: measure }],
         };
-        const chart: AgentArtifact = { ...spec, type: 'chart' };
+        // 图表 spec 落库，刷新回放时从 payload 还原；流里仍实时推给前端
+        const savedChartId = await context.saveArtifact({
+          payload: spec,
+          rowCount: categories.length,
+          type: 'chart',
+        });
+        const chart: AgentArtifact = {
+          artifactId: savedChartId,
+          ...spec,
+          type: 'chart',
+        } as AgentArtifact;
         context.emitArtifact(chart);
         return { artifactId, spec };
       },

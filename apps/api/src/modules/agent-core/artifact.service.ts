@@ -23,6 +23,9 @@ const EXPIRE_DAYS = 7;
  */
 @Injectable()
 export class AgentArtifactService {
+  /** 表格回放保留的预览行数，与工具侧一致 */
+  static readonly REPLAY_PREVIEW_ROWS = 5;
+
   private readonly dir: string;
 
   private readonly logger = new Logger(AgentArtifactService.name);
@@ -37,6 +40,24 @@ export class AgentArtifactService {
     this.dir = resolve(
       config.get('AGENT_ARTIFACT_DIR', 'storage/agent-artifacts'),
     );
+  }
+
+  /**
+   * 按消息读取 artifact（回放用，不带用户归属校验，调用方已校验会话归属）。
+   *
+   * @param messageId 助手消息 ID
+   */
+  async listForMessage(messageId: string): Promise<AgentArtifactEntity[]> {
+    const records = await this.repo.find({
+      order: { createdAt: 'ASC' },
+      where: { messageId },
+    });
+    for (const record of records) {
+      if (!record.payload && record.storagePath) {
+        record.payload = await this.readStorage(record.storagePath);
+      }
+    }
+    return records;
   }
 
   /**
@@ -112,6 +133,31 @@ export class AgentArtifactService {
   }
 
   /**
+   * 本轮工具先挂在运行请求 ID 上；助手消息落库后，把这些 artifact
+   * 迁到最终助手消息 ID，保证刷新回放能按消息找回。同轮重复调用幂等。
+   *
+   * @param sessionId 会话 ID
+   * @param fromMessageId 运行请求 ID
+   * @param toMessageId 最终助手消息 ID
+   */
+  async migrateToMessage(
+    sessionId: string,
+    fromMessageId: null | string,
+    toMessageId: string,
+  ): Promise<void> {
+    if (!fromMessageId || fromMessageId === toMessageId) return;
+    await this.repo
+      .createQueryBuilder()
+      .update(AgentArtifactEntity)
+      .set({ messageId: toMessageId })
+      .where('session_id = :sessionId AND message_id = :fromId', {
+        fromId: fromMessageId,
+        sessionId,
+      })
+      .execute();
+  }
+
+  /**
    * 保存 artifact。
    *
    * @param input 会话、消息与数据
@@ -161,5 +207,56 @@ export class AgentArtifactService {
       rowCount: row.rowCount,
       type: row.type,
     };
+  }
+
+  /**
+   * 表格/图表 artifact 转回放 DTO：表格给前 5 行预览，图表从 payload 还原 spec。
+   *
+   * @param record artifact 实体
+   */
+  toReplayArtifact(record: AgentArtifactEntity): Record<string, unknown> {
+    const payload = record.payload ?? {};
+    if (record.type === 'chart') {
+      return {
+        artifactId: record.id,
+        ...payload,
+        type: 'chart',
+      };
+    }
+    if (record.type === 'table') {
+      const rows = Array.isArray(payload.rows)
+        ? (payload.rows as Record<string, unknown>[])
+        : [];
+      const columns = Array.isArray(payload.columns)
+        ? (payload.columns as string[])
+        : Object.keys(rows[0] ?? {});
+      return {
+        artifactId: record.id,
+        columns,
+        preview: rows.slice(0, AgentArtifactService.REPLAY_PREVIEW_ROWS),
+        rowCount: record.rowCount ?? rows.length,
+        type: 'table',
+      };
+    }
+    return {
+      artifactId: record.id,
+      ...payload,
+      type: record.type,
+    };
+  }
+
+  /** 读大结果落盘文件，失败返回空对象 */
+  private async readStorage(
+    storagePath: string,
+  ): Promise<Record<string, unknown>> {
+    try {
+      return JSON.parse(await readFile(storagePath, 'utf8')) as Record<
+        string,
+        unknown
+      >;
+    } catch (error) {
+      this.logger.warn(`artifact 文件读取失败：${String(error)}`);
+      return {};
+    }
   }
 }

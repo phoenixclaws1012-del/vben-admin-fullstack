@@ -60,13 +60,24 @@ export function buildMetricSql(input: MetricSqlInput): MetricSql {
     tag === 'log'
       ? 'JOIN (SELECT "id", "username", "dept_id" FROM "sys_user") u ON u."username" = t."username"'
       : '';
+
+  // 部门维度需要把 dept_id 翻译成可读部门名：用相关标量子查询取部门名，
+  // 不整行 JOIN sys_dept（该表也有 status 列，JOIN 会与取数表的 status 歧义）。
+  // 部门被删除/未分配时 COALESCE 成「未分配」，而不是透出 UUID 或空串。
+  const dimensionIsDept = input.dimension === 'dept_id';
+  const deptColumn = tag === 'log' ? 'u."dept_id"' : 't."dept_id"';
+
   const timeFilter = `(t."${metric.timeField}" AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date`;
 
   let dimensionSelect = '';
   let groupBy = '';
   if (input.dimension) {
-    const column = resolveDimensionColumn(input.dimension, tag);
-    dimensionSelect = `, ${column} AS dimension`;
+    if (dimensionIsDept) {
+      dimensionSelect = `, (SELECT COALESCE(d."name", '未分配') FROM "sys_dept" d WHERE d."id"::text = ${deptColumn}) AS dimension`;
+    } else {
+      const column = resolveDimensionColumn(input.dimension, tag);
+      dimensionSelect = `, ${column} AS dimension`;
+    }
     groupBy = 'GROUP BY 2';
   }
 

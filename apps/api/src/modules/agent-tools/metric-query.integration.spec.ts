@@ -34,8 +34,12 @@ function metric(
 const allScope = { all: true, deptIds: [], selfOnly: false, userId: '' };
 
 /** 组装并在本地库真实执行，返回首行 value */
-async function runPreview(overrides: Partial<MetricDefinitionEntity>) {
+async function runPreview(
+  overrides: Partial<MetricDefinitionEntity>,
+  dimension?: string,
+) {
   const built = buildMetricSql({
+    dimension,
     from: '2000-01-01',
     limit: 20,
     metric: metric(overrides),
@@ -100,5 +104,49 @@ describe('指标 SQL 本地库真实执行', () => {
       timeField: 'create_time',
     });
     expect(Number.isFinite(Number(newUsers.rows[0].value))).toBe(true);
+  });
+
+  it('new_users 按部门分组返回部门名，而不是 dept_id UUID', async () => {
+    if (!dbAvailable) return;
+
+    const { rows } = await runPreview(
+      {
+        key: 'new_users',
+        scopeTag: 'user',
+        sourceTable: 'sys_user',
+        timeField: 'create_time',
+      },
+      'dept_id',
+    );
+
+    expect(rows.length).toBeGreaterThan(0);
+    const uuidLike =
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+    for (const row of rows) {
+      expect(String(row.dimension)).not.toMatch(uuidLike);
+    }
+  });
+
+  it('failed_logins（log）按部门分组同样返回部门名，子查询不带 status', async () => {
+    if (!dbAvailable) return;
+
+    const { built, rows } = await runPreview(
+      {
+        expression: 'COUNT(*) FILTER (WHERE status = 0)',
+        key: 'failed_logins',
+        scopeTag: 'log',
+        sourceTable: 'sys_login_log',
+        timeField: 'login_time',
+      },
+      'dept_id',
+    );
+
+    expect(built.sql).not.toContain('u.status');
+    expect(rows.length).toBeGreaterThan(0);
+    const uuidLike =
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+    for (const row of rows) {
+      expect(String(row.dimension)).not.toMatch(uuidLike);
+    }
   });
 });
