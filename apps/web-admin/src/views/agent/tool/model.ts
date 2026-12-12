@@ -73,3 +73,45 @@ export function trialDisabledReason(row: AgentApi.Tool): string {
   }
   return '';
 }
+
+/**
+ * 运行概况按 key 建索引：列表与概况分两个接口，页面内本地关联。
+ *
+ * @param items 概况列表
+ */
+export function indexToolUsage(
+  items: AgentApi.ToolUsage[],
+): Map<string, AgentApi.ToolUsage> {
+  return new Map(items.map((item) => [item.key, item]));
+}
+
+/**
+ * 成功率文案：窗口内没有调用时返回占位，保留一位小数。
+ *
+ * @param usage 运行概况
+ */
+export function usageSuccessRate(usage?: AgentApi.ToolUsage): string {
+  if (!usage || usage.calls <= 0) return '—';
+  return `${((usage.succeeded / usage.calls) * 100).toFixed(1)}%`;
+}
+
+/**
+ * 耗时文案：1 秒以内按毫秒取整，超过按秒保留一位。
+ *
+ * @param ms 毫秒
+ */
+export function formatLatency(ms: null | number | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return '—';
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(1)}s`;
+}
+
+/**
+ * 列表摘要：调用次数 · 成功率 · P95；从未调用时明确写「暂无调用」。
+ *
+ * @param usage 运行概况
+ */
+export function usageSummary(usage?: AgentApi.ToolUsage): string {
+  if (!usage || usage.calls <= 0) return '暂无调用';
+  return `${usage.calls} 次 · ${usageSuccessRate(usage)} · ${formatLatency(usage.p95Ms)}`;
+}

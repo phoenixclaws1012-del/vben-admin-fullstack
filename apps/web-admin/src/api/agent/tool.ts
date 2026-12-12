@@ -12,6 +12,17 @@ export function getToolList() {
   return requestClient.get<AgentApi.Tool[]>('/agent/tool/list');
 }
 
+/**
+ * 工具近 N 天运行概况：调用次数、成功 / 失败与 P95 耗时。
+ *
+ * @param days 统计窗口天数，默认 7，后端限定 1–30
+ */
+export function getToolUsage(days = 7) {
+  return requestClient.get<AgentApi.ToolUsageResult>('/agent/tool/usage', {
+    params: { days },
+  });
+}
+
 /** 更新工具 */
 export function updateTool(
   id: string,

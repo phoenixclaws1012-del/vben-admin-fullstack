@@ -19,12 +19,16 @@ import type {
   AgentSpan,
   AgentStopResult,
   AgentToolItem,
+  AgentToolUsage,
+  AgentToolUsageResult,
   MetricDefinition,
 } from '@vben/contracts';
 export namespace AgentApi {
   export type Definition = AgentDefinition;
   export type DefinitionDeleteResult = AgentDefinitionDeleteResult;
   export type Tool = AgentToolItem;
+  export type ToolUsage = AgentToolUsage;
+  export type ToolUsageResult = AgentToolUsageResult;
   export type Metric = MetricDefinition;
   export type Model = AgentModel;
   export type ModelReference = AgentModelReference;

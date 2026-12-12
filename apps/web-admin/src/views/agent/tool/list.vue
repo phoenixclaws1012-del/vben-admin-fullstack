@@ -8,20 +8,32 @@ import { computed, ref } from 'vue';
 
 import { useAccess } from '@vben/access';
 import { Page, useVbenModal } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 
-import { Button, Switch, Tag } from 'antdv-next';
+import { Button, Switch, Tag, Tooltip } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
-import { getToolList, updateTool } from '#/api/agent';
+import { getToolList, getToolUsage, updateTool } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { message } from '#/utils/message';
 import { isHandledHttpError } from '#/utils/request-error';
 
 import { exportCsv } from '../shared/export-csv';
 import { enabledMeta } from '../shared/status';
-import { toolExportColumns, useToolColumns, useToolFilterSchema } from './data';
-import { filterTools, kindLabel, trialDisabledReason } from './model';
+import {
+  toolExportColumns,
+  USAGE_HELP,
+  useToolColumns,
+  useToolFilterSchema,
+} from './data';
+import {
+  filterTools,
+  indexToolUsage,
+  kindLabel,
+  trialDisabledReason,
+  usageSummary,
+} from './model';
 import ReferenceDrawer from './modules/reference-drawer.vue';
 import ToolDetailDrawer from './modules/tool-detail-drawer.vue';
 import ToolForm from './modules/tool-form.vue';
@@ -34,6 +46,8 @@ import TrialDrawer from './modules/trial-drawer.vue';
  * inputSchema / outputSchema / permissionCode 为只读契约，详情抽屉里查看。
  */
 const rows = ref<AgentApi.Tool[]>([]);
+/** 运行概况按 key 索引；概况接口失败不影响列表本身 */
+const usageByKey = ref<Map<string, AgentApi.ToolUsage>>(new Map());
 /** 正在切换启停的工具 id，防止连点 */
 const toggling = ref<Set<string>>(new Set());
 const referenceDrawer = ref<InstanceType<typeof ReferenceDrawer> | null>(null);
@@ -54,9 +68,13 @@ const [Grid, gridApi] = useVbenVxeGrid<AgentApi.Tool, ToolFilterValues>({
     proxyConfig: {
       ajax: {
         query: async (_params, formValues: ToolFilterValues) => {
-          const list = await getToolList();
+          const [list, usage] = await Promise.all([
+            getToolList(),
+            getToolUsage().catch(() => null),
+          ]);
           const filtered = filterTools(list, formValues ?? {});
           rows.value = filtered;
+          usageByKey.value = indexToolUsage(usage?.items ?? []);
           return { items: filtered, total: filtered.length };
         },
       },
@@ -142,6 +160,29 @@ function onExport() {
       </template>
       <template #kind="{ row }">
         <Tag>{{ kindLabel(row.kind) }}</Tag>
+      </template>
+      <template #usageHeader>
+        <span class="inline-flex items-center gap-1">
+          近 7 天
+          <Tooltip :title="USAGE_HELP">
+            <IconifyIcon
+              class="size-3.5 text-muted-foreground"
+              icon="lucide:help-circle"
+            />
+          </Tooltip>
+        </span>
+      </template>
+      <template #usageSummary="{ row }">
+        <span
+          class="text-xs"
+          :class="
+            usageByKey.get(row.key)?.failed
+              ? 'text-destructive'
+              : 'text-muted-foreground'
+          "
+        >
+          {{ usageSummary(usageByKey.get(row.key)) }}
+        </span>
       </template>
       <template #permissionCode="{ row }">
         <Tag v-if="row.permissionCode">{{ row.permissionCode }}</Tag>

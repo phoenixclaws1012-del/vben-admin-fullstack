@@ -91,6 +91,7 @@
 | 方法 | 路径 | 权限码 | 说明 |
 | --- | --- | --- | --- |
 | GET | `/agent/tool/list` | Agent:Tool:List | 工具列表。条目含 `id`、`key`、`name`、`description`、`kind`（`read` / `write` / `interactive`）、`permissionCode`、`enabled`、`inputSchema`、`outputSchema`。 |
+| GET | `/agent/tool/usage` | Agent:Tool:List | 工具运行概况（只读聚合 `sys_agent_span` 中 `type='tool'` 的节点）。查询参数 `days`（默认 7，限定 1–30）。返回 `{ windowDays, items }`，条目含 `key`、`calls`、`succeeded`、`failed`、`p95Ms`（窗口内无完结调用为 `null`）、`lastCalledAt`，按调用次数倒序。不额外埋点，停用或改说明不影响历史统计。 |
 | PUT | `/agent/tool/:id` | Agent:Tool:Edit | 更新工具登记信息。可改 `description`、`enabled`；工具实现留在代码侧，登记表只存元信息与权限码。 |
 | GET | `/agent/tool/:id/references` | Agent:Tool:List | 引用反查：哪些 Agent 版本（draft + published）引用了该工具。返回 `{ items }`。 |
 | POST | `/agent/tool/:id/trial` | Agent:Tool:List | 工具试运行（仅只读工具，干跑上下文）。请求体 `input`（工具入参 JSON 对象）。返回 `{ executed, durationMs, error, result? }`；非只读工具返回 400，并发冲突返回 409，超时（10 秒）返回稳定失败文案。 |

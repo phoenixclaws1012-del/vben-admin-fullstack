@@ -21,6 +21,10 @@ export const enabledOptions = [
   { label: '停用', value: false },
 ];
 
+/** 运行概况列说明 */
+export const USAGE_HELP =
+  '来自运行链路的 tool 节点：近 7 天调用次数、成功率与 P95 耗时；不额外埋点，停用或改说明不影响历史统计。';
+
 /** 列表列 */
 export function useToolColumns(): VxeTableGridColumns {
   return [
@@ -28,6 +32,12 @@ export function useToolColumns(): VxeTableGridColumns {
     { field: 'name', minWidth: 120, title: '名称' },
     { field: 'kind', slots: { default: 'kind' }, title: '类型', width: 90 },
     { field: 'description', minWidth: 280, title: '说明' },
+    {
+      field: 'usageSummary',
+      slots: { default: 'usageSummary', header: 'usageHeader' },
+      title: '近 7 天',
+      width: 190,
+    },
     {
       field: 'permissionCode',
       slots: { default: 'permissionCode' },

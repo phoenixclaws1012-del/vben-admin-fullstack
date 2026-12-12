@@ -234,6 +234,30 @@ export interface AgentToolItem {
   outputSchema: Record<string, unknown>;
 }
 
+/** 工具近 N 天运行概况，由 tool span 聚合而来 */
+export interface AgentToolUsage {
+  /** 工具 key */
+  key: string;
+  /** 调用次数 */
+  calls: number;
+  /** 成功次数 */
+  succeeded: number;
+  /** 失败次数 */
+  failed: number;
+  /** P95 耗时（毫秒）；窗口内没有完结调用时为 null */
+  p95Ms: null | number;
+  /** 最近一次调用时间（ISO）；从未调用为 null */
+  lastCalledAt: null | string;
+}
+
+/** 工具运行概况列表 */
+export interface AgentToolUsageResult {
+  /** 统计窗口天数 */
+  windowDays: number;
+  /** 按调用次数倒序 */
+  items: AgentToolUsage[];
+}
+
 /** 模型供应商（密钥只返回掩码） */
 export interface AgentModelProvider {
   /** 主键 */
