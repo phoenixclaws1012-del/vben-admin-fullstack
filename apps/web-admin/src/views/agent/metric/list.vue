@@ -10,7 +10,9 @@ import { useAccess } from '@vben/access';
 import { Page, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
-import { Button, Switch, TabPane, Tabs, Tag } from 'antdv-next';
+import { Tabs, TabsList, TabsTrigger } from '@vben-core/shadcn-ui';
+
+import { Button, Switch, Tag } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -219,10 +221,12 @@ function onExport() {
 <template>
   <Page auto-content-height>
     <div class="px-4 pt-2">
-      <Tabs v-model:active-key="activeTab">
-        <TabPane key="metrics" tab="指标口径" />
-        <TabPane key="tables" tab="数据表" />
-        <TabPane key="usage" tab="调用看板" />
+      <Tabs v-model="activeTab">
+        <TabsList>
+          <TabsTrigger value="metrics">指标口径</TabsTrigger>
+          <TabsTrigger value="tables">数据表</TabsTrigger>
+          <TabsTrigger value="usage">调用看板</TabsTrigger>
+        </TabsList>
       </Tabs>
     </div>
 
