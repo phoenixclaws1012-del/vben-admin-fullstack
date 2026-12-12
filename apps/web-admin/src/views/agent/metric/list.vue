@@ -250,18 +250,24 @@ function onExport() {
 </script>
 
 <template>
-  <Page auto-content-height>
-    <div class="h-11 px-4 pt-1">
-      <TabsView
-        :active="activeTab"
-        :draggable="false"
-        :show-icon="false"
-        :tabs="pageTabs"
-        :wheelable="false"
-        style-type="brisk"
-        @update:active="onTabChange"
-      />
-    </div>
+  <Page
+    auto-content-height
+    description="统计 Agent 的取数口径、数据表与调用情况"
+    title="数据接入"
+  >
+    <template #extra>
+      <div class="h-9 w-[340px]">
+        <TabsView
+          :active="activeTab"
+          :draggable="false"
+          :show-icon="false"
+          :tabs="pageTabs"
+          :wheelable="false"
+          style-type="brisk"
+          @update:active="onTabChange"
+        />
+      </div>
+    </template>
 
     <Grid v-if="activeTab === 'metrics'" table-title="指标口径">
       <template #toolbar-tools>
