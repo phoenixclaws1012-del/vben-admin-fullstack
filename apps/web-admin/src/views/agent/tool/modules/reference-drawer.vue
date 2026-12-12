@@ -12,7 +12,7 @@ import { Alert, Empty, Skeleton, Tag } from 'antdv-next';
 import { getToolReferences } from '#/api/agent';
 
 import { DRAWER_WIDTH } from '../../shared/layout';
-import { DEFINITION_STATUS_META, unknownMeta } from '../../shared/status';
+import { definitionStatusMeta } from '../../shared/status';
 
 /**
  * 工具引用抽屉。
@@ -26,11 +26,6 @@ const failed = ref(false);
 const errorMessage = ref('');
 const references = ref<AgentToolReference[]>([]);
 const tool = ref<AgentApi.Tool | null>(null);
-
-/** 状态文案与颜色统一走 shared/status.ts，未知状态降级中性样式 */
-function statusMeta(status: AgentToolReference['status']) {
-  return DEFINITION_STATUS_META[status] ?? unknownMeta(status);
-}
 
 const [Drawer, drawerApi] = useVbenDrawer<AgentApi.Tool>({
   async onOpenChange(isOpen) {
@@ -111,8 +106,8 @@ defineExpose({ show });
           </div>
           <div class="flex shrink-0 items-center gap-2">
             <Tag>v{{ item.version }}</Tag>
-            <Tag :color="statusMeta(item.status).tag">
-              {{ statusMeta(item.status).label }}
+            <Tag :color="definitionStatusMeta(item.status).tag">
+              {{ definitionStatusMeta(item.status).label }}
             </Tag>
           </div>
         </div>

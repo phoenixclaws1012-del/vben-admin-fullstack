@@ -5,8 +5,8 @@ import { computed, ref } from 'vue';
 
 import { ChevronDown } from '@vben/icons';
 
-import ToolApproval from '../components/tool-approval.vue';
-import ToolCall from '../components/tool-call.vue';
+import ToolApproval from '../modules/tool-approval.vue';
+import ToolCall from '../modules/tool-call.vue';
 
 /**
  * 连续工具调用折叠成一个“执行过程 · N 步”，默认收起；

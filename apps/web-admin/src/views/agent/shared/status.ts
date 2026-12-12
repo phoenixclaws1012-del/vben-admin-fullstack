@@ -139,12 +139,45 @@ export const SPAN_TYPE_META: Record<
 };
 
 /**
- * 后端可能返回未来新增的状态，取不到时降级成中性样式，避免页面出现空白标签。
+ * 运行状态元数据；未知状态降级成中性样式，避免页面出现空白标签。
  *
  * @param status 原始状态值
  */
 export function runStatusMeta(status: string): StatusMeta {
   return RUN_STATUS_META[status as AgentRunStatus] ?? unknownMeta(status);
+}
+
+/**
+ * 定义（草稿 / 已发布）状态元数据；未知状态降级成中性样式。
+ *
+ * @param status 原始状态值
+ */
+export function definitionStatusMeta(status: string): StatusMeta {
+  return (
+    DEFINITION_STATUS_META[status as AgentDefinition['status']] ??
+    unknownMeta(status)
+  );
+}
+
+/**
+ * 知识库文档状态元数据；未知状态或空值降级成中性样式。
+ *
+ * @param status 原始状态值，空值按未知处理
+ */
+export function knowledgeStatusMeta(status?: null | string): StatusMeta {
+  return status
+    ? (KNOWLEDGE_STATUS_META[status as keyof typeof KNOWLEDGE_STATUS_META] ??
+        unknownMeta(status))
+    : unknownMeta('');
+}
+
+/**
+ * 启用 / 停用元数据；truthy 视为启用，其余视为停用。
+ *
+ * @param enabled 启用标记（boolean 或后端 1 / 0）
+ */
+export function enabledMeta(enabled: boolean | number): StatusMeta {
+  return ENABLED_META[enabled ? 'enabled' : 'disabled'];
 }
 
 /**

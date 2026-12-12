@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { Dayjs } from 'dayjs';
+import type { RunFilters } from './model';
 
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
@@ -32,13 +32,22 @@ import {
   replayRun,
 } from '#/api/agent';
 import TableToolbar from '#/components/table-toolbar.vue';
-import { createDateRangeCodec } from '#/utils/date-range-codec';
 import { downloadBlob } from '#/utils/download';
 import { message } from '#/utils/message';
 import { isHandledHttpError } from '#/utils/request-error';
 
 import { DEGRADED_META, runStatusMeta } from '../shared/status';
-import TraceDrawer from './components/trace-drawer.vue';
+import { statusOptions, useRunColumns } from './data';
+import {
+  buildRunParams,
+  buildRunQuery,
+  buildSummaryCards,
+  formatTime,
+  readErrorMessage,
+  shortId,
+  toAgentOptions,
+} from './model';
+import TraceDrawer from './modules/trace-drawer.vue';
 
 /**
  * 运行记录。
@@ -48,13 +57,6 @@ import TraceDrawer from './components/trace-drawer.vue';
  * 点「链路」看 run → agent → llm / tool 的 span 树；
  * 「重放」沿用原输入新建会话再跑一次，需二次确认。
  */
-interface RunFilters {
-  agentKey?: string;
-  failedSpanOnly?: boolean;
-  range?: [Dayjs, Dayjs] | null;
-  status?: AgentApi.Run['status'];
-}
-
 const rows = ref<AgentApi.Run[]>([]);
 const drawer = ref<InstanceType<typeof TraceDrawer>>();
 const summary = ref<AgentApi.RunSummary | null>(null);
@@ -69,64 +71,14 @@ const canReadDefinitions = computed(() =>
   hasAccessByCodes(['Agent:Definition:List']),
 );
 
-const statusOptions = [
-  { label: '成功', value: 'succeeded' },
-  { label: '失败', value: 'failed' },
-  { label: '已停止', value: 'stopped' },
-  { label: '进行中', value: 'running' },
-];
-
-/** 复用日期区间编解码：Dayjs 区间转 ISO 闭区间 startTime / endTime */
-const rangeCodec = createDateRangeCodec<{ timeRange?: [Dayjs, Dayjs] }>()({
-  endField: 'endTime',
-  rangeField: 'timeRange',
-  startField: 'startTime',
-  withTime: false,
-});
-
 /** 拉取 Agent 定义作为下拉选项；失败静默降级，不刷屏报错 */
 async function loadDefinitionOptions() {
   if (!canReadDefinitions.value) return;
   try {
-    const definitions = await getDefinitionList();
-    const seen = new Set<string>();
-    agentOptions.value = definitions
-      .filter((item) => {
-        if (seen.has(item.key)) return false;
-        seen.add(item.key);
-        return true;
-      })
-      .map((item) => ({
-        label: `${item.name}（${item.key}）`,
-        value: item.key,
-      }));
+    agentOptions.value = toAgentOptions(await getDefinitionList());
   } catch {
     agentOptions.value = [];
   }
-}
-
-function buildQuery(): Omit<AgentApi.RunListParams, 'page' | 'pageSize'> {
-  const { endTime, startTime } = rangeCodec.encode({
-    timeRange: filters.value.range ?? undefined,
-  });
-  return {
-    agentKey: filters.value.agentKey || undefined,
-    endTime,
-    failedSpanOnly: filters.value.failedSpanOnly || undefined,
-    startTime,
-    status: filters.value.status,
-  };
-}
-
-function buildParams(page: {
-  currentPage: number;
-  pageSize: number;
-}): AgentApi.RunListParams {
-  return {
-    ...buildQuery(),
-    page: page.currentPage,
-    pageSize: page.pageSize,
-  };
 }
 
 /** 汇总与列表同口径；汇总接口失败时卡片置空，不影响表格 */
@@ -138,49 +90,15 @@ async function refreshSummary(params: AgentApi.RunListParams) {
   }
 }
 
-const columns = [
-  { field: 'id', minWidth: 280, title: 'traceId' },
-  { field: 'agentKey', minWidth: 120, title: 'Agent' },
-  { field: 'agentVersion', title: '版本', width: 70 },
-  { field: 'status', slots: { default: 'status' }, title: '状态', width: 90 },
-  {
-    field: 'degraded',
-    slots: { default: 'degraded' },
-    title: '降级',
-    width: 80,
-  },
-  {
-    field: 'failedSpanCount',
-    slots: { default: 'failedSpan' },
-    title: '失败节点',
-    width: 90,
-  },
-  { field: 'sessionId', minWidth: 200, title: '会话 ID' },
-  { field: 'errorCode', minWidth: 110, title: '错误码' },
-  { field: 'model', minWidth: 130, title: '模型' },
-  { field: 'latencyMs', title: '耗时(ms)', width: 100 },
-  { field: 'inputTokens', title: '输入', width: 90 },
-  { field: 'outputTokens', title: '输出', width: 90 },
-  { field: 'cost', title: '成本(元)', width: 100 },
-  { field: 'createTime', minWidth: 160, title: '时间' },
-  {
-    field: 'action',
-    fixed: 'right',
-    slots: { default: 'action' },
-    title: '操作',
-    width: 140,
-  },
-];
-
 const [Grid, gridApi] = useVbenVxeGrid({
   gridOptions: {
-    columns,
+    columns: useRunColumns(),
     height: 'auto',
     keepSource: true,
     proxyConfig: {
       ajax: {
         query: async ({ page }) => {
-          const params = buildParams(page);
+          const params = buildRunParams(filters.value, page);
           const result = await getRunList(params);
           rows.value = result.items;
           refreshSummary(params);
@@ -219,29 +137,12 @@ function onReset() {
   gridApi.reload({ currentPage: 1 });
 }
 
-/** 非 HTTP 异常兜底：HTTP 错误的可读原因已由请求拦截器统一弹出 */
-function readErrorMessage(error: unknown): string {
-  const responseData = (error as { response?: { data?: unknown } })?.response
-    ?.data;
-  if (responseData && typeof responseData === 'object') {
-    const record = responseData as Record<string, unknown>;
-    const text = record.error ?? record.message;
-    if (typeof text === 'string' && text) return text;
-  }
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** 短 ID：列表 / 提示里展示前 8 位即可 */
-function shortId(id: string) {
-  return id.length > 8 ? `${id.slice(0, 8)}…` : id;
-}
-
 /** 按当前筛选导出全部匹配记录（服务端全量，不是当前页）；导出中防连点 */
 async function onExport() {
   if (exporting.value) return;
   exporting.value = true;
   try {
-    const blob = await exportRunsCsv(buildQuery());
+    const blob = await exportRunsCsv(buildRunQuery(filters.value));
     downloadBlob(blob, `agent-runs-${dayjs().format('YYYYMMDD-HHmm')}.csv`);
     message.success('导出完成，已下载全部匹配记录');
   } catch (error) {
@@ -294,55 +195,7 @@ function onTrace(row: AgentApi.Run) {
   drawer.value?.show(row);
 }
 
-function formatTime(value: string) {
-  return value
-    ? new Date(value).toLocaleString('zh-CN', { hour12: false })
-    : '—';
-}
-
-function formatRate(rate: null | number | undefined) {
-  if (rate === null || rate === undefined) return '—';
-  return `${(rate * 100).toFixed(1)}%`;
-}
-
-const summaryCards = computed(() => {
-  const s = summary.value;
-  return [
-    {
-      label: '总数',
-      tip: '当前筛选范围内的运行记录总数',
-      value: s ? s.total : '—',
-    },
-    {
-      label: '成功率',
-      tip: '成功率 = 成功 /（成功 + 失败）；进行中、已停止不计入分母，无已结束记录时为空',
-      value: formatRate(s?.successRate),
-    },
-    {
-      label: '平均耗时',
-      tip: '仅统计有耗时的记录；无数据时为空',
-      value:
-        s && s.avgLatencyMs !== null && s.avgLatencyMs !== undefined
-          ? `${s.avgLatencyMs} ms`
-          : '—',
-    },
-    {
-      label: '总成本',
-      tip: '当前筛选范围内成本求和（元）',
-      value: s ? `¥${s.totalCost.toFixed(4)}` : '—',
-    },
-    {
-      label: '输入 token',
-      tip: '当前筛选范围内输入 token 合计',
-      value: s ? s.inputTokens : '—',
-    },
-    {
-      label: '输出 token',
-      tip: '当前筛选范围内输出 token 合计',
-      value: s ? s.outputTokens : '—',
-    },
-  ];
-});
+const summaryCards = computed(() => buildSummaryCards(summary.value));
 
 onMounted(loadDefinitionOptions);
 </script>

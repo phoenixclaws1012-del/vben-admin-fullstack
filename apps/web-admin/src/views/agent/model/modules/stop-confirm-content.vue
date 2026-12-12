@@ -5,7 +5,7 @@ import { computed } from 'vue';
 
 import { Alert, Tag } from 'antdv-next';
 
-import { DEFINITION_STATUS_META, unknownMeta } from '../../shared/status';
+import { definitionStatusMeta } from '../../shared/status';
 
 const props = defineProps<{
   kind: 'model' | 'provider';
@@ -33,11 +33,6 @@ const loaded = computed(() => props.loaded ?? true);
 const modelCount = computed(() => props.modelCount ?? 0);
 const modelCountLoaded = computed(() => props.modelCountLoaded ?? true);
 const isDelete = computed(() => props.action === 'delete');
-
-/** 版本状态文案统一走 shared/status.ts，未知状态降级中性样式 */
-function statusLabel(status: AgentApi.ModelReference['status']) {
-  return (DEFINITION_STATUS_META[status] ?? unknownMeta(status)).label;
-}
 </script>
 
 <template>
@@ -74,7 +69,7 @@ function statusLabel(status: AgentApi.ModelReference['status']) {
               >
                 <Tag>{{ ref.key }} v{{ ref.version }}</Tag>
                 <span class="text-xs text-muted-foreground">
-                  {{ ref.name }} · {{ statusLabel(ref.status) }}
+                  {{ ref.name }} · {{ definitionStatusMeta(ref.status).label }}
                 </span>
               </div>
             </div>

@@ -15,7 +15,7 @@ import {
 } from '#/api/agent';
 
 import { DRAWER_WIDTH } from '../../shared/layout';
-import { KNOWLEDGE_STATUS_META, unknownMeta } from '../../shared/status';
+import { knowledgeStatusMeta } from '../../shared/status';
 
 /**
  * 知识库文档详情抽屉。
@@ -148,13 +148,6 @@ function releasePdf() {
 
 onBeforeUnmount(releasePdf);
 
-function statusMeta(status?: null | string) {
-  return status
-    ? (KNOWLEDGE_STATUS_META[status as keyof typeof KNOWLEDGE_STATUS_META] ??
-        unknownMeta(status))
-    : unknownMeta('');
-}
-
 function sourceTypeLabel(type?: null | string) {
   if (!type) return '—';
   if (type === 'upload') return '本地上传';
@@ -215,8 +208,8 @@ function formatTime(value?: null | string) {
         <div class="mb-3 rounded-md border border-border bg-card p-3">
           <div class="flex items-center justify-between gap-2">
             <span class="min-w-0 font-medium">{{ doc.title }}</span>
-            <Tag :color="statusMeta(doc.status).tag">
-              {{ statusMeta(doc.status).label }}
+            <Tag :color="knowledgeStatusMeta(doc.status).tag">
+              {{ knowledgeStatusMeta(doc.status).label }}
             </Tag>
           </div>
 

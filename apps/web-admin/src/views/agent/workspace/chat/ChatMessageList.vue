@@ -5,9 +5,9 @@ import { ref, watch } from 'vue';
 
 import { Alert, Spin } from 'antdv-next';
 
-import EmptyState from '../components/empty-state.vue';
-import ScrollToBottom from '../components/scroll-to-bottom.vue';
-import StageBar from '../components/stage-bar.vue';
+import EmptyState from '../modules/empty-state.vue';
+import ScrollToBottom from '../modules/scroll-to-bottom.vue';
+import StageBar from '../modules/stage-bar.vue';
 import ChatMessage from './ChatMessage.vue';
 import { useChatScroll } from './use-chat-scroll';
 

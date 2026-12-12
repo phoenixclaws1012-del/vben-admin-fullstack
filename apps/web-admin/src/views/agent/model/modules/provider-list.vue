@@ -15,9 +15,10 @@ import { message } from '#/utils/message';
 
 import { MODAL_WIDTH } from '../../shared/layout';
 import { ENABLED_META } from '../../shared/status';
-import { fetchModelList, modelsCountByProvider } from '../components/impact';
-import StopConfirmContent from '../components/stop-confirm-content.vue';
+import { modelsCountByProvider } from '../model';
+import { fetchModelList } from './impact';
 import ProviderForm from './provider-form.vue';
+import StopConfirmContent from './stop-confirm-content.vue';
 
 const emit = defineEmits<{
   changed: [];

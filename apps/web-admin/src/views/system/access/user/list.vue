@@ -4,9 +4,9 @@ import type { Dayjs } from 'dayjs';
 import type { Recordable } from '@vben/types';
 
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import type { SystemDeptApi, SystemUserApi } from '#/api';
+import type { SystemUserApi } from '#/api';
 
-import { h, onMounted, ref, watch } from 'vue';
+import { ref } from 'vue';
 
 import { Page, Tree, useVbenDrawer, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
@@ -15,22 +15,14 @@ import { Button, Card, Dropdown, InputSearch, Modal } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid, VbenTableAction } from '#/adapter/vxe-table';
-import {
-  batchDeleteUsers,
-  batchUpdateUserStatus,
-  deleteUser,
-  exportUsers,
-  getDeptList,
-  getUserLeaderDeptImpacts,
-  getUserList,
-  updateUser,
-} from '#/api';
+import { deleteUser, exportUsers, getUserList, updateUser } from '#/api';
 import TableToolbar from '#/components/table-toolbar.vue';
 import { $t } from '#/locales';
 import { createDateRangeCodec } from '#/utils/date-range-codec';
 import { message } from '#/utils/message';
 
 import { useColumns, useGridFormSchema } from './data';
+import { useBatchActions } from './modules/batch-actions';
 import BatchDept from './modules/batch-dept.vue';
 import BatchPosts from './modules/batch-posts.vue';
 import Detail from './modules/detail.vue';
@@ -38,7 +30,14 @@ import Form from './modules/form.vue';
 import History from './modules/history.vue';
 import ImportModalComponent from './modules/import-modal.vue';
 import ResetPassword from './modules/reset-password.vue';
+import { useDeptTree } from './modules/use-dept-tree';
 
+/**
+ * 用户管理：左侧部门树筛选，右侧列表做增删改查与批量操作。
+ *
+ * 拆分为三个部分：表格配置在 `data.ts`，批量操作在 `modules/batch-actions.ts`，
+ * 部门树在 `modules/use-dept-tree.ts`；页面只保留编排与行内动作。
+ */
 interface UserSearchFormValues extends Record<string, unknown> {
   createTime?: [Dayjs, Dayjs];
 }
@@ -51,8 +50,6 @@ const userSearchCodec = createDateRangeCodec<UserSearchFormValues>()({
 
 type UserSearchSubmitValues = ReturnType<typeof userSearchCodec.encode>;
 
-const deptList = ref<SystemDeptApi.SystemDept[]>([]);
-const inputSearchValue = ref('');
 const selectedDeptId = ref<string>('');
 const exporting = ref(false);
 const selectedIds = ref<string[]>([]);
@@ -132,6 +129,12 @@ const [Grid, gridApi] = useVbenVxeGrid({
     checkboxChange: ({ records }: { records: SystemUserApi.SystemUser[] }) =>
       updateSelected(records),
   },
+});
+
+/** 左侧部门树：选中后按部门过滤列表 */
+const { deptList, inputSearchValue, selectDept } = useDeptTree((deptId) => {
+  selectedDeptId.value = deptId;
+  gridApi.query();
 });
 
 /**
@@ -246,6 +249,7 @@ async function onExport() {
   }
 }
 
+/** 表格勾选结果：优先 checkbox API，降级到 selected API */
 function selectedUserIds() {
   const rows =
     (gridApi.grid as any)?.getCheckboxRecords?.() ??
@@ -254,229 +258,16 @@ function selectedUserIds() {
   return (rows as SystemUserApi.SystemUser[]).map((row) => row.id);
 }
 
-/**
- * 组装批量操作中的负责人影响提示。
- *
- * 只做提示与确认，不做拦截：停用允许继续，删除仍由后端硬拦截。
- *
- * @param intro 引导语
- * @param impacts 受影响用户及其负责部门
- * @returns 可直接用于 Modal.confirm 的内容
- */
-function renderLeaderImpacts(
-  intro: [string, string],
-  impacts: SystemUserApi.UserLeaderDeptImpact[],
-) {
-  const shown = impacts.slice(0, 8);
-  const rest = impacts.length - shown.length;
-  return h('div', [
-    h('p', { style: 'margin:0' }, intro[0]),
-    h('p', { style: 'margin:8px 0 0' }, intro[1]),
-    h(
-      'ul',
-      { style: 'margin:8px 0 0;padding-left:18px;line-height:1.7' },
-      shown.map((item) =>
-        h('li', `${item.userName}：${item.deptNames.join('、')}`),
-      ),
-    ),
-    rest > 0
-      ? h(
-          'p',
-          { style: 'margin:6px 0 0;color:#999' },
-          $t('system.user.leaderImpactMore', [String(rest)]),
-        )
-      : null,
-  ]);
-}
-
-/**
- * 查询选中用户中担任部门负责人的部分，失败时降级为不影响流程。
- *
- * @param ids 选中的用户 ID
- */
-async function getLeaderImpacts(ids: string[]) {
-  return getUserLeaderDeptImpacts(ids).catch(() => []);
-}
-
-function showBatchResult(
-  result: SystemUserApi.BatchUserResult,
-  action: string,
-) {
-  if (result.failed === 0) {
-    message.success(`${action}成功 ${result.success} 个用户`);
-    return;
-  }
-  const details = result.errors
-    .slice(0, 10)
-    .map((item) => `· ${item.message}`)
-    .join('\n');
-  Modal.warning({
-    content: `成功 ${result.success} 个，失败 ${result.failed} 个。\n${details}`,
-    title: `${action}结果`,
-  });
-}
-
-async function onBatchStatus(status: 0 | 1) {
-  const ids = selectedUserIds();
-  if (ids.length === 0) {
-    message.warning($t('system.user.batchNoSelection'));
-    return;
-  }
-  const action = status === 1 ? '批量启用' : '批量禁用';
-  const impacts = status === 0 ? await getLeaderImpacts(ids) : [];
-  await new Promise((resolve, reject) => {
-    Modal.confirm({
-      content:
-        impacts.length > 0
-          ? renderLeaderImpacts(
-              [
-                `确定${action}选中的 ${ids.length} 个用户吗？`,
-                $t('system.user.leaderImpactDisableIntro'),
-              ],
-              impacts,
-            )
-          : `确定${action}选中的 ${ids.length} 个用户吗？`,
-      okButtonProps: { danger: status === 0 },
-      onCancel: () => reject(new Error('已取消')),
-      onOk: () => resolve(true),
-      title:
-        impacts.length > 0 && status === 0
-          ? $t('system.user.leaderImpactBatchTitle')
-          : action,
-    });
-  });
-  const result = await batchUpdateUserStatus(ids, status);
-  showBatchResult(result, action);
-  onRefresh();
-}
-
-async function onBatchDelete() {
-  const ids = selectedUserIds();
-  if (ids.length === 0) {
-    message.warning($t('system.user.batchNoSelection'));
-    return;
-  }
-  const impacts = await getLeaderImpacts(ids);
-  await new Promise((resolve, reject) => {
-    Modal.confirm({
-      content:
-        impacts.length > 0
-          ? renderLeaderImpacts(
-              [
-                `确定删除选中的 ${ids.length} 个用户吗？此操作不可恢复。`,
-                $t('system.user.leaderImpactDeleteIntro'),
-              ],
-              impacts,
-            )
-          : `确定删除选中的 ${ids.length} 个用户吗？此操作不可恢复。`,
-      okButtonProps: { danger: true },
-      onCancel: () => reject(new Error('已取消')),
-      onOk: () => resolve(true),
-      title: $t('system.user.batchDelete'),
-    });
-  });
-  const result = await batchDeleteUsers(ids);
-  showBatchResult(result, '批量删除');
-  onRefresh();
-}
-
-async function onBatchDept() {
-  const ids = selectedUserIds();
-  if (ids.length === 0) {
-    message.warning($t('system.user.batchNoSelection'));
-    return;
-  }
-  const impacts = await getLeaderImpacts(ids);
-  if (impacts.length > 0) {
-    try {
-      await new Promise((resolve, reject) => {
-        Modal.confirm({
-          content: renderLeaderImpacts(
-            [
-              `确定调整选中的 ${ids.length} 个用户吗？`,
-              $t('system.user.leaderImpactDeptIntro'),
-            ],
-            impacts,
-          ),
-          onCancel: () => reject(new Error('已取消')),
-          onOk: () => resolve(true),
-          title: $t('system.user.leaderImpactBatchTitle'),
-        });
-      });
-    } catch {
-      return;
-    }
-  }
-  batchDeptModalApi.setData({ ids }).open();
-}
-
-function onBatchPosts() {
-  const ids = selectedUserIds();
-  if (ids.length === 0) {
-    message.warning($t('system.user.batchNoSelection'));
-    return;
-  }
-  batchPostsModalApi.setData({ ids }).open();
-}
-
-const batchMenu = {
-  items: [
-    { key: 'dept', label: $t('system.user.batchDept') },
-    { key: 'posts', label: $t('system.user.batchPosts') },
-    { key: 'enable', label: $t('system.user.batchEnable') },
-    { key: 'disable', label: $t('system.user.batchDisable') },
-    { danger: true, key: 'delete', label: $t('system.user.batchDelete') },
-  ],
-  onClick: ({ key }: { key: string }) => {
-    if (key === 'delete') void onBatchDelete();
-    else if (key === 'dept') void onBatchDept();
-    else if (key === 'posts') void onBatchPosts();
-    else void onBatchStatus(key === 'enable' ? 1 : 0);
-  },
-};
+const { batchMenu } = useBatchActions({
+  getIds: selectedUserIds,
+  openBatchDept: (payload) => batchDeptModalApi.setData(payload).open(),
+  openBatchPosts: (payload) => batchPostsModalApi.setData(payload).open(),
+  refresh: () => onRefresh(),
+});
 
 function onCreate() {
   formDrawerApi.setData(null).open();
 }
-
-async function loadDeptList() {
-  try {
-    const res = await getDeptList();
-    deptList.value = res;
-  } catch (error) {
-    console.error('Failed to load department list:', error);
-  }
-}
-
-function selectDept(node: unknown) {
-  // VbenTree 的 select 事件返回 FlattenedItem，节点 ID 在 id 或 value.id 上
-  const item = Array.isArray(node) ? node[0] : node;
-  const id =
-    item && typeof item === 'object'
-      ? ((item as any).id ?? (item as any).value?.id)
-      : item;
-  selectedDeptId.value = id === undefined || id === null ? '' : String(id);
-  gridApi.query();
-}
-
-function searchDept(value: string) {
-  if (!value) {
-    loadDeptList();
-    return;
-  }
-  const filtered = deptList.value.filter((dept) =>
-    dept.name.toLowerCase().includes(value.toLowerCase()),
-  );
-  deptList.value = filtered;
-}
-
-onMounted(() => {
-  loadDeptList();
-});
-
-watch(inputSearchValue, (value) => {
-  searchDept(value);
-});
 </script>
 <template>
   <Page auto-content-height>

@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import type { AgentModelReference } from '@vben/contracts';
-
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
@@ -14,7 +12,7 @@ import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { getModelReferences } from '#/api/agent';
 
 import { DRAWER_WIDTH } from '../../shared/layout';
-import { DEFINITION_STATUS_META, unknownMeta } from '../../shared/status';
+import { definitionStatusMeta } from '../../shared/status';
 
 /**
  * 模型引用抽屉。
@@ -30,11 +28,6 @@ const references = ref<AgentApi.ModelReference[]>([]);
 const model = ref<AgentApi.Model | null>(null);
 /** 删除 422 自动打开时直接带入的明细，命中后不再二次请求 */
 const preset = ref<AgentApi.ModelReference[] | null>(null);
-
-/** 状态文案与颜色统一走 shared/status.ts，未知状态降级中性样式 */
-function statusMeta(status: AgentModelReference['status']) {
-  return DEFINITION_STATUS_META[status] ?? unknownMeta(status);
-}
 
 const columns = [
   { field: 'key', minWidth: 120, title: 'Key' },
@@ -162,8 +155,8 @@ defineExpose({ show, showWithReferences });
 
       <Grid v-else>
         <template #status="{ row }">
-          <Tag :color="statusMeta(row.status).tag">
-            {{ statusMeta(row.status).label }}
+          <Tag :color="definitionStatusMeta(row.status).tag">
+            {{ definitionStatusMeta(row.status).label }}
           </Tag>
         </template>
         <template #model="{ row }">

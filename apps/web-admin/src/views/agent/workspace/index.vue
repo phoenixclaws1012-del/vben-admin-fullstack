@@ -9,7 +9,7 @@ import { message } from '#/utils/message';
 import { isHandledHttpError } from '#/utils/request-error';
 
 import ChatWindow from './chat/ChatWindow.vue';
-import SessionList from './components/session-list.vue';
+import SessionList from './modules/session-list.vue';
 import { useAgentChat } from './use-agent-chat';
 
 /**

@@ -32,7 +32,7 @@ import { message } from '#/utils/message';
 import { isHandledHttpError } from '#/utils/request-error';
 
 import { DRAWER_WIDTH, MODAL_WIDTH } from '../../shared/layout';
-import { DEFINITION_STATUS_META, unknownMeta } from '../../shared/status';
+import { definitionStatusMeta } from '../../shared/status';
 
 /** 用例表单值：tags 以逗号字符串录入，提交前拆分 */
 interface CaseFormValues {
@@ -71,10 +71,6 @@ const editing = ref<AgentEvalCase | null>(null);
 const deleteTarget = ref<AgentEvalCase | null>(null);
 /** 正在切换启停的用例 id，防止连点 */
 const toggling = ref<Set<string>>(new Set());
-
-function statusMeta(status: AgentApi.Definition['status']) {
-  return DEFINITION_STATUS_META[status] ?? unknownMeta(status);
-}
 
 const columns = [
   { field: 'input', minWidth: 240, title: '输入' },
@@ -381,8 +377,8 @@ defineExpose({ show });
           v{{ definition.version }}
         </VbenDescriptionsItem>
         <VbenDescriptionsItem label="状态">
-          <Tag :color="statusMeta(definition.status).tag">
-            {{ statusMeta(definition.status).label }}
+          <Tag :color="definitionStatusMeta(definition.status).tag">
+            {{ definitionStatusMeta(definition.status).label }}
           </Tag>
         </VbenDescriptionsItem>
       </VbenDescriptions>

@@ -1,7 +1,4 @@
 <script lang="ts" setup>
-import type { VbenFormProps } from '@vben/common-ui';
-
-import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
@@ -23,8 +20,13 @@ import TableToolbar from '#/components/table-toolbar.vue';
 import { message } from '#/utils/message';
 
 import { exportCsv } from '../shared/export-csv';
-import { KNOWLEDGE_STATUS_META, unknownMeta } from '../shared/status';
-import KnowledgeDocumentDetail from './components/knowledge-document-detail.vue';
+import {
+  knowledgeExportColumns,
+  knowledgeFormOptions,
+  useKnowledgeColumns,
+} from './data';
+import { aclLabel, formatTime, statusMeta } from './model';
+import KnowledgeDocumentDetail from './modules/knowledge-document-detail.vue';
 import SearchKnowledge from './modules/search-knowledge.vue';
 import UploadKnowledge from './modules/upload-knowledge.vue';
 
@@ -53,84 +55,10 @@ const [SearchModal, searchModalApi] = useVbenModal({
   destroyOnClose: true,
 });
 
-const statusOptions = (
-  Object.keys(KNOWLEDGE_STATUS_META) as Array<
-    keyof typeof KNOWLEDGE_STATUS_META
-  >
-).map((value) => ({ label: KNOWLEDGE_STATUS_META[value].label, value }));
-
-const formOptions: VbenFormProps = {
-  schema: [
-    {
-      component: 'Input',
-      componentProps: { placeholder: '按标题搜索' },
-      fieldName: 'keyword',
-      label: '标题',
-    },
-    {
-      component: 'Select',
-      componentProps: {
-        allowClear: true,
-        options: statusOptions,
-        placeholder: '全部状态',
-      },
-      fieldName: 'status',
-      label: '状态',
-    },
-  ] as VbenFormSchema[],
-  submitOnChange: true,
-};
-
-const columns = [
-  {
-    field: 'title',
-    minWidth: 220,
-    slots: { default: 'title' },
-    title: '文档',
-  },
-  {
-    field: 'status',
-    slots: { default: 'status' },
-    title: '状态',
-    width: 100,
-  },
-  {
-    field: 'lastError',
-    minWidth: 180,
-    slots: { default: 'lastError' },
-    title: '失败原因',
-  },
-  { field: 'version', title: '版本', width: 70 },
-  { field: 'chunkCount', title: '切片', width: 70 },
-  {
-    field: 'aclScope',
-    slots: { default: 'aclScope' },
-    title: '可见范围',
-    width: 160,
-  },
-  {
-    field: 'updatedAt',
-    slots: { default: 'updatedAt' },
-    title: '更新时间',
-    width: 170,
-  },
-  {
-    field: 'action',
-    fixed: 'right',
-    slots: { default: 'action' },
-    title: '操作',
-    width: 180,
-  },
-];
-
-const exportColumns = columns
-  .filter((item) => item.field !== 'action')
-  .map((item) => ({ key: item.field, title: item.title }));
-
 const [Grid, gridApi] = useVbenVxeGrid({
-  formOptions,
+  formOptions: knowledgeFormOptions,
   gridOptions: {
-    columns,
+    columns: useKnowledgeColumns(),
     height: 'auto',
     keepSource: true,
     proxyConfig: {
@@ -185,7 +113,7 @@ function onUpload() {
 function onExport() {
   exportCsv(
     'agent-knowledge',
-    exportColumns,
+    knowledgeExportColumns,
     rows.value as unknown as Record<string, unknown>[],
   );
 }
@@ -236,31 +164,6 @@ function onDelete(row: AgentApi.KnowledgeDocument) {
       }
     },
   });
-}
-
-function statusMeta(status: string) {
-  return (
-    KNOWLEDGE_STATUS_META[status as keyof typeof KNOWLEDGE_STATUS_META] ??
-    unknownMeta(status)
-  );
-}
-
-function formatTime(value: string) {
-  return value ? new Date(value).toLocaleString('zh-CN') : '—';
-}
-
-function aclItemLabel(item: string) {
-  if (item.startsWith('dept:')) return `部门 ${item.slice(5)}`;
-  if (item.startsWith('role:')) return `角色 ${item.slice(5)}`;
-  return item;
-}
-
-function aclLabel(scope: string) {
-  if (scope === 'all') return '公开';
-  return scope
-    .split(',')
-    .map((item) => aclItemLabel(item))
-    .join('、');
 }
 </script>
 

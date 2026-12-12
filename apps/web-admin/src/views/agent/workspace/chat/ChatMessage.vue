@@ -15,9 +15,9 @@ import { Alert, Tag } from 'antdv-next';
 import { message as messageApi } from '#/utils/message';
 
 import { DEGRADED_META } from '../../shared/status';
-import ArtifactChart from '../components/artifact-chart.vue';
-import ArtifactCitation from '../components/artifact-citation.vue';
-import ArtifactTable from '../components/artifact-table.vue';
+import ArtifactChart from '../modules/artifact-chart.vue';
+import ArtifactCitation from '../modules/artifact-citation.vue';
+import ArtifactTable from '../modules/artifact-table.vue';
 import ChatAttachmentChip from './ChatAttachmentChip.vue';
 import ChatToolGroup from './ChatToolGroup.vue';
 import {
