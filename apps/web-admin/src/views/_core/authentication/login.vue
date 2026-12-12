@@ -53,6 +53,9 @@ const formSchema = computed((): VbenFormSchema[] => {
             component: markRaw(CaptchaField),
             defaultValue: { code: '' },
             fieldName: 'captchaAnswer',
+            // 组件挂载时会回填空的 code，默认 change 校验会让输入框一进页面就报红；
+            // 验证码改为只在提交时校验。
+            formFieldProps: { validateOn: [] },
             label: $t('authentication.captcha'),
             rules: z
               .any()
