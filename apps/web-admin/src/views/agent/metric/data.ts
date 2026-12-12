@@ -92,7 +92,7 @@ export function useMetricColumns(): VxeTableGridColumns {
     },
     {
       field: 'dimensions',
-      minWidth: 145,
+      minWidth: 175,
       slots: { default: 'dimensions' },
       title: '维度',
     },
@@ -120,7 +120,7 @@ export function useMetricColumns(): VxeTableGridColumns {
       fixed: 'right',
       slots: { default: 'action' },
       title: '操作',
-      width: 260,
+      width: 230,
     },
   ];
 }
