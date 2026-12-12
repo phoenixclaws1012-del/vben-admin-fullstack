@@ -663,6 +663,8 @@
     "bizTypeAvatar": "Avatar",
     "bizTypeNotice": "Notice Attachment",
     "bizTypeImport": "Import File",
+    "bizTypeKnowledge": "Knowledge Document",
+    "bizTypeAgentWorkspace": "Agent Workspace",
     "size": "Size",
     "mime": "MIME",
     "uploader": "Uploader",

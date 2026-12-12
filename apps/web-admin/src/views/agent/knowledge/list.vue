@@ -2,7 +2,7 @@
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 import type { AgentApi } from '#/api/agent';
 
-import { onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 
 import { Page, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
@@ -11,6 +11,7 @@ import { Button, Modal, Tag } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { getDeptList } from '#/api';
 import {
   deleteKnowledge,
   getKnowledgeList,
@@ -37,6 +38,31 @@ import UploadKnowledge from './modules/upload-knowledge.vue';
  * 上传后异步解析，pending/parsing 时列表轮询刷新。
  */
 const rows = ref<AgentApi.KnowledgeDocument[]>([]);
+/** 部门 ID → 名称：可见范围里存的是部门 ID，展示时换成可读名称 */
+const deptNames = ref<Record<string, string>>({});
+
+onMounted(async () => {
+  const deptList = await getDeptList().catch(() => []);
+  const map: Record<string, string> = {};
+  const walk = (
+    nodes: Array<{ children?: unknown[]; id: string; name: string }>,
+  ) => {
+    for (const node of nodes) {
+      map[node.id] = node.name;
+      if (Array.isArray(node.children)) {
+        walk(node.children as typeof nodes);
+      }
+    }
+  };
+  walk(
+    deptList as unknown as Array<{
+      children?: unknown[];
+      id: string;
+      name: string;
+    }>,
+  );
+  deptNames.value = map;
+});
 const refreshTimer = ref<null | ReturnType<typeof setTimeout>>(null);
 
 /** 行内动作进行中的文档 ID，用于按钮 loading；null 表示空闲 */
@@ -232,7 +258,7 @@ function onDelete(row: AgentApi.KnowledgeDocument) {
       </template>
 
       <template #aclScope="{ row }">
-        <span>{{ aclLabel(row.aclScope) }}</span>
+        <span>{{ aclLabel(row.aclScope, deptNames) }}</span>
       </template>
 
       <template #updatedAt="{ row }">

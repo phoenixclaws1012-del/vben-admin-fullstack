@@ -11,6 +11,11 @@ function getBizTypeOptions() {
     { label: $t('system.file.bizTypeAvatar'), value: 'avatar' },
     { label: $t('system.file.bizTypeNotice'), value: 'notice' },
     { label: $t('system.file.bizTypeImport'), value: 'import' },
+    { label: $t('system.file.bizTypeKnowledge'), value: 'knowledge' },
+    {
+      label: $t('system.file.bizTypeAgentWorkspace'),
+      value: 'agent-workspace',
+    },
   ];
 }
 
@@ -64,7 +69,7 @@ export function useColumns(
   return [
     {
       field: 'name',
-      minWidth: 200,
+      minWidth: 180,
       showOverflow: 'tooltip',
       title: $t('system.file.fileName'),
     },
@@ -83,18 +88,18 @@ export function useColumns(
       field: 'size',
       formatter: ({ cellValue }) => formatBytes(Number(cellValue)),
       title: $t('system.file.size'),
-      width: 110,
+      width: 90,
     },
     {
       field: 'mime',
-      minWidth: 170,
+      minWidth: 150,
       showOverflow: 'tooltip',
       title: $t('system.file.mime'),
     },
     {
       field: 'refCount',
       title: $t('system.file.refCount'),
-      width: 90,
+      width: 70,
     },
     {
       field: 'uploaderName',
@@ -104,7 +109,7 @@ export function useColumns(
     {
       field: 'createTime',
       title: $t('system.file.createTime'),
-      width: 180,
+      width: 170,
     },
     {
       align: 'center',
@@ -135,7 +140,7 @@ export function useColumns(
       fixed: 'right',
       showOverflow: false,
       title: $t('system.file.operation'),
-      width: 200,
+      width: 150,
     },
   ];
 }

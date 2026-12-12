@@ -665,6 +665,8 @@
     "bizTypeAvatar": "头像",
     "bizTypeNotice": "公告附件",
     "bizTypeImport": "导入文件",
+    "bizTypeKnowledge": "知识库文档",
+    "bizTypeAgentWorkspace": "Agent 工作台",
     "size": "大小",
     "mime": "类型",
     "uploader": "上传人",
