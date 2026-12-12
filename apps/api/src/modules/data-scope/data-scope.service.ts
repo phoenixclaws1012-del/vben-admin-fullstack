@@ -3,11 +3,7 @@ import type { AuthUser } from '../../common/current-user.decorator';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository, SelectQueryBuilder } from 'typeorm';
-
-import { DeptEntity } from '../depts/dept.entity';
-import { RoleEntity } from '../roles/role.entity';
+import { DataSource, SelectQueryBuilder } from 'typeorm';
 
 /** 解析后的数据范围 */
 export interface ResolvedDataScope {
@@ -21,6 +17,12 @@ export interface ResolvedDataScope {
   userId: string;
 }
 
+/** 角色上与数据范围相关的字段（原始 SQL 投影） */
+interface ScopedRole {
+  dataScope: number;
+  deptIds: string[];
+}
+
 /**
  * 数据权限服务。
  *
@@ -29,6 +31,8 @@ export interface ResolvedDataScope {
  *
  * 多角色取并集：任一角色为全部数据则可见全部；否则合并各部门范围；
  * 只要存在部门范围，就不再退化为“仅本人”。
+ *
+ * 横切模块不直接依赖业务实体，角色/部门表通过原始 SQL 读取。
  */
 @Injectable()
 export class DataScopeService {
@@ -37,12 +41,7 @@ export class DataScopeService {
     Map<string, Promise<ResolvedDataScope>>
   >();
 
-  constructor(
-    @InjectRepository(RoleEntity)
-    private readonly roleRepo: Repository<RoleEntity>,
-    @InjectRepository(DeptEntity)
-    private readonly deptRepo: Repository<DeptEntity>,
-  ) {}
+  constructor(private readonly dataSource: DataSource) {}
 
   /**
    * 在独立的请求作用域中执行回调，期间 `resolve` 的结果会被缓存。
@@ -215,11 +214,9 @@ export class DataScopeService {
     }
     if (codes.length === 0) return noAccess;
 
-    const roles = await this.roleRepo.find({
-      where: { code: In(codes), status: 1 },
-    });
+    const roles = await this.loadRoles(codes);
     if (roles.length === 0) return noAccess;
-    if (roles.some((role) => Number(role.dataScope) === 1)) {
+    if (roles.some((role) => role.dataScope === 1)) {
       return { all: true, deptIds: [], selfOnly: false, userId };
     }
 
@@ -228,10 +225,10 @@ export class DataScopeService {
     let selfOnly = false;
 
     for (const role of roles) {
-      switch (Number(role.dataScope)) {
+      switch (role.dataScope) {
         case 2: {
           deptScoped = true;
-          for (const id of role.deptIds ?? []) deptIds.add(String(id));
+          for (const id of role.deptIds) deptIds.add(String(id));
           break;
         }
         case 3: {
@@ -257,11 +254,7 @@ export class DataScopeService {
         case 6: {
           // 本人负责的部门：按负责人绑定关系取部门，并包含其下级部门
           deptScoped = true;
-          const led = await this.deptRepo.find({
-            select: ['id'],
-            where: { leaderId: userId },
-          });
-          const ledIds = led.map((dept) => dept.id);
+          const ledIds = await this.loadLedDeptIds(userId);
           for (const id of ledIds) deptIds.add(id);
           if (ledIds.length > 0) {
             const descendants = await this.expandWithDescendants(ledIds);
@@ -299,7 +292,9 @@ export class DataScopeService {
    */
   private async expandWithDescendants(rootIds: string[]): Promise<string[]> {
     if (rootIds.length === 0) return [];
-    const rows = await this.deptRepo.find({ select: ['id', 'pid'] });
+    const rows = await this.dataSource.query<
+      { id: string; pid: null | string }[]
+    >(`SELECT id, pid FROM sys_dept`);
     const children = new Map<string, string[]>();
     for (const row of rows) {
       if (!row.pid) continue;
@@ -320,5 +315,40 @@ export class DataScopeService {
       queue.push(...(children.get(id) ?? []));
     }
     return result;
+  }
+
+  /**
+   * 查询负责人为指定用户的部门 ID。
+   *
+   * @param userId 用户 ID
+   */
+  private async loadLedDeptIds(userId: string): Promise<string[]> {
+    const rows = await this.dataSource.query<{ id: string }[]>(
+      `SELECT id FROM sys_dept WHERE leader_id = $1`,
+      [userId],
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /**
+   * 按角色编码查询启用状态的角色，投影数据范围相关字段。
+   *
+   * @param codes 角色编码列表
+   */
+  private async loadRoles(codes: string[]): Promise<ScopedRole[]> {
+    const rows = await this.dataSource.query<
+      {
+        code: string;
+        data_scope: null | number;
+        dept_ids: null | string[];
+      }[]
+    >(
+      `SELECT code, data_scope, dept_ids FROM sys_role WHERE code = ANY($1) AND status = 1`,
+      [codes],
+    );
+    return rows.map((row) => ({
+      dataScope: Number(row.data_scope),
+      deptIds: Array.isArray(row.dept_ids) ? row.dept_ids.map(String) : [],
+    }));
   }
 }

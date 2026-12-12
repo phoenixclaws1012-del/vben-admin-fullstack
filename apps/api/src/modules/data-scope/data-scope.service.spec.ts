@@ -1,45 +1,38 @@
-import type { Repository } from 'typeorm';
+import type { DataSource } from 'typeorm';
 
-import { DeptEntity } from '../depts/dept.entity';
-import { RoleEntity } from '../roles/role.entity';
 import { DataScopeService } from './data-scope.service';
 
-/** 构造角色 */
-function role(dataScope: number, deptIds: string[] = []): RoleEntity {
-  return { dataScope, deptIds } as RoleEntity;
+/** 构造角色行（原始 SQL 投影） */
+function role(dataScope: number, deptIds: string[] = []) {
+  return { data_scope: dataScope, dept_ids: deptIds };
 }
 
-/** 构造部门 */
-function dept(id: string, pid: null | string = null): DeptEntity {
-  return { id, pid } as DeptEntity;
-}
+/** 部门树（原始 SQL 投影）：1 为根，2/3 挂在 1 下，21 挂在 2 下，22 挂在 21 下 */
+const DEPT_TREE = [
+  { id: '1', pid: null },
+  { id: '2', pid: '1' },
+  { id: '21', pid: '2' },
+  { id: '22', pid: '21' },
+  { id: '3', pid: '1' },
+];
 
 describe('dataScopeService', () => {
-  let roleFind: jest.Mock;
-  let deptFind: jest.Mock;
+  let queryMock: jest.Mock;
   let service: DataScopeService;
+  let roleRows: any[];
+  let ledRows: any[];
 
   beforeEach(() => {
-    roleFind = jest.fn().mockResolvedValue([]);
-    deptFind = jest.fn().mockImplementation(({ where }: any = {}) => {
-      // 按负责人查询时只返回其负责的部门（本例固定为部门 2）
-      if (where?.leaderId) {
-        return Promise.resolve([
-          { id: '2', leaderId: where.leaderId } as DeptEntity,
-        ]);
-      }
-      return Promise.resolve([
-        dept('1'),
-        dept('2', '1'),
-        dept('21', '2'),
-        dept('22', '21'),
-        dept('3', '1'),
-      ]);
+    roleRows = [];
+    ledRows = [{ id: '2' }];
+    queryMock = jest.fn().mockImplementation(async (sql: string) => {
+      if (sql.includes('sys_role')) return roleRows;
+      if (sql.includes('leader_id')) return ledRows;
+      return DEPT_TREE;
     });
-    service = new DataScopeService(
-      { find: roleFind } as unknown as Repository<RoleEntity>,
-      { find: deptFind } as unknown as Repository<DeptEntity>,
-    );
+    service = new DataScopeService({
+      query: queryMock,
+    } as unknown as DataSource);
   });
 
   it('超级管理员不受限制', async () => {
@@ -49,11 +42,11 @@ describe('dataScopeService', () => {
       deptId: '2',
     });
     expect(scope.all).toBe(true);
-    expect(roleFind).not.toHaveBeenCalled();
+    expect(queryMock).not.toHaveBeenCalled();
   });
 
   it('全部数据角色直接放行', async () => {
-    roleFind.mockResolvedValue([role(1)]);
+    roleRows = [role(1)];
     const scope = await service.resolve({
       id: 'u1',
       roles: ['admin'],
@@ -63,7 +56,7 @@ describe('dataScopeService', () => {
   });
 
   it('本部门及以下包含全部下级部门', async () => {
-    roleFind.mockResolvedValue([role(4)]);
+    roleRows = [role(4)];
     const scope = await service.resolve({
       id: 'u1',
       roles: ['manager'],
@@ -75,7 +68,7 @@ describe('dataScopeService', () => {
   });
 
   it('本人负责的部门按负责人关系取值并包含下级', async () => {
-    roleFind.mockResolvedValue([role(6)]);
+    roleRows = [role(6)];
     const scope = await service.resolve({
       id: 'u1',
       roles: ['leader'],
@@ -88,8 +81,8 @@ describe('dataScopeService', () => {
   });
 
   it('本人负责的部门为空时退化为仅本人', async () => {
-    roleFind.mockResolvedValue([role(6)]);
-    deptFind.mockImplementation(() => Promise.resolve([]));
+    roleRows = [role(6)];
+    ledRows = [];
     const scope = await service.resolve({
       id: 'u1',
       roles: ['leader'],
@@ -104,7 +97,7 @@ describe('dataScopeService', () => {
   });
 
   it('自定义部门按配置合并', async () => {
-    roleFind.mockResolvedValue([role(2, ['3', '1'])]);
+    roleRows = [role(2, ['3', '1'])];
     const scope = await service.resolve({
       id: 'u1',
       roles: ['manager'],
@@ -114,7 +107,7 @@ describe('dataScopeService', () => {
   });
 
   it('多角色取部门范围并集，部门范围优先于仅本人', async () => {
-    roleFind.mockResolvedValue([role(2, ['3']), role(3), role(5)]);
+    roleRows = [role(2, ['3']), role(3), role(5)];
     const scope = await service.resolve({
       id: 'u1',
       roles: ['a', 'b', 'c'],
@@ -125,7 +118,7 @@ describe('dataScopeService', () => {
   });
 
   it('部门范围没有可用部门时退化为仅本人', async () => {
-    roleFind.mockResolvedValue([role(3)]);
+    roleRows = [role(3)];
     const scope = await service.resolve({
       id: 'u1',
       roles: ['manager'],
@@ -140,7 +133,7 @@ describe('dataScopeService', () => {
   });
 
   it('仅本人角色返回 selfOnly', async () => {
-    roleFind.mockResolvedValue([role(5)]);
+    roleRows = [role(5)];
     const scope = await service.resolve({
       id: 'u1',
       roles: ['user'],
@@ -194,7 +187,7 @@ describe('dataScopeService', () => {
   });
 
   it('用户可访问自己，但不能访问范围外用户', async () => {
-    roleFind.mockResolvedValue([role(3)]);
+    roleRows = [role(3)];
     const scope = await service.resolve({
       id: 'u1',
       roles: ['manager'],
@@ -206,28 +199,29 @@ describe('dataScopeService', () => {
   });
 
   it('同一请求内只解析一次数据范围', async () => {
-    roleFind.mockResolvedValue([role(3)]);
+    roleRows = [role(3)];
     const operator = { id: 'u1', roles: ['manager'], deptId: '2' };
     const [first, second] = await DataScopeService.runWithCache(async () => {
       const a = await service.resolve(operator);
       const b = await service.resolve({ ...operator });
       return [a, b];
     });
-    expect(roleFind).toHaveBeenCalledTimes(1);
+    expect(queryMock).toHaveBeenCalledTimes(1);
     expect(first).toBe(second);
   });
 
   it('不同请求之间不共享缓存', async () => {
-    roleFind.mockResolvedValue([role(3)]);
+    roleRows = [role(3)];
     const operator = { id: 'u1', roles: ['manager'], deptId: '2' };
     await DataScopeService.runWithCache(() => service.resolve(operator));
     await DataScopeService.runWithCache(() => service.resolve(operator));
-    expect(roleFind).toHaveBeenCalledTimes(2);
+    expect(queryMock).toHaveBeenCalledTimes(2);
   });
 
   it('解析失败不写入缓存', async () => {
-    roleFind.mockRejectedValueOnce(new Error('db down'));
-    roleFind.mockResolvedValue([role(3)]);
+    queryMock
+      .mockRejectedValueOnce(new Error('db down'))
+      .mockResolvedValueOnce([role(3)]);
     const operator = { id: 'u1', roles: ['manager'], deptId: '2' };
     const scope = await DataScopeService.runWithCache(async () => {
       await expect(service.resolve(operator)).rejects.toThrow('db down');
