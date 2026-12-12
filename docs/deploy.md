@@ -283,3 +283,16 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
   - 指标按月/周分桶返回 `bucket`，上一周期对比返回 `previousValue / delta / suppressed`；同一请求同时传 `grain` 与 `comparison` 被 400 拒绝；
   - 公网首页 200，静态资源命中新构建 `index-index-D1UsYTnc.js`。
 - **回滚点**：`/opt/vben/releases/vben-2c2g-20261212-agent-semantic`，回滚时切软链并重启 `vben-api`；本次迁移为向前兼容变更，不做数据库回滚。
+
+### 9.10 2026-12-12 Agent 运行反馈上线记录
+
+- **发布包**：`vben-2c2g-20261212-agent-feedback.tar.gz`，46 MB；压缩包与包内 `SHA256SUMS` 均校验通过。
+- **备份**：`/opt/vben/shared/backup/vben_admin-pre-agent-feedback-20261212-230103.dump`。
+- **迁移**：执行 `AgentFeedback1796659000000`，新建 `sys_agent_feedback`，`sys_agent_message` 增加 `run_id` 与 `(run_id, created_at)` 索引；启动日志 `executed 1 migration(s)`。
+- **内容**：工作台助手消息支持赞 / 踩与差评原因、备注；运行页新增「质量反馈」抽屉，可按评分、状态、Agent、时间筛选，查看问答快照、处理状态，并把问题转成评测用例；反馈行级过滤沿用系统数据范围。
+- **验证**：
+  - `vben-api / nginx` 均 active，`/api/health` 返回 200；
+  - `POST /api/agent/feedback`、`GET /list`、`GET /summary`、`POST /:id/status` 全部返回成功；
+  - 冒烟反馈已从生产库删除，反馈表当前为空；
+  - 首页 200，静态资源命中新构建 `index-index-AzSP1yH5.js`。
+- **回滚点**：`/opt/vben/releases/vben-2c2g-20261212-agent-action-fix`；本次迁移为向前兼容变更，回滚代码时可保留新表，不做数据库回滚。
