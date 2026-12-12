@@ -9,7 +9,7 @@ src/
   common/        # 响应包装、异常过滤、分页 DTO、装饰器
   config/        # Joi 环境变量校验
   database/      # TypeORM DataSource、migration、启动迁移脚本
-  modules/       # auth/users/roles/depts/menu/dict/timezone/health/misc
+  modules/       # 按业务域分目录；每个模块一个 README，实体统一放 <module>/entities/
   redis/         # Redis 连接
   seed/          # 初始化数据
 test/            # Jest e2e

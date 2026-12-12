@@ -1,0 +1,25 @@
+# agent-tools
+
+Agent 域工具体系：指标目录、SQL 守卫、只读查询池与各工具实现，可被任意 Agent 复用。不含 Agent 业务，只依赖运行上下文。
+
+## 模块 / 目录
+
+- `AgentToolsModule`：注册工具与服务，导出目录 / 预览 / 校验 / 只读查询 / 注册服务。
+- `metric-catalog.service.ts`：指标目录检索与候选打分；`metric-validation.service.ts` / `metric-sql.guard.ts` / `data-scope-sql.ts`：草稿校验、SQL 白名单守卫、范围条件拼接。
+- `readonly-query.service.ts`：独立只读连接池：事务只读、语句超时、外层 LIMIT。
+- `tool-registry.service.ts` / `tool-reference.service.ts` / `tool-trial.service.ts`：工具注册、定义反查、只读试运行；`tools/` 放六个工具实现（`clarify`、`describe_metric`、`query_metric`、`render_chart`、`search_metrics`、`search_knowledge`）。
+
+## 涉及的表
+
+- `sys_metric_definition`：指标目录；`sys_agent_tool`：工具定义（均属 Agent 域实体，在此注册）。
+- 只读查询白名单：`sys_user`、`sys_log`、`sys_login_log`、`sys_transfer_task`；其余表不允许取数。
+
+## 对外接口
+
+- 无独立 HTTP 接口。导出 `MetricCatalogService`、`MetricPreviewService`、`MetricValidationService`、`ReadonlyQueryService`、`ToolRegistryService`；被 `agent/` 下 `core`、`chat`、`definition`、`eval`、`tool` import。
+
+## 依赖与已知坑
+
+- 依赖 `DataScopeModule`（取数过滤）、`KnowledgeModule`（知识库检索工具）、`MenuModule`、`AuditModule`（权限与留痕）。
+- 模型只能传指标 key、时间与维度；表名与聚合表达式来自指标目录，守卫再做防御性校验，目录写脏也拼不出注入语句。
+- 只读池会话级 `transaction_read_only` + `statement_timeout` + 外层 LIMIT，避免慢查询拖垮主库；数据范围条件拼在 SQL 里，模型看不到也删不掉。
