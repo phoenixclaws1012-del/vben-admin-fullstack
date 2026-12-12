@@ -263,38 +263,24 @@ export function useColumns(
     {
       field: 'name',
       title: $t('system.user.name'),
-      width: 160,
+      width: 110,
     },
     {
       field: 'username',
+      showOverflow: 'tooltip',
       title: $t('system.user.account'),
-      width: 160,
+      width: 110,
     },
     {
       field: 'deptName',
       title: $t('system.user.dept'),
-      width: 140,
+      width: 105,
     },
     {
       field: 'roles',
       formatter: ({ row }) => (row.roleNames ?? row.roles ?? []).join('、'),
       title: $t('system.user.roles'),
-      width: 140,
-    },
-    {
-      field: 'postNames',
-      formatter: ({ row }) => (row.postNames ?? []).join('、'),
-      title: $t('system.user.posts'),
-      width: 140,
-    },
-    {
-      cellRender: {
-        name: 'CellDict',
-        props: { code: USER_GENDER_CODE },
-      },
-      field: 'gender',
-      title: $t('system.user.gender'),
-      width: 100,
+      width: 95,
     },
     {
       cellRender: {
@@ -303,17 +289,12 @@ export function useColumns(
       },
       field: 'status',
       title: $t('system.user.status'),
-      width: 100,
-    },
-    {
-      field: 'remark',
-      minWidth: 100,
-      title: $t('system.user.remark'),
+      width: 90,
     },
     {
       field: 'createTime',
       title: $t('system.user.createTime'),
-      width: 200,
+      width: 185,
     },
     {
       align: 'center',
@@ -321,7 +302,7 @@ export function useColumns(
       fixed: 'right',
       slots: { default: 'action' },
       title: $t('system.user.operation'),
-      width: 180,
+      width: 150,
     },
   ];
 }

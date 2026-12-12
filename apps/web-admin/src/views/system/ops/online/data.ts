@@ -43,42 +43,42 @@ export function useOnlineColumns(): VxeTableGridColumns<SystemOnlineApi.OnlineSe
   return [
     {
       field: 'username',
-      minWidth: 120,
+      minWidth: 110,
       title: $t('system.online.username'),
     },
     {
       field: 'name',
-      minWidth: 110,
+      minWidth: 100,
       title: $t('system.online.name'),
     },
     {
       field: 'deptName',
-      minWidth: 140,
+      minWidth: 120,
       title: $t('system.online.dept'),
     },
     {
       field: 'ip',
-      minWidth: 130,
+      minWidth: 120,
       title: $t('system.online.ip'),
     },
     {
       field: 'browser',
-      minWidth: 110,
+      minWidth: 100,
       title: $t('system.online.browser'),
     },
     {
       field: 'os',
-      minWidth: 110,
+      minWidth: 100,
       title: $t('system.online.os'),
     },
     {
       field: 'loginTime',
-      minWidth: 170,
+      minWidth: 160,
       title: $t('system.online.loginTime'),
     },
     {
       field: 'lastActiveAt',
-      minWidth: 170,
+      minWidth: 160,
       title: $t('system.online.lastActiveAt'),
     },
     {
@@ -87,7 +87,7 @@ export function useOnlineColumns(): VxeTableGridColumns<SystemOnlineApi.OnlineSe
       fixed: 'right',
       slots: { default: 'action' },
       title: $t('system.online.operation'),
-      width: 180,
+      width: 140,
     },
   ];
 }

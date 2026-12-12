@@ -53,12 +53,12 @@ export function useConfigColumns(): VxeTableGridColumns<SystemConfigApi.Config> 
   return [
     {
       field: 'configKey',
-      minWidth: 220,
+      minWidth: 200,
       title: $t('system.config.configKey'),
     },
     {
       field: 'configValue',
-      minWidth: 200,
+      minWidth: 180,
       slots: { default: 'value' },
       title: $t('system.config.configValue'),
     },
@@ -66,23 +66,23 @@ export function useConfigColumns(): VxeTableGridColumns<SystemConfigApi.Config> 
       field: 'category',
       slots: { default: 'category' },
       title: $t('system.config.category.label'),
-      width: 110,
+      width: 100,
     },
     {
       field: 'isPublic',
       slots: { default: 'isPublic' },
       title: $t('system.config.isPublic'),
-      width: 90,
+      width: 80,
     },
     {
       field: 'remark',
-      minWidth: 220,
+      minWidth: 190,
       title: $t('system.config.remark'),
     },
     {
       field: 'updateTime',
       title: $t('system.config.updateTime'),
-      width: 180,
+      width: 160,
     },
     {
       align: 'center',
@@ -90,7 +90,7 @@ export function useConfigColumns(): VxeTableGridColumns<SystemConfigApi.Config> 
       fixed: 'right',
       slots: { default: 'action' },
       title: $t('system.config.operation'),
-      width: 270,
+      width: 190,
     },
   ];
 }

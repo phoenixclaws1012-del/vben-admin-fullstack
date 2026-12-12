@@ -49,29 +49,34 @@ export const statusOptions = [
 /** 列表列 */
 export function useMetricColumns(): VxeTableGridColumns {
   return [
-    { field: 'key', minWidth: 130, title: 'Key' },
-    { field: 'name', minWidth: 130, title: '名称' },
+    { field: 'key', minWidth: 120, title: 'Key' },
+    { field: 'name', minWidth: 120, title: '名称' },
     {
       field: 'expression',
-      minWidth: 220,
+      minWidth: 200,
       slots: { default: 'expression', header: 'expressionHeader' },
       title: '口径',
     },
-    { field: 'sourceTable', minWidth: 140, title: '取数表' },
+    { field: 'sourceTable', minWidth: 130, title: '取数表' },
     {
       field: 'dimensions',
-      minWidth: 180,
+      minWidth: 160,
       slots: { default: 'dimensions', header: 'dimensionsHeader' },
       title: '维度',
     },
     { field: 'unit', title: '单位', width: 80 },
-    { field: 'status', slots: { default: 'status' }, title: '状态', width: 90 },
+    {
+      field: 'status',
+      slots: { default: 'status' },
+      title: '状态',
+      width: 100,
+    },
     {
       field: 'action',
       fixed: 'right',
       slots: { default: 'action' },
       title: '操作',
-      width: 210,
+      width: 160,
     },
   ];
 }

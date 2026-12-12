@@ -47,7 +47,7 @@ export function useKnowledgeColumns(): VxeTableGridColumns {
   return [
     {
       field: 'title',
-      minWidth: 220,
+      minWidth: 200,
       slots: { default: 'title' },
       title: '文档',
     },
@@ -55,11 +55,11 @@ export function useKnowledgeColumns(): VxeTableGridColumns {
       field: 'status',
       slots: { default: 'status' },
       title: '状态',
-      width: 100,
+      width: 80,
     },
     {
       field: 'lastError',
-      minWidth: 180,
+      minWidth: 110,
       slots: { default: 'lastError' },
       title: '失败原因',
     },
@@ -69,20 +69,20 @@ export function useKnowledgeColumns(): VxeTableGridColumns {
       field: 'aclScope',
       slots: { default: 'aclScope' },
       title: '可见范围',
-      width: 160,
+      width: 150,
     },
     {
       field: 'updatedAt',
       slots: { default: 'updatedAt' },
       title: '更新时间',
-      width: 170,
+      width: 160,
     },
     {
       field: 'action',
       fixed: 'right',
       slots: { default: 'action' },
       title: '操作',
-      width: 180,
+      width: 160,
     },
   ];
 }

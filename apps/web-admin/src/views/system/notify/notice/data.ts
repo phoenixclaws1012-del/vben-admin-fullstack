@@ -75,41 +75,41 @@ export function useNoticeColumns(): VxeTableGridColumns<SystemNoticeApi.NoticeIt
   return [
     {
       field: 'title',
-      minWidth: 240,
+      minWidth: 220,
       title: $t('system.notice.titleLabel'),
     },
     {
       field: 'type',
       slots: { default: 'type' },
       title: $t('system.notice.type'),
-      width: 100,
+      width: 90,
     },
     {
       field: 'status',
       slots: { default: 'status' },
       title: $t('system.notice.status'),
-      width: 100,
+      width: 90,
     },
     {
       field: 'deptName',
       slots: { default: 'dept' },
       title: $t('system.notice.audience'),
-      width: 160,
+      width: 150,
     },
     {
       field: 'publisherName',
       title: $t('system.notice.publisher'),
-      width: 110,
+      width: 100,
     },
     {
       field: 'publishedAt',
       title: $t('system.notice.publishedAt'),
-      width: 170,
+      width: 160,
     },
     {
       field: 'readCount',
       title: $t('system.notice.readCount'),
-      width: 100,
+      width: 90,
     },
     {
       align: 'center',
@@ -117,7 +117,7 @@ export function useNoticeColumns(): VxeTableGridColumns<SystemNoticeApi.NoticeIt
       fixed: 'right',
       slots: { default: 'action' },
       title: $t('system.notice.operation'),
-      width: 220,
+      width: 160,
     },
   ];
 }

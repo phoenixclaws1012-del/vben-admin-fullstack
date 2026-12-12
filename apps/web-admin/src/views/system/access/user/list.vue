@@ -279,7 +279,7 @@ function onCreate() {
     <BatchDeptModal @success="onRefresh" />
     <BatchPostsModal @success="onRefresh" />
     <div class="flex size-full">
-      <Card class="w-1/6">
+      <Card class="w-[220px] shrink-0">
         <InputSearch
           v-model:value="inputSearchValue"
           :placeholder="$t('system.user.placeholder')"
@@ -293,7 +293,7 @@ function onCreate() {
         />
       </Card>
 
-      <div class="w-5/6 ml-4">
+      <div class="ml-4 min-w-0 flex-1">
         <Grid :table-title="$t('system.user.list')">
           <template #toolbar-tools>
             <TableToolbar>

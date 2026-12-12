@@ -37,17 +37,17 @@ export function useJobColumns(): VxeTableGridColumns<SystemJobApi.JobItem> {
   return [
     {
       field: 'name',
-      minWidth: 180,
+      minWidth: 165,
       title: $t('system.job.name'),
     },
     {
       field: 'handlerLabel',
-      minWidth: 160,
+      minWidth: 135,
       title: $t('system.job.handler'),
     },
     {
       field: 'cron',
-      minWidth: 150,
+      minWidth: 125,
       slots: { default: 'cron' },
       title: $t('system.job.cron'),
     },
@@ -55,23 +55,24 @@ export function useJobColumns(): VxeTableGridColumns<SystemJobApi.JobItem> {
       field: 'status',
       slots: { default: 'status' },
       title: $t('system.job.status'),
-      width: 100,
+      width: 95,
     },
     {
       field: 'retryTimes',
       slots: { default: 'retryPolicy' },
       title: $t('system.job.retryPolicy'),
-      width: 130,
+      width: 115,
     },
     {
       field: 'lastRunAt',
       slots: { default: 'lastRun' },
       title: $t('system.job.lastRun'),
-      width: 190,
+      width: 155,
+      showOverflow: 'tooltip',
     },
     {
       field: 'remark',
-      minWidth: 200,
+      minWidth: 150,
       showOverflow: 'tooltip',
       title: $t('system.job.remark'),
     },
@@ -81,7 +82,7 @@ export function useJobColumns(): VxeTableGridColumns<SystemJobApi.JobItem> {
       fixed: 'right',
       slots: { default: 'action' },
       title: $t('system.job.operation'),
-      width: 320,
+      width: 140,
     },
   ];
 }
