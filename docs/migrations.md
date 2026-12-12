@@ -49,6 +49,7 @@
 | `1796649000000-KnowledgeMenu.ts` | 知识库菜单 | 新增 21805 菜单与上传/重建/删除/检索按钮，授权 admin/super |
 | `1796656000000-MetricScopePolicy.ts` | 指标范围策略收回代码 | 删除 `sys_metric_definition.scope_tag`，范围改由取数表策略决定；日志/任务表补 `user_id` / `operator_id` 索引 |
 | `1796657000000-MetricSemanticFields.ts` | 指标结构化语义 | 增加 `aggregation` / `measure` / `filters`；`COUNT(*)` 与 `COUNT(*) FILTER (WHERE status = 0)` 回填为结构化口径，其余保留 `custom` |
+| `1796658000000-ToolLifecycle.ts` | 工具配置生命周期 | `sys_agent_tool` 增加版本、负责人、风险等级、弃用、最近修改人；新建 `sys_agent_tool_revision` 不可变快照，并为存量工具补 v1 |
 | `1796640000000-PasswordUpdatedAt.ts` | 密码更新时间 | `sys_user` 增加 `password_updated_at`，默认当前时间；已有用户迁移时统一回填为迁移时间 |
 
 ## 2. 新库初始化

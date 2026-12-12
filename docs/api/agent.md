@@ -20,7 +20,7 @@
 - **保存定义时的引用校验**：新增 / 更新定义时，主模型、兜底模型、工具 key 必须存在且未停用，否则返回 400 并指明缺失项；向量模型不能作为 Agent 主模型或兜底模型；单个 Agent 工具不超过 8 个；可见范围只支持 `all`、`role:xxx`、`dept:xxx`（逗号分隔）。
 - **删除模型的引用拦截**：模型被任意 Agent 版本（草稿或已发布）的主模型或兜底模型引用时，删除返回 422，响应 `details.agents` 为逐版本引用明细（含 key、name、version、status、model、fallbackModel）；无引用时正常删除，供应商不随模型删除。工具、模型均提供引用反查接口（见 §6、§8.1）。
 - **模型与供应商密钥**：供应商列表只回掩码字段 `apiKeyMask`（已配置为 `****已配置`，未配置为空串），不回明文；更新供应商时 `apiKey` 留空表示不修改，传值才更新密钥。
-- **工具构成（当前实现）**：登记工具共 6 个 —— 5 个只读（`search_metrics`、`describe_metric`、`query_metric`、`render_chart`、`search_knowledge`）+ 1 个交互（`clarify`，interactive）。
+- **工具构成（当前实现）**：登记工具共 6 个 —— 5 个只读（`search_metrics`、`describe_metric`、`query_metric`、`render_chart`、`search_knowledge`）+ 1 个交互（`clarify`，interactive）。工具实现是代码资产，后台只管理元数据、启停、风险、负责人与版本，不提供任意新建/删除，避免配置出没有实现的工具。
 - **CSV 导出口径**：UTF-8 BOM + CRLF（RFC4180），文件名 `agent-runs-YYYYMMDD-HHmm.csv`；列顺序见「运行记录 · 导出」小节。
 
 ## 1. 对话
@@ -90,10 +90,12 @@
 
 | 方法 | 路径 | 权限码 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/agent/tool/list` | Agent:Tool:List | 工具列表。条目含 `id`、`key`、`name`、`description`、`kind`（`read` / `write` / `interactive`）、`permissionCode`、`enabled`、`inputSchema`、`outputSchema`、`referenceCount`（引用该工具的 Agent 版本数）、`publishedReferenceCount`（其中已发布版本数，用于停用影响面判断）。 |
+| GET | `/agent/tool/list` | Agent:Tool:List | 工具列表。条目含 `id`、`key`、`name`、`description`、`kind`（`read` / `write` / `interactive`）、`permissionCode`、`enabled`、`inputSchema`、`outputSchema`、`version`、`owner`、`riskLevel`、`deprecated`、`updatedAt`、`updatedByName`、`revisionCount`、`referenceCount`（引用该工具的 Agent 版本数）、`publishedReferenceCount`（其中已发布版本数，用于停用影响面判断）。 |
 | GET | `/agent/tool/usage` | Agent:Tool:List | 工具运行概况（只读聚合 `sys_agent_span` 中 `type='tool'` 的节点）。查询参数 `days`（默认 7，限定 1–30）。返回 `{ windowDays, items }`，条目含 `key`、`calls`、`succeeded`、`failed`、`p95Ms`（窗口内无完结调用为 `null`）、`lastCalledAt`，按调用次数倒序。不额外埋点，停用或改说明不影响历史统计。 |
-| PUT | `/agent/tool/:id` | Agent:Tool:Edit | 更新工具登记信息。可改 `description`、`enabled`；工具实现留在代码侧，登记表只存元信息与权限码。停用仍被已发布 Agent 引用的工具时返回 409 并给出引用数；确认停用需带 `force: true`，变更照常落审计。 |
+| PUT | `/agent/tool/:id` | Agent:Tool:Edit | 更新工具登记信息。可改 `description`、`enabled`、`owner`、`riskLevel`、`deprecated`、`changeNote`；工具实现留在代码侧，登记表只存元信息与权限码，不提供后台任意新建/删除。每次实际变化生成新版本并写不可变快照。停用仍被已发布 Agent 引用的工具时返回 409 并给出引用数；确认停用需带 `force: true`。 |
 | GET | `/agent/tool/:id/references` | Agent:Tool:List | 引用反查：哪些 Agent 版本（draft + published）引用了该工具。返回 `{ items }`。 |
+| GET | `/agent/tool/:id/revisions` | Agent:Tool:List | 工具配置版本列表，按版本倒序。条目含 `version`、`action`（`seed` / `update` / `rollback`）、`changeNote`、`sourceVersion`、`operatorName`、`createdAt`。 |
+| POST | `/agent/tool/:id/rollback` | Agent:Tool:Edit | 回滚到指定版本。请求体 `version`、可选 `changeNote` / `force`；回滚生成新版本而非改写历史，若目标版本为停用且仍有已发布引用，需 `force: true`。 |  |
 | POST | `/agent/tool/:id/trial` | Agent:Tool:List | 工具试运行（仅只读工具，干跑上下文）。请求体 `input`（工具入参 JSON 对象）。返回 `{ executed, durationMs, error, result? }`；非只读工具返回 400，并发冲突返回 409，超时（10 秒）返回稳定失败文案。 |
 
 ## 7. 运行记录
@@ -163,7 +165,7 @@
 | POST | `/agent/metric` | Agent:Metric:Create | 新增指标。必填 `key`、`name`、`sourceTable`、`timeField`；结构化口径传 `aggregation`（`count` / `count_distinct` / `sum` / `avg` / `min` / `max`）与 `measure`（`count` 可为 `*`），可选 `filters`；自定义口径传 `aggregation=custom` 与 `expression`。`sourceTable` 必须已登记数据范围策略。 |
 | PUT | `/agent/metric/:id` | Agent:Metric:Edit | 更新指标（按 key upsert），字段同新增；不接受 `scopeTag` 一类范围配置。结构化口径的 `expression` 由服务端覆盖，传入值会被忽略。 |
 | DELETE | `/agent/metric/:id` | Agent:Metric:Delete | 删除指标。成功返回 `{ id }`。 |
-| POST | `/agent/metric/:id/test` | Agent:Metric:Edit | 指标试算：上线前用只读池跑一次。请求体 `from`、`to`（`YYYY-MM-DD`）、可选 `dimension`（须属于该指标 dimensions）、`timezone`（IANA 时区，非法或缺省回退 Asia/Shanghai）。返回 `{ columns, rows, rowCount, suppressedCount, note? }`：`rows` 最多 20 行，分组主体数少于 5 人的行已隐藏，`suppressedCount` 为隐藏分组数（含互补抑制），`note` 为披露说明。 |
+| POST | `/agent/metric/:id/test` | Agent:Metric:Edit | 指标试算：上线前用只读池跑一次。请求体 `from`、`to`（`YYYY-MM-DD`）、可选 `dimension`（须属于该指标 dimensions）、`grain`（`day` / `week` / `month`）、`comparison`（`previous_period` / `previous_year`）、`timezone`（IANA 时区，非法或缺省回退 Asia/Shanghai）。`grain` 与 `dimension` 互斥；`comparison` 只支持不分组的总量。返回 `{ columns, rows, rowCount, grain?, comparison?, suppressedCount, note? }`：分组最多 20 行、时间序列最多 90 行，分组主体数少于 5 人的行已隐藏，`suppressedCount` 为隐藏分组数（含互补抑制），`comparison` 的对比窗口同样走抑制。 |
 
 ## 10. 知识库
 
