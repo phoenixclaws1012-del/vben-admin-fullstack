@@ -83,7 +83,30 @@ export function useFormRuntime<TValues extends FormValues>(
     };
   }
 
+  /**
+   * 丢弃该字段排队中 / 在途的异步校验。
+   *
+   * TanStack Form 的 async 校验先按 `asyncDebounceMs`（默认 0）走一次
+   * `setTimeout`，排队期间还没进入校验器，`validationRunId` 失效守卫看不到它；
+   * 计时器触发时会拿「触发时」的字段值重跑校验并写回结果。典型症状：自定义组件
+   * 改一次值后立刻 `reset()`，队列里的那次校验在重置后落地，干净的必填态立刻弹出
+   * 错误。这里 abort 掉各 cause 的 controller，它就会以 `undefined` 结束并丢弃写回，
+   * 与 TanStack 自己在字段 unmount 时的清理方式一致。
+   */
+  function cancelPendingFieldValidations(fieldName: string) {
+    const validationMetaMap = rawForm.getFieldInfo(
+      fieldName as never,
+    )?.validationMetaMap;
+    if (!validationMetaMap) {
+      return;
+    }
+    for (const meta of Object.values(validationMetaMap)) {
+      meta?.lastAbortController?.abort();
+    }
+  }
+
   function invalidateFieldValidation(fieldName: string) {
+    cancelPendingFieldValidations(fieldName);
     for (const invalidator of validationInvalidators.get(fieldName) ?? []) {
       invalidator();
     }

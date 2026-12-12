@@ -42,10 +42,12 @@ export function useVbenForm(
 ): UseVbenFormReturn<any, any, any, any> {
   const IS_REACTIVE = isReactive(options);
   const api = new FormApi<any, any, any, any>(options);
-  const extendedApi = api as ExtendedFormApi<any, any, any, any>;
-  extendedApi.useStore = (selector: any) => {
-    return useSelector(api.store, selector);
-  };
+  // FormApi 实现 FormApiContract，这里补上 useStore 组成对外的 ExtendedFormApi
+  const extendedApi: ExtendedFormApi<any, any, any, any> = Object.assign(api, {
+    useStore(selector?: (state: any) => any) {
+      return useSelector(api.store, selector ?? ((state: any) => state));
+    },
+  });
 
   const Form = defineComponent(
     (props: VbenFormProps, { attrs, slots }) => {

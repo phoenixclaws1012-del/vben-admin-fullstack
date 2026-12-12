@@ -186,7 +186,11 @@ describe('useCustomFieldValue', () => {
     await flushPromises();
 
     expect(await formApi.getValues()).toEqual({ tags: ['tag-0', 'tag-1'] });
-    expect(formApi.form.getFieldError('tags')).toBe('Too many tags');
+    // async 校验先排一次 setTimeout(asyncDebounceMs) 再 await 校验器，注入点比
+    // flushPromises 的定时器更晚；等错误状态出现即可，断言内容不变。
+    await vi.waitFor(() => {
+      expect(formApi.form.getFieldError('tags')).toBe('Too many tags');
+    });
   });
 
   it('validates every in-place mutation when deep is enabled', async () => {
@@ -203,7 +207,9 @@ describe('useCustomFieldValue', () => {
     await flushPromises();
 
     expect(await formApi.getValues()).toEqual({ tags: ['tag-0', 'tag-1'] });
-    expect(formApi.form.getFieldError('tags')).toBe('Too many tags');
+    await vi.waitFor(() => {
+      expect(formApi.form.getFieldError('tags')).toBe('Too many tags');
+    });
   });
 
   it('exposes the field state to the custom component', async () => {
@@ -233,6 +239,9 @@ describe('useCustomFieldValue', () => {
     );
 
     await formApi.reset();
+    await flushPromises();
+    // 再放行一个宏任务：reset 前排队的那次 change 校验若没被丢弃，会在这里落地，
+    // 这条断言就是它的回归哨兵（reset 的语义是不触发校验）。
     await flushPromises();
 
     expect(await formApi.getValues()).toEqual({ tags: [] });

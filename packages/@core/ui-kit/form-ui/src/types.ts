@@ -1,12 +1,19 @@
 import type { ZodType } from 'zod';
 
-import type { Component, HtmlHTMLAttributes, Ref, UnwrapNestedRefs } from 'vue';
+import type {
+  Component,
+  ComponentPublicInstance,
+  HtmlHTMLAttributes,
+  Ref,
+  UnwrapNestedRefs,
+} from 'vue';
 
 import type { VbenButtonProps } from '@vben-core/shadcn-ui';
+import type { Store } from '@vben-core/shared/store';
+import type { StateHandler } from '@vben-core/shared/utils';
 import type { ClassType, MaybeComputedRef } from '@vben-core/typings';
 
-import type { FormApi } from './form-api';
-import type { useFormLabelWidth } from './form-render/utils';
+import type { useFormLabelWidth } from './form-render/use-form-label-width';
 
 export type FormLabelWidthContext = UnwrapNestedRefs<
   ReturnType<typeof useFormLabelWidth>
@@ -1011,12 +1018,134 @@ export interface VbenFormProps<
   submitOnEnter?: boolean;
 }
 
+/**
+ * 表单实例（`FormApi`）的公开契约。
+ *
+ * `FormApi`（`form-api.ts`）实现本接口，`ExtendedFormApi` 在它之上扩展。
+ * `types.ts` 因此不需要反向 import `form-api.ts`：类型工具按文件建图、
+ * 不区分纯类型导入，双向引用会被判定为循环依赖。
+ *
+ * 新增 / 调整 `FormApi` 的公开成员时同步改这里，`implements` 会在编译期兜底。
+ */
+export interface FormApiContract<
+  TFormValues extends FormValues = FormValues,
+  T extends BaseFormComponentType = BaseFormComponentType,
+  P extends Record<string, any> = Record<string, never>,
+  TSubmitValues extends FormValues = TFormValues,
+> {
+  /** 当前挂载的表单上下文，由 FormField 注入 */
+  form: FormActions<TFormValues>;
+  /** 是否已挂载 */
+  isMounted: boolean;
+  /** 最近一次状态快照 */
+  state: null | VbenFormProps<T, P, TFormValues, TSubmitValues>;
+  /** 挂载条件同步器 */
+  stateHandler: StateHandler;
+  /** 表单状态仓库 */
+  store: Store<VbenFormProps<T, P, TFormValues, TSubmitValues>>;
+  clearValidation(
+    fieldNames?: FormFieldName<TFormValues> | FormFieldName<TFormValues>[],
+  ): Promise<void>;
+  formatValues(rawValues: Readonly<TFormValues>): TSubmitValues;
+  /** @deprecated Declare the submit type on `useVbenForm` instead. */
+  // TResult 仅出现在返回位（显式类型实参消费方依赖它收窄结果类型），
+  // 属于有意的公共 API 兼容重载，非内部冗余泛型。
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
+  formatValues<TResult extends FormValues>(
+    rawValues: Readonly<FormValues>,
+  ): TResult;
+  /** 获取字段组件实例 */
+  // T 仅出现在返回位（调用方以显式类型实参获取具体组件实例，
+  // 如 getFieldComponentRef<InputInstance>('field')），是有意的公共 API。
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
+  getFieldComponentRef<T = ComponentPublicInstance>(
+    fieldName: string,
+  ): T | undefined;
+  /** 当前聚焦的字段名 */
+  getFocusedField(): string | undefined;
+  getLatestSubmissionValues(): Partial<TSubmitValues>;
+  getRawValues(): Promise<TFormValues>;
+  /** @deprecated Declare the form value type on `useVbenForm` instead. */
+  getRawValues<TResult extends FormValues>(): Promise<TResult>;
+  getState(): null | VbenFormProps<T, P, TFormValues, TSubmitValues>;
+  getValues(): Promise<TSubmitValues>;
+  /** @deprecated Declare the submit type on `useVbenForm` instead. */
+  getValues<TResult extends FormValues>(): Promise<TResult>;
+  getValueSnapshot(): Promise<FormValueSnapshot<TFormValues, TSubmitValues>>;
+  /** @deprecated Declare form and submit value types on `useVbenForm`. */
+  getValueSnapshot<TResult extends FormValues>(): Promise<
+    FormValueSnapshot<TResult>
+  >;
+  isFieldValid(fieldName: FormFieldName<TFormValues>): Promise<boolean>;
+  merge(
+    formApi: FormApiContract<any, any, any, any>,
+  ): FormApiContract<any, any, any, any>;
+  mount(
+    formActions: FormActions<TFormValues>,
+    componentRefMap?: Map<string, unknown>,
+  ): void;
+  removeSchemaByFields(fields: string[]): Promise<void>;
+  /** 重置表单 */
+  reset(
+    state?: FormResetState<TFormValues>,
+    opts?: FormResetOptions,
+  ): Promise<void>;
+  /** @deprecated Use `reset` instead. */
+  resetForm(
+    state?: FormResetState<TFormValues>,
+    opts?: FormResetOptions,
+  ): Promise<void>;
+  /** @deprecated Use `clearValidation` instead. */
+  resetValidate(): Promise<void>;
+  /** 滚动到第一个错误字段 */
+  scrollToFirstError(errors: Record<string, any> | string): void;
+  setFieldError(
+    fieldName: FormFieldName<TFormValues>,
+    error?: string,
+  ): Promise<void>;
+  setFieldValue<TFieldName extends FormFieldName<TFormValues>>(
+    field: TFieldName,
+    value: FormFieldValue<TFormValues, NoInfer<TFieldName>>,
+    shouldValidate?: boolean,
+  ): Promise<void>;
+  setLatestSubmissionValues(values: null | Partial<TSubmitValues>): void;
+  setState(
+    stateOrFn:
+      | ((
+          prev: VbenFormProps<T, P, TFormValues, TSubmitValues>,
+        ) => Partial<VbenFormProps<T, P, TFormValues, TSubmitValues>>)
+      | Partial<VbenFormProps<T, P, TFormValues, TSubmitValues>>,
+  ): void;
+  setSubmitValues(
+    values: TSubmitValues,
+    filterFields?: boolean,
+    shouldValidate?: boolean,
+  ): Promise<void>;
+  setValues(
+    fields: FormValuePatch<TFormValues>,
+    filterFields?: boolean,
+    shouldValidate?: boolean,
+  ): Promise<void>;
+  submit(e?: Event): Promise<TSubmitValues>;
+  /** @deprecated Use `submit` instead. */
+  submitForm(e?: Event): Promise<TSubmitValues>;
+  unmount(): void;
+  updateSchema(schema: Partial<FormFieldSchema<T, P, TFormValues>>[]): void;
+  validate(): Promise<FormValidationResult>;
+  validateAndSubmit(): Promise<TSubmitValues | undefined>;
+  /** @deprecated Use `validateAndSubmit` instead. */
+  validateAndSubmitForm(): Promise<TSubmitValues | undefined>;
+  validateField(
+    fieldName: FormFieldName<TFormValues>,
+  ): Promise<FormValidationResult>;
+}
+
 export type ExtendedFormApi<
   TValues extends FormValues = FormValues,
   T extends BaseFormComponentType = BaseFormComponentType,
   P extends Record<string, any> = Record<string, never>,
   TSubmitValues extends FormValues = TValues,
-> = FormApi<TValues, T, P, TSubmitValues> & {
+> = FormApiContract<TValues, T, P, TSubmitValues> & {
   useStore: <TResult = NoInfer<VbenFormProps<T, P, TValues, TSubmitValues>>>(
     selector?: (
       state: NoInfer<VbenFormProps<T, P, TValues, TSubmitValues>>,

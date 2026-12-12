@@ -3,6 +3,7 @@ import type { ComponentPublicInstance } from 'vue';
 import type {
   BaseFormComponentType,
   FormActions,
+  FormApiContract,
   FormFieldName,
   FormFieldSchema,
   FormFieldValue,
@@ -119,7 +120,7 @@ export class FormApi<
   T extends BaseFormComponentType = BaseFormComponentType,
   P extends Record<string, any> = Record<string, never>,
   TSubmitValues extends FormValues = TFormValues,
-> {
+> implements FormApiContract<TFormValues, T, P, TSubmitValues> {
   // private api: Pick<VbenFormProps, 'handleReset' | 'handleSubmit'>;
   public form = {} as FormActions<TFormValues>;
   isMounted = false;
@@ -303,12 +304,12 @@ export class FormApi<
     return form.isFieldValid(fieldName);
   }
 
-  merge(formApi: FormApi<any, any, any, any>) {
-    const chain = [this, formApi];
+  merge(formApi: FormApiContract<any, any, any, any>) {
+    const chain: FormApiContract<any, any, any, any>[] = [this, formApi];
     const proxy = new Proxy(formApi, {
       get(target: any, prop: any) {
         if (prop === 'merge') {
-          return (nextFormApi: FormApi<any, any, any, any>) => {
+          return (nextFormApi: FormApiContract<any, any, any, any>) => {
             chain.push(nextFormApi);
             return proxy;
           };

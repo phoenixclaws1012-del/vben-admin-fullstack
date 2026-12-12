@@ -17,45 +17,7 @@ import { isString } from '@vben-core/shared/utils';
 
 import { useResizeObserver } from '@vueuse/core';
 
-export function useFormLabelWidth() {
-  const potentialLabelWidthArr = ref<number[]>([]);
-
-  const autoLabelWidth = computed(() => {
-    if (potentialLabelWidthArr.value.length === 0) return '0';
-    const max = Math.max(...potentialLabelWidthArr.value);
-    return max ? `${max}px` : '';
-  });
-
-  function getLabelWidthIndex(width: number) {
-    const index = potentialLabelWidthArr.value.indexOf(width);
-    if (index === -1 && autoLabelWidth.value === '0') {
-      console.warn(`unexpected width ${width}`);
-    }
-    return index;
-  }
-
-  function registerLabelWidth(val: number, oldVal: number) {
-    if (val && oldVal) {
-      const index = getLabelWidthIndex(oldVal);
-      potentialLabelWidthArr.value.splice(index, 1, val);
-    } else if (val) {
-      potentialLabelWidthArr.value.push(val);
-    }
-  }
-
-  function deregisterLabelWidth(val: number) {
-    const index = getLabelWidthIndex(val);
-    if (index > -1) {
-      potentialLabelWidthArr.value.splice(index, 1);
-    }
-  }
-
-  return {
-    autoLabelWidth,
-    registerLabelWidth,
-    deregisterLabelWidth,
-  };
-}
+export { useFormLabelWidth } from './use-form-label-width';
 
 export interface ResolveLabelStyleInput {
   autoLabelWidth: string;

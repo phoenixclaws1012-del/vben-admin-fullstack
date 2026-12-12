@@ -158,7 +158,10 @@ describe('useVbenForm integration', () => {
     await flushPromises();
 
     expect(await formApi.getValues()).toEqual({ name: '' });
-    expect(validateValue).toHaveBeenCalledTimes(initialValidationCount + 1);
+    // change 触发的 async 校验要经过一次 setTimeout 才进校验器，等它落地再数次数。
+    await vi.waitFor(() => {
+      expect(validateValue).toHaveBeenCalledTimes(initialValidationCount + 1);
+    });
   });
 
   it('binds the built-in VbenCheckbox through modelValue', async () => {
@@ -987,14 +990,19 @@ describe('useVbenForm integration', () => {
     expect(wrapper.text()).not.toContain('Name is required');
 
     await input.trigger('blur');
-    await flushPromises();
-    expect(wrapper.text()).toContain('Name is required');
+    // TanStack Form 的 async 校验先排一次 setTimeout(asyncDebounceMs) 再 await 校验器，
+    // 定时器注入点比 flushPromises 自己那个更晚，单次 flush 是否赶上校验写回取决于
+    // 微任务深度。这里等「错误文案出现」这一条件成立，断言内容不变。
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('Name is required');
+    });
 
     await input.setValue('Ada');
     await flushPromises();
     expect(wrapper.text()).not.toContain('Name is required');
 
     await input.trigger('blur');
+    await flushPromises();
     await flushPromises();
     expect(wrapper.text()).not.toContain('Name is required');
   });
@@ -1093,9 +1101,11 @@ describe('useVbenForm integration', () => {
 
     await formApi.setFieldValue('name', ' raw ');
     await wrapper.get('form').trigger('submit');
-    await flushPromises();
-
-    expect(onSubmit).toHaveBeenCalledOnce();
+    // 原生 submit 事件要穿过一次 async 校验才会落到 attrs.onSubmit 上，
+    // 等「已回调」这个条件成立，而不是赌 flushPromises 的定时器顺序。
+    await vi.waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledOnce();
+    });
     expect(onSubmit).toHaveBeenCalledWith(undefined);
   });
 
