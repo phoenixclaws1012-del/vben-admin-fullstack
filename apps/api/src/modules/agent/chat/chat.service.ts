@@ -114,6 +114,7 @@ export class AgentChatService {
           inputTokens: row.inputTokens,
           model: row.model,
           outputTokens: row.outputTokens,
+          metadata: row.runId ? { sessionId, traceId: row.runId } : undefined,
           parts: await this.replayParts(row),
           role: row.role,
         })),
@@ -339,6 +340,7 @@ export class AgentChatService {
           })),
         ],
         role: 'user',
+        runId,
         sessionId: session.id,
       });
 
@@ -389,6 +391,7 @@ export class AgentChatService {
                 outputTokens: result.usage.outputTokens,
                 parts: result.message.parts,
                 role: 'assistant',
+                runId,
                 sessionId: session.id,
               });
               // 工具产物先挂在运行请求 ID 上，落库后迁到最终助手消息 ID

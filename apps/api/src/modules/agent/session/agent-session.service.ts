@@ -56,6 +56,7 @@ export class AgentSessionService {
     outputTokens?: null | number;
     parts: Record<string, unknown>[];
     role: 'assistant' | 'system' | 'user';
+    runId?: null | string;
     sessionId: string;
   }): Promise<AgentMessageEntity> {
     const saved = await this.messages.save(
@@ -65,6 +66,7 @@ export class AgentSessionService {
         outputTokens: input.outputTokens ?? null,
         parts: input.parts,
         role: input.role,
+        runId: input.runId ?? null,
         sessionId: input.sessionId,
       }),
     );

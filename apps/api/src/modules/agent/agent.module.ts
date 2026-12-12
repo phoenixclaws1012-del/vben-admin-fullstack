@@ -4,6 +4,7 @@ import { AgentChatModule } from './chat/chat.module';
 import { AgentCoreModule } from './core/core.module';
 import { AgentDefinitionModule } from './definition/definition.module';
 import { AgentEvalModule } from './eval/eval.module';
+import { AgentFeedbackModule } from './feedback/agent-feedback.module';
 import { AgentModelModule } from './model/model.module';
 import { AgentToolModule } from './tool/tool.module';
 import { AgentTraceModule } from './trace/trace.module';
@@ -22,6 +23,7 @@ import { AgentTraceModule } from './trace/trace.module';
     AgentDefinitionModule,
     AgentChatModule,
     AgentEvalModule,
+    AgentFeedbackModule,
     AgentTraceModule,
     AgentModelModule,
     AgentToolModule,

@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgentArtifactEntity } from './entities/agent-artifact.entity';
 import { AgentDefinitionEntity } from './entities/agent-definition.entity';
 import { AgentEvalCaseEntity } from './entities/agent-eval-case.entity';
+import { AgentFeedbackEntity } from './entities/agent-feedback.entity';
 import { AgentMessageEntity } from './entities/agent-message.entity';
 import { AgentModelProviderEntity } from './entities/agent-model-provider.entity';
 import { AgentModelEntity } from './entities/agent-model.entity';
@@ -28,6 +29,7 @@ import { MetricDefinitionEntity } from './entities/metric-definition.entity';
       AgentArtifactEntity,
       AgentDefinitionEntity,
       AgentEvalCaseEntity,
+      AgentFeedbackEntity,
       AgentMessageEntity,
       AgentModelEntity,
       AgentModelProviderEntity,

@@ -458,6 +458,8 @@ export interface AgentMessage {
   id: string;
   /** 角色 */
   role: 'assistant' | 'system' | 'user';
+  /** 历史消息的 run 元信息；老消息没有 runId 时为空 */
+  metadata?: Pick<AgentMessageMetadata, 'sessionId' | 'traceId'>;
   /** AI SDK UIMessage.parts 原样结构 */
   parts: Record<string, unknown>[];
   /** 实际使用的模型 key */
@@ -563,6 +565,119 @@ export interface AgentRunSummary {
   inputTokens: number;
   /** 输出 token 合计 */
   outputTokens: number;
+}
+
+/** 反馈评分 */
+export type AgentFeedbackRating = 'down' | 'up';
+
+/** 负反馈原因；正向反馈不返回原因 */
+export type AgentFeedbackReason =
+  | 'bad_citation'
+  | 'missing_data'
+  | 'other'
+  | 'too_slow'
+  | 'wrong_answer'
+  | 'wrong_tool';
+
+/** 反馈处理状态 */
+export type AgentFeedbackStatus = 'dismissed' | 'open' | 'resolved';
+
+/** 一条运行反馈 */
+export interface AgentFeedback {
+  /** 主键 */
+  id: string;
+  /** 所属 run，同时是 traceId */
+  runId: string;
+  /** 所属会话 */
+  sessionId: string;
+  /** 提交用户 */
+  userId: string;
+  /** 提交用户姓名快照 */
+  userName: null | string;
+  /** Agent key */
+  agentKey: string;
+  /** Agent 版本 */
+  agentVersion: number;
+  /** 评分 */
+  rating: AgentFeedbackRating;
+  /** 负反馈原因 */
+  reasonCode: AgentFeedbackReason | null;
+  /** 用户备注 */
+  comment: null | string;
+  /** 问题快照 */
+  question: string;
+  /** 回答快照 */
+  answer: null | string;
+  /** 处理状态 */
+  status: AgentFeedbackStatus;
+  /** 处理人 */
+  handledByName: null | string;
+  /** 处理时间 */
+  handledAt: null | string;
+  /** 提交时间 */
+  createTime: string;
+  /** 更新时间 */
+  updateTime: string;
+}
+
+/** 提交或更新反馈 */
+export interface AgentFeedbackSubmitInput {
+  /** 所属 run */
+  runId: string;
+  /** 评分 */
+  rating: AgentFeedbackRating;
+  /** 负反馈原因，正向反馈可为空 */
+  reasonCode?: AgentFeedbackReason;
+  /** 备注，最多 2000 字 */
+  comment?: string;
+}
+
+/** 反馈列表筛选 */
+export interface AgentFeedbackListQuery {
+  /** 按 Agent key 筛选 */
+  agentKey?: string;
+  /** 按评分筛选 */
+  rating?: AgentFeedbackRating;
+  /** 按处理状态筛选 */
+  status?: AgentFeedbackStatus;
+  /** 开始时间（含） */
+  startTime?: string;
+  /** 结束时间（含） */
+  endTime?: string;
+  /** 页码，从 1 开始 */
+  page?: number;
+  /** 每页条数 */
+  pageSize?: number;
+}
+
+/** 反馈原因分布 */
+export interface AgentFeedbackReasonCount {
+  /** 原因 */
+  reasonCode: AgentFeedbackReason;
+  /** 数量 */
+  count: number;
+}
+
+/** 反馈汇总 */
+export interface AgentFeedbackSummary {
+  /** 总数 */
+  total: number;
+  /** 正向数 */
+  up: number;
+  /** 负向数 */
+  down: number;
+  /** 好评率；没有反馈时为空 */
+  upRate: null | number;
+  /** 待处理负反馈数 */
+  open: number;
+  /** 负反馈原因分布，按数量降序 */
+  byReason: AgentFeedbackReasonCount[];
+}
+
+/** 更新反馈处理状态 */
+export interface AgentFeedbackStatusInput {
+  /** 目标状态；open 表示重新打开 */
+  status: AgentFeedbackStatus;
 }
 
 /** 链路节点状态：running 仍在执行，stopped 为被打断 */

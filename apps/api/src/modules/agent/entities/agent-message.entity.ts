@@ -14,6 +14,7 @@ import {
  */
 @Entity('sys_agent_message')
 @Index('IDX_agent_message_session', ['sessionId', 'createdAt'])
+@Index('IDX_agent_message_run', ['runId', 'createdAt'])
 export class AgentMessageEntity {
   /** 创建时间 */
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
@@ -42,6 +43,10 @@ export class AgentMessageEntity {
   /** 角色 */
   @Column({ type: 'varchar', length: 16 })
   role!: 'assistant' | 'system' | 'user';
+
+  /** 所属 run；历史消息可空，新消息用于反馈定位 */
+  @Column({ name: 'run_id', nullable: true, type: 'uuid' })
+  runId!: null | string;
 
   /** 所属会话 */
   @Column({ name: 'session_id', type: 'uuid' })
