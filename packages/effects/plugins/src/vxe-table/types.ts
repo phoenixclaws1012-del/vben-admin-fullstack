@@ -5,7 +5,7 @@ import type {
   VxeUIExport,
 } from 'vxe-table';
 
-import type { CSSProperties, Ref, StyleValue } from 'vue';
+import type { CSSProperties, StyleValue } from 'vue';
 
 import type { ClassType, DeepPartial } from '@vben/types';
 
@@ -15,7 +15,6 @@ import type {
   VbenFormProps,
 } from '@vben-core/form-ui';
 
-import type { VxeGridApi } from './api';
 import type { ViewedRowOptions } from './viewed-row';
 
 import { useVbenForm } from '@vben-core/form-ui';
@@ -154,20 +153,6 @@ export interface VxeGridProps<
    */
   viewedRowOptions?: boolean | ViewedRowOptions<T>;
 }
-
-export type ExtendedVxeGridApi<
-  D extends Record<string, any> = any,
-  F extends BaseFormComponentType = BaseFormComponentType,
-  P extends Record<string, any> = Record<string, never>,
-  TFormValues extends FormValues = FormValues,
-  TSubmitValues extends FormValues = TFormValues,
-> = VxeGridApi<D, F, P, TFormValues, TSubmitValues> & {
-  useStore: <S = NoInfer<VxeGridProps<D, F, P, TFormValues, TSubmitValues>>>(
-    selector?: (
-      state: NoInfer<VxeGridProps<D, F, P, TFormValues, TSubmitValues>>,
-    ) => S,
-  ) => Readonly<Ref<S>>;
-};
 
 export interface SetupVxeTable {
   configVxeTable: (ui: VxeUIExport) => void;
