@@ -15,8 +15,13 @@ import type {
   AgentFeedbackSummary,
   AgentMessage,
   AgentMetricEvalCaseGenerateResult,
+  AgentMetricImportIssue,
+  AgentMetricImportResult,
+  AgentMetricRevision,
   AgentMetricTable,
+  AgentMetricUsageDashboard,
   AgentMetricUsageResult,
+  AgentMetricYamlExport,
   AgentModel,
   AgentModelProvider,
   AgentModelReference,
@@ -42,7 +47,12 @@ export namespace AgentApi {
   export type Metric = MetricDefinition;
   export type MetricTable = AgentMetricTable;
   export type MetricUsage = AgentMetricUsageResult;
+  export type MetricUsageDashboard = AgentMetricUsageDashboard;
   export type MetricEvalCaseGenerateResult = AgentMetricEvalCaseGenerateResult;
+  export type MetricRevision = AgentMetricRevision;
+  export type MetricImportIssue = AgentMetricImportIssue;
+  export type MetricImportResult = AgentMetricImportResult;
+  export type MetricYamlExport = AgentMetricYamlExport;
   export type Model = AgentModel;
   export type ModelReference = AgentModelReference;
   export type Provider = AgentModelProvider;

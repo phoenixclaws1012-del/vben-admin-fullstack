@@ -16,6 +16,7 @@ import { VxeButton } from 'vxe-pc-ui';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import {
   deleteMetric,
+  exportMetricYaml,
   getMetricList,
   getMetricUsage,
   updateMetric,
@@ -41,7 +42,9 @@ import {
 import MetricDetailDrawer from './modules/metric-detail-drawer.vue';
 import MetricForm from './modules/metric-form.vue';
 import MetricTablePanel from './modules/metric-table-panel.vue';
+import MetricUsagePanel from './modules/metric-usage-panel.vue';
 import MetricWizard from './modules/metric-wizard.vue';
+import MetricYamlImport from './modules/metric-yaml-import.vue';
 import PreviewDrawer from './modules/preview-drawer.vue';
 
 /**
@@ -50,7 +53,7 @@ import PreviewDrawer from './modules/preview-drawer.vue';
  * 「指标口径」是统计 Agent 的唯一取数契约；「数据表」只读展示已登记表，
  * 新增表仍需开发在 data-scope-policy.ts 登记并评审。
  */
-type ActiveTab = 'metrics' | 'tables';
+type ActiveTab = 'metrics' | 'tables' | 'usage';
 
 const activeTab = ref<ActiveTab>('metrics');
 const rows = ref<AgentApi.Metric[]>([]);
@@ -112,6 +115,11 @@ const [WizardModal, wizardModalApi] = useVbenModal({
   destroyOnClose: true,
 });
 
+const [YamlImportModal, yamlImportModalApi] = useVbenModal({
+  connectedComponent: MetricYamlImport,
+  destroyOnClose: true,
+});
+
 const [DeleteModal, deleteModalApi] = useVbenModal<AgentApi.Metric | null>({
   async onConfirm() {
     const row = deleteTarget.value;
@@ -139,6 +147,27 @@ const [DeleteModal, deleteModalApi] = useVbenModal<AgentApi.Metric | null>({
 
 function onCreate() {
   wizardModalApi.open();
+}
+
+function onImportYaml() {
+  yamlImportModalApi.open();
+}
+
+async function onExportYaml() {
+  try {
+    const file = await exportMetricYaml();
+    const url = URL.createObjectURL(
+      new Blob([file.content], { type: 'application/yaml;charset=utf-8' }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = file.filename;
+    link.click();
+    URL.revokeObjectURL(url);
+    message.success(`已导出 ${file.count} 条指标`);
+  } catch (error) {
+    if (!isHandledHttpError(error)) message.error('导出 YAML 失败');
+  }
 }
 
 function onEdit(row: AgentApi.Metric) {
@@ -193,6 +222,7 @@ function onExport() {
       <Tabs v-model:active-key="activeTab">
         <TabPane key="metrics" tab="指标口径" />
         <TabPane key="tables" tab="数据表" />
+        <TabPane key="usage" tab="调用看板" />
       </Tabs>
     </div>
 
@@ -210,6 +240,18 @@ function onExport() {
             </Button>
           </template>
           <template #icons>
+            <VxeButton
+              circle
+              icon="vxe-icon-upload"
+              title="导入 YAML"
+              @click="onImportYaml"
+            />
+            <VxeButton
+              circle
+              icon="vxe-icon-download"
+              title="导出 YAML"
+              @click="onExportYaml"
+            />
             <VxeButton
               circle
               icon="vxe-icon-download"
@@ -291,11 +333,17 @@ function onExport() {
       </template>
     </Grid>
 
-    <MetricTablePanel v-else />
+    <MetricTablePanel v-else-if="activeTab === 'tables'" />
+    <MetricUsagePanel v-else />
 
     <MetricFormModal @success="gridApi.query()" />
     <WizardModal @success="gridApi.query()" />
-    <MetricDetailDrawer ref="detailDrawer" @generated="gridApi.query()" />
+    <YamlImportModal @success="gridApi.query()" />
+    <MetricDetailDrawer
+      ref="detailDrawer"
+      @generated="gridApi.query()"
+      @updated="gridApi.query()"
+    />
     <PreviewDrawer ref="previewDrawer" />
 
     <DeleteModal :class="MODAL_WIDTH.sm" title="删除指标">

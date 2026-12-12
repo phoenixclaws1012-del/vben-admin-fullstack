@@ -60,3 +60,52 @@ export function generateMetricEvalCases(id: string, agentKey: string) {
     { agentKey },
   );
 }
+
+/** 指标版本历史 */
+export function getMetricRevisions(id: string) {
+  return requestClient.get<AgentApi.MetricRevision[]>(
+    `/agent/metric/${id}/revisions`,
+  );
+}
+
+/** 回滚指标到指定版本 */
+export function rollbackMetric(
+  id: string,
+  version: number,
+  changeNote?: string,
+) {
+  return requestClient.post<AgentApi.Metric>(`/agent/metric/${id}/rollback`, {
+    changeNote,
+    version,
+  });
+}
+
+/** 导出全部指标 YAML */
+export function exportMetricYaml() {
+  return requestClient.get<AgentApi.MetricYamlExport>(
+    '/agent/metric/export/yaml',
+  );
+}
+
+/** 先校验或直接导入指标 YAML */
+export function importMetricYaml(
+  content: string,
+  options: { dryRun?: boolean; overwrite?: boolean } = {},
+) {
+  return requestClient.post<AgentApi.MetricImportResult>(
+    '/agent/metric/import',
+    {
+      content,
+      dryRun: options.dryRun ?? true,
+      overwrite: options.overwrite ?? false,
+    },
+  );
+}
+
+/** 指标调用看板 */
+export function getMetricUsageDashboard(days = 7) {
+  return requestClient.get<AgentApi.MetricUsageDashboard>(
+    '/agent/metric/usage/dashboard',
+    { params: { days } },
+  );
+}

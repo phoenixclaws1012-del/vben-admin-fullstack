@@ -58,9 +58,14 @@ export const FIELD_LABELS: Record<string, string> = {
   dimensions: '维度',
   expression: '聚合表达式',
   filters: '过滤条件',
+  key: 'Key',
   measure: '度量列',
+  name: '指标名',
   sourceTable: '取数表',
+  status: '状态',
+  synonyms: '同义词',
   timeField: '时间字段',
+  unit: '单位',
 };
 
 /** 启停筛选项 */
