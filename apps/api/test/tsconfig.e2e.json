@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": false,
+    "isolatedModules": true,
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "rootDir": ".."
+  },
+  "include": ["../src/**/*", "./**/*"]
+}

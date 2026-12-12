@@ -4,6 +4,14 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
-    "^.+\\.ts$": "ts-jest"
-  }
+    "^.+\\.[tj]s$": [
+      "ts-jest",
+      {
+        "tsconfig": "<rootDir>/test/tsconfig.e2e.json"
+      }
+    ]
+  },
+  "transformIgnorePatterns": [
+    "^.*/node_modules/(?!(\\.pnpm/(?:ai|@ai-sdk|@workflow|eventsource-parser|zod)[@+]|(?:ai|@ai-sdk|@workflow|eventsource-parser|zod)/)).*$"
+  ]
 }
