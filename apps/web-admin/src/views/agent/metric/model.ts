@@ -6,9 +6,12 @@ import type { AgentApi } from '#/api/agent';
 
 /** 指标表单值 */
 export interface MetricFormValues {
+  aggregation: AgentApi.Metric['aggregation'];
   dimensions?: string;
   expression: string;
+  filters: string;
   key: string;
+  measure?: string;
   name: string;
   sourceTable: string;
   synonyms?: string;
@@ -26,6 +29,50 @@ export interface MetricFilterValues {
 export interface ValidationIssue {
   field: string;
   message: string;
+}
+
+/**
+ * 指标口径的可读摘要。
+ *
+ * 结构化口径按聚合方式、度量列与过滤条件重新拼一段人话 SQL 风格文本，
+ * 避免列表只显示聚合函数、看不到过滤条件；custom 直接显示原表达式。
+ *
+ * @param metric 指标
+ */
+export function metricLabel(metric: AgentApi.Metric): string {
+  if (!metric.aggregation || metric.aggregation === 'custom') {
+    return metric.expression;
+  }
+  const measure = metric.measure?.trim();
+  let base: string;
+  if (metric.aggregation === 'count' && (!measure || measure === '*')) {
+    base = 'COUNT(*)';
+  } else if (metric.aggregation === 'count_distinct') {
+    base = `COUNT(DISTINCT ${measure ?? ''})`;
+  } else {
+    base = `${metric.aggregation.toUpperCase()}(${measure ?? ''})`;
+  }
+  const filters = (metric.filters ?? []).map((filter) => formatFilter(filter));
+  return filters.length > 0 ? `${base} WHERE ${filters.join(' AND ')}` : base;
+}
+
+/** 单条过滤条件转可读文本 */
+function formatFilter(filter: AgentApi.Metric['filters'][number]): string {
+  if (filter.op === 'is_null') return `${filter.column} IS NULL`;
+  if (filter.op === 'not_null') return `${filter.column} IS NOT NULL`;
+  if (filter.op === 'in') {
+    const values = Array.isArray(filter.value) ? filter.value : [];
+    return `${filter.column} IN (${values.map((item) => JSON.stringify(item)).join(', ')})`;
+  }
+  const operator: Record<string, string> = {
+    eq: '=',
+    gt: '>',
+    gte: '>=',
+    lt: '<',
+    lte: '<=',
+    neq: '<>',
+  };
+  return `${filter.column} ${operator[filter.op] ?? filter.op} ${JSON.stringify(filter.value)}`;
 }
 
 /**
@@ -73,17 +120,71 @@ export function splitList(text: string): string[] {
 }
 
 /**
+ * 解析过滤条件 JSON；结构化口径才允许过滤。
+ *
+ * 只做前端形状校验，操作符与列是否存在由后端 422 返回逐项问题。
+ *
+ * @param text 文本域内容
+ * @param aggregation 聚合方式
+ */
+export function parseMetricFilters(
+  text: string,
+  aggregation: AgentApi.Metric['aggregation'],
+): AgentApi.Metric['filters'] {
+  if (aggregation === 'custom') return [];
+  const raw = text.trim();
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error('过滤条件必须是合法的 JSON 数组');
+  }
+  if (!Array.isArray(parsed)) {
+    throw new TypeError('过滤条件必须是 JSON 数组');
+  }
+  return parsed.map((item, index) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      throw new Error(`第 ${index + 1} 条过滤条件格式不正确`);
+    }
+    const record = item as { column?: unknown; op?: unknown };
+    if (typeof record.column !== 'string' || !record.column.trim()) {
+      throw new Error(`第 ${index + 1} 条过滤条件缺少列名`);
+    }
+    if (typeof record.op !== 'string' || !record.op.trim()) {
+      throw new Error(`第 ${index + 1} 条过滤条件缺少操作符`);
+    }
+    return record as AgentApi.Metric['filters'][number];
+  });
+}
+
+/**
  * 构造新增 / 更新的提交体。
+ *
+ * 结构化口径只传聚合方式、度量列与过滤条件，表达式由服务端编译；
+ * custom 才直接提交人工表达式。过滤条件 JSON 不合法时抛出带人话的错误。
  *
  * @param values 表单值
  */
 export function buildMetricPayload(
   values: MetricFormValues,
 ): Partial<AgentApi.Metric> {
+  const aggregation = values.aggregation;
+  const measure = (values.measure ?? '').trim();
+  if (
+    aggregation !== 'custom' &&
+    aggregation !== 'count' &&
+    measure.length === 0
+  ) {
+    throw new Error('该聚合方式必须填写度量列');
+  }
   return {
+    aggregation,
     dimensions: splitList(values.dimensions ?? ''),
-    expression: values.expression.trim(),
+    expression: aggregation === 'custom' ? values.expression.trim() : '',
+    filters: parseMetricFilters(values.filters, aggregation),
     key: values.key.trim(),
+    measure: aggregation === 'custom' || measure.length === 0 ? null : measure,
     name: values.name.trim(),
     sourceTable: values.sourceTable.trim(),
     synonyms: splitList(values.synonyms ?? ''),
@@ -101,9 +202,12 @@ export function buildMetricFormValues(
   metric: AgentApi.Metric,
 ): MetricFormValues {
   return {
+    aggregation: metric.aggregation ?? 'custom',
     dimensions: metric.dimensions.join(','),
     expression: metric.expression,
+    filters: JSON.stringify(metric.filters ?? [], null, 2),
     key: metric.key,
+    measure: metric.measure ?? '',
     name: metric.name,
     sourceTable: metric.sourceTable,
     synonyms: metric.synonyms.join(','),
@@ -113,13 +217,16 @@ export function buildMetricFormValues(
 }
 
 /**
- * 新增时的默认值。
+ * 新增时的默认值：默认走结构化计数，不再要求运营手写 SQL。
  */
 export function buildCreateMetricValues(): MetricFormValues {
   return {
+    aggregation: 'count',
     dimensions: '',
     expression: 'COUNT(*)',
+    filters: '[]',
     key: '',
+    measure: '*',
     name: '',
     sourceTable: 'sys_user',
     synonyms: '',

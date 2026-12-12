@@ -9,9 +9,32 @@ import type { VxeTableGridColumns } from '#/adapter/vxe-table';
  * 数据范围由取数表在代码里登记的策略决定，表单不再开放选择。
  */
 
-/** 表达式规则：白名单函数、写法与限制 */
+/** 表达式规则：白名单函数、写法与限制（仅 custom 口径使用） */
 export const EXPRESSION_HELP =
-  '白名单函数：COUNT、SUM、AVG、MAX、MIN、ROUND、COALESCE、FILTER；示例 COUNT(*)、SUM(amount)、COUNT(*) FILTER (WHERE status = 0)。不超过 300 字符，不得含分号、注释或 SELECT、UNION 等语句关键字。';
+  '仅「自定义表达式」需要填写。白名单函数：COUNT、SUM、AVG、MAX、MIN、ROUND、COALESCE、FILTER；示例 COUNT(*)、SUM(amount)、COUNT(*) FILTER (WHERE status = 0)。不超过 300 字符，不得含分号、注释或 SELECT、UNION 等语句关键字。';
+
+/** 聚合方式 */
+export const AGGREGATION_OPTIONS = [
+  { label: '计数 COUNT(*)', value: 'count' },
+  { label: '去重计数 COUNT(DISTINCT)', value: 'count_distinct' },
+  { label: '求和 SUM', value: 'sum' },
+  { label: '平均 AVG', value: 'avg' },
+  { label: '最大 MAX', value: 'max' },
+  { label: '最小 MIN', value: 'min' },
+  { label: '自定义表达式', value: 'custom' },
+];
+
+/** 结构化聚合说明 */
+export const AGGREGATION_HELP =
+  '结构化口径由服务端编译成聚合表达式：选聚合方式、度量列与过滤条件，不再手写 SQL。只有历史特殊写法才选「自定义表达式」。';
+
+/** 度量列说明 */
+export const MEASURE_HELP =
+  '取数表中的列名，如 id、amount；计数可填 *。除计数外，聚合方式必须填写真实列。';
+
+/** 过滤条件说明 */
+export const FILTERS_HELP =
+  'JSON 数组，最多 5 条；操作符 eq / neq / gt / gte / lt / lte / in / is_null / not_null。示例：[{"column":"status","op":"eq","value":0}]。值会参数化，不拼进 SQL。';
 
 /** 取数表白名单：范围策略随表固定 */
 export const TABLE_HELP =
@@ -31,8 +54,11 @@ export const SCOPE_FIXED_HELP =
 
 /** 校验字段到中文标签的映射 */
 export const FIELD_LABELS: Record<string, string> = {
+  aggregation: '聚合方式',
   dimensions: '维度',
   expression: '聚合表达式',
+  filters: '过滤条件',
+  measure: '度量列',
   sourceTable: '取数表',
   timeField: '时间字段',
 };
@@ -141,12 +167,48 @@ export function useMetricFormSchema(): VbenFormSchema[] {
       rules: 'required',
     },
     {
-      component: 'Input',
-      componentProps: { placeholder: 'COUNT(*)' },
-      fieldName: 'expression',
-      help: EXPRESSION_HELP,
-      label: '聚合表达式',
+      component: 'Select',
+      componentProps: { options: AGGREGATION_OPTIONS },
+      defaultValue: 'count',
+      fieldName: 'aggregation',
+      help: AGGREGATION_HELP,
+      label: '聚合方式',
       rules: 'required',
+    },
+    {
+      component: 'Input',
+      componentProps: { placeholder: '* 或列名，如 id' },
+      dependencies: {
+        show: (values: Record<string, any>) => values.aggregation !== 'custom',
+        triggerFields: ['aggregation'],
+      },
+      fieldName: 'measure',
+      help: MEASURE_HELP,
+      label: '度量列',
+    },
+    {
+      component: 'Textarea',
+      componentProps: { placeholder: '[]', rows: 4 },
+      dependencies: {
+        show: (values: Record<string, any>) => values.aggregation !== 'custom',
+        triggerFields: ['aggregation'],
+      },
+      fieldName: 'filters',
+      formItemClass: 'col-span-2 md:col-span-2',
+      help: FILTERS_HELP,
+      label: '过滤条件',
+    },
+    {
+      component: 'Textarea',
+      componentProps: { placeholder: 'COUNT(*)', rows: 4 },
+      dependencies: {
+        show: (values: Record<string, any>) => values.aggregation === 'custom',
+        triggerFields: ['aggregation'],
+      },
+      fieldName: 'expression',
+      formItemClass: 'col-span-2 md:col-span-2',
+      help: EXPRESSION_HELP,
+      label: '自定义表达式',
     },
     {
       component: 'Input',

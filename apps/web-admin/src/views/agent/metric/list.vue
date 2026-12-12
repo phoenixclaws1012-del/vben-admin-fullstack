@@ -23,14 +23,14 @@ import { exportCsv } from '../shared/export-csv';
 import { MODAL_WIDTH } from '../shared/layout';
 import { enabledMeta } from '../shared/status';
 import {
+  AGGREGATION_HELP,
   DIMENSIONS_HELP,
-  EXPRESSION_HELP,
   metricExportColumns,
   SCOPE_FIXED_HELP,
   useMetricColumns,
   useMetricFilterSchema,
 } from './data';
-import { buildDeleteSummary, filterMetrics } from './model';
+import { buildDeleteSummary, filterMetrics, metricLabel } from './model';
 import MetricForm from './modules/metric-form.vue';
 import PreviewDrawer from './modules/preview-drawer.vue';
 
@@ -181,7 +181,7 @@ function onExport() {
       <template #expressionHeader>
         <span class="inline-flex items-center gap-1">
           口径
-          <Tooltip :title="EXPRESSION_HELP">
+          <Tooltip :title="AGGREGATION_HELP">
             <IconifyIcon
               class="size-3.5 text-muted-foreground"
               icon="lucide:help-circle"
@@ -191,7 +191,7 @@ function onExport() {
       </template>
       <template #expression="{ row }">
         <span class="break-all font-mono text-xs text-muted-foreground">{{
-          row.expression
+          metricLabel(row)
         }}</span>
       </template>
       <template #dimensionsHeader>

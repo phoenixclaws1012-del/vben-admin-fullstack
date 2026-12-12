@@ -55,7 +55,13 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Metric | null>({
       return;
     }
     const values = (await formApi.getValues()) as MetricFormValues;
-    const payload = buildMetricPayload(values);
+    let payload: Partial<AgentApi.Metric>;
+    try {
+      payload = buildMetricPayload(values);
+    } catch (error) {
+      message.warning((error as Error).message || '指标配置不完整');
+      return;
+    }
     modalApi.lock();
     formIssues.value = [];
     try {
