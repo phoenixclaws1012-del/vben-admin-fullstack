@@ -1,4 +1,5 @@
 import {
+  assertAnalyzableColumn,
   assertSafeColumn,
   assertSafeExpression,
   assertSafeTable,
@@ -142,5 +143,20 @@ describe('浅语法健全性：残缺表达式直接 422', () => {
     'COALESCE(SUM(amount), 0)',
   ])('合法复合表达式通过：$expression', (expression) => {
     expect(() => assertSafeExpression(expression)).not.toThrow();
+  });
+});
+
+describe('敏感字段', () => {
+  it('度量列和过滤列不允许密码、手机号、邮箱、Token', () => {
+    expect(() => assertAnalyzableColumn('password')).toThrow(/敏感字段/);
+    expect(() => assertAnalyzableColumn('phone')).toThrow(/敏感字段/);
+    expect(() => assertAnalyzableColumn('email')).toThrow(/敏感字段/);
+    expect(() => assertAnalyzableColumn('refresh_token')).toThrow(/敏感字段/);
+    expect(() => assertAnalyzableColumn('amount')).not.toThrow();
+  });
+
+  it('自定义表达式里出现敏感字段同样拒绝', () => {
+    expect(() => assertSafeExpression('MAX(password)')).toThrow(/敏感字段/);
+    expect(() => assertSafeExpression('COUNT(*)')).not.toThrow();
   });
 });

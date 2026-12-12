@@ -2,17 +2,23 @@ import type { Request } from 'express';
 
 import type {
   AgentDefinitionDeleteResult,
+  AgentEvalCase,
+  AgentMetricEvalCaseGenerateResult,
   AgentMetricPreviewInput,
+  AgentMetricTable,
+  AgentMetricUsageResult,
   AgentModelReference,
 } from '@vben/contracts';
 
 import type { AuthUser } from '../../../common/current-user.decorator';
 
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
+  NotFoundException,
   Param,
   Post,
   Put,
@@ -24,6 +30,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/current-user.decorator';
 import { GlobalList, Permissions } from '../../../common/decorators';
 import { MetricCatalogService } from '../../agent-tools/metric-catalog.service';
+import { MetricInsightsService } from '../../agent-tools/metric-insights.service';
 import { MetricPreviewService } from '../../agent-tools/metric-preview.service';
 import { buildAuditContext } from '../../audit/audit-context';
 import { DataScopeGuard } from '../../data-scope/data-scope.guard';
@@ -31,13 +38,17 @@ import {
   CreateAgentDefinitionDto,
   CreateAgentModelDto,
   CreateAgentModelProviderDto,
+  GenerateMetricEvalCasesDto,
   RollbackAgentToolDto,
   UpdateAgentDefinitionDto,
   UpdateAgentModelDto,
   UpdateAgentModelProviderDto,
   UpdateAgentToolDto,
+  UpdateMetricDto,
   UpsertMetricDto,
 } from '../dto/config.dto';
+import { AgentEvalCaseEntity } from '../entities/agent-eval-case.entity';
+import { AgentEvaluationService } from '../eval/agent-evaluation.service';
 import { AgentConfigService } from './agent-config.service';
 import { AgentDefinitionService } from './agent-definition.service';
 
@@ -54,7 +65,9 @@ export class AgentConfigController {
   constructor(
     private readonly definitions: AgentDefinitionService,
     private readonly configService: AgentConfigService,
+    private readonly evaluations: AgentEvaluationService,
     private readonly metrics: MetricCatalogService,
+    private readonly metricInsights: MetricInsightsService,
     private readonly metricPreview: MetricPreviewService,
   ) {}
 
@@ -125,6 +138,28 @@ export class AgentConfigController {
     return { id };
   }
 
+  /** 按指标生成评测用例：总量、分组、趋势各一条 */
+  @ApiOperation({ summary: '按指标生成评测用例' })
+  @Permissions('Agent:Definition:Edit')
+  @Post('metric/:id/eval-cases')
+  async generateMetricEvalCases(
+    @Param('id') id: string,
+    @Body() body: GenerateMetricEvalCasesDto,
+    @Req() request: Request,
+  ): Promise<AgentMetricEvalCaseGenerateResult> {
+    const metric = await this.metrics.findById(id).catch(() => null);
+    if (!metric) throw new NotFoundException('指标不存在');
+    const result = await this.evaluations.createMetricCases(
+      metric,
+      body.agentKey,
+      buildAuditContext(request),
+    );
+    return {
+      ...result,
+      items: result.items.map((row) => this.toEvalCaseDto(row)),
+    };
+  }
+
   /** 定义列表 */
   @ApiOperation({ summary: 'Agent 定义列表' })
   @Get('definition/list')
@@ -141,7 +176,23 @@ export class AgentConfigController {
   @GlobalList()
   @Permissions('Agent:Metric:List')
   async listMetrics() {
-    return this.metrics.listAll();
+    const rows = await this.metrics.listAll();
+    const counts = await this.evaluations.countCasesByMetrics(
+      rows.map((row) => row.key),
+    );
+    return rows.map((row) => ({
+      ...row,
+      evalCaseCount: counts.get(row.key) ?? 0,
+    }));
+  }
+
+  /** 已登记取数表：字段、维度与指标引用数；新增表仍需代码评审 */
+  @ApiOperation({ summary: '已登记取数表' })
+  @Get('metric/tables')
+  @GlobalList()
+  @Permissions('Agent:Metric:List')
+  async listMetricTables(): Promise<AgentMetricTable[]> {
+    return this.metricInsights.listTables();
   }
 
   /** 模型被引用的逐版本明细 */
@@ -189,6 +240,15 @@ export class AgentConfigController {
   @Permissions('Agent:Tool:List')
   async listTools() {
     return this.configService.listTools();
+  }
+
+  /** 指标近 7 天取数次数 */
+  @ApiOperation({ summary: '指标运行概况' })
+  @Get('metric/usage')
+  @GlobalList()
+  @Permissions('Agent:Metric:List')
+  async metricUsage(): Promise<AgentMetricUsageResult> {
+    return this.metricInsights.usage();
   }
 
   /** 指标试算：上线前用只读池跑一次，SQL 由指标定义拼出，不接收用户 SQL */
@@ -246,6 +306,9 @@ export class AgentConfigController {
   @Delete('metric/:id')
   @Permissions('Agent:Metric:Delete')
   async removeMetric(@Param('id') id: string, @Req() request: Request) {
+    const metric = await this.metrics.findById(id).catch(() => null);
+    if (!metric) throw new NotFoundException('指标不存在');
+    await this.evaluations.assertMetricDeletable(metric.key);
     await this.metrics.remove(id, buildAuditContext(request));
     return { id };
   }
@@ -328,10 +391,32 @@ export class AgentConfigController {
   @Put('metric/:id')
   async updateMetric(
     @Param('id') id: string,
-    @Body() body: UpsertMetricDto,
+    @Body() body: UpdateMetricDto,
     @Req() request: Request,
   ) {
-    return this.metrics.upsert(body, buildAuditContext(request));
+    const existing = await this.metrics.findById(id).catch(() => null);
+    if (!existing) throw new NotFoundException('指标不存在');
+    if (body.key && body.key !== existing.key) {
+      throw new BadRequestException('指标 key 不允许修改，请新建指标');
+    }
+    return this.metrics.upsert(
+      {
+        aggregation: existing.aggregation,
+        dimensions: existing.dimensions,
+        expression: existing.expression,
+        filters: existing.filters,
+        key: existing.key,
+        measure: existing.measure,
+        name: body.name ?? existing.name,
+        sourceTable: body.sourceTable ?? existing.sourceTable,
+        status: body.status ?? existing.status,
+        synonyms: existing.synonyms,
+        timeField: body.timeField ?? existing.timeField,
+        unit: body.unit ?? existing.unit,
+        ...body,
+      },
+      buildAuditContext(request),
+    );
   }
 
   /** 更新模型 */
@@ -379,5 +464,18 @@ export class AgentConfigController {
       buildAuditContext(request),
       body.force ?? false,
     );
+  }
+
+  /** 评测用例实体转契约对象 */
+  private toEvalCaseDto(row: AgentEvalCaseEntity): AgentEvalCase {
+    return {
+      agentKey: row.agentKey,
+      createTime: row.createdAt.toISOString(),
+      enabled: row.enabled,
+      expected: row.expectedMetrics ?? [],
+      id: row.id,
+      input: row.input,
+      tags: row.tags ?? [],
+    };
   }
 }

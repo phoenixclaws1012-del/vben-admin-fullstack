@@ -15,7 +15,7 @@ import {
   STRUCTURED_AGGREGATIONS,
 } from './metric-expression';
 import {
-  assertSafeColumn,
+  assertAnalyzableColumn,
   assertSafeExpression,
   assertSafeTable,
 } from './metric-sql.guard';
@@ -110,7 +110,7 @@ export class MetricValidationService {
       );
     }
     this.collect(
-      () => assertSafeColumn(input.timeField ?? ''),
+      () => assertAnalyzableColumn(input.timeField ?? ''),
       'timeField',
       issues,
     );
@@ -195,7 +195,15 @@ export class MetricValidationService {
           message: `度量列 ${measure} 在取数表中不存在`,
         });
       }
+      if (measure && measure !== '*') {
+        this.collect(() => assertAnalyzableColumn(measure), 'measure', issues);
+      }
       for (const filter of filters) {
+        this.collect(
+          () => assertAnalyzableColumn(filter.column),
+          'filters',
+          issues,
+        );
         if (tableColumns.size > 0 && !tableColumns.has(filter.column)) {
           issues.push({
             field: 'filters',
@@ -294,7 +302,7 @@ export class MetricValidationService {
         continue;
       }
       this.collect(
-        () => assertSafeColumn(filter.column ?? ''),
+        () => assertAnalyzableColumn(filter.column ?? ''),
         'filters',
         issues,
       );

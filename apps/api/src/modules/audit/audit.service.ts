@@ -7,6 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { firstString, parsePaging } from '../../common/query.util';
+import { AUDIT_ACTION } from './audit-actions';
 import { AgentAuditEntity } from './entities/audit.entity';
 
 /** 审计记录输入 */
@@ -158,6 +159,30 @@ export class AgentAuditService {
     @InjectRepository(AgentAuditEntity)
     private readonly repo: Repository<AgentAuditEntity>,
   ) {}
+
+  /**
+   * 统计时间窗内各指标的对话取数次数。
+   *
+   * 只读聚合 `agent.metric.query`，按指标 key 分组；用于指标页运行概况。
+   *
+   * @param since 统计起点
+   */
+  async countMetricQueries(since: Date): Promise<Map<string, number>> {
+    const rows = await this.repo
+      .createQueryBuilder('audit')
+      .select('audit.resource_key', 'key')
+      .addSelect('COUNT(*)', 'count')
+      .where('audit.action = :action', { action: AUDIT_ACTION.MetricQuery })
+      .andWhere('audit.created_at >= :since', { since })
+      .andWhere('audit.resource_key IS NOT NULL')
+      .groupBy('audit.resource_key')
+      .getRawMany<{ count: string; key: string }>();
+    return new Map(
+      rows
+        .filter((row) => Boolean(row.key))
+        .map((row) => [row.key, Number(row.count) || 0]),
+    );
+  }
 
   /**
    * 分页查询审计记录，按创建时间倒序。

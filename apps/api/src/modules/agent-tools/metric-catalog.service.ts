@@ -35,6 +35,17 @@ export class MetricCatalogService {
   ) {}
 
   /**
+   * 按主键取指标，停用的也返回，供配置页编辑与试算。
+   *
+   * @param id 主键
+   */
+  async findById(id: string): Promise<MetricDefinitionEntity> {
+    const found = await this.repo.findOne({ where: { id } });
+    if (!found) throw new Error('指标不存在');
+    return found;
+  }
+
+  /**
    * 按 key 取指标，停用的不返回。
    *
    * @param key 指标 key

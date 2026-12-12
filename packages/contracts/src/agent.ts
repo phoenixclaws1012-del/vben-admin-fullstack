@@ -408,6 +408,8 @@ export interface MetricComparisonResult {
 export interface MetricDefinition {
   /** 主键 */
   id: string;
+  /** 引用该指标的评测用例数；列表接口计算，编辑接口不返回 */
+  evalCaseCount?: number;
   /** 指标 key，如 new_users */
   key: string;
   /** 指标名 */
@@ -875,4 +877,70 @@ export interface AgentMetricPreviewResult {
   comparison?: MetricComparisonResult;
   /** 因样本不足被隐藏的分组数（含互补抑制） */
   suppressedCount: number;
+}
+
+/** 已登记取数表的字段 */
+export interface AgentMetricTableColumn {
+  /** 字段名 */
+  name: string;
+  /** 数据库类型，如 uuid / timestamp with time zone */
+  dataType: string;
+  /** 是否允许为空 */
+  nullable: boolean;
+}
+
+/** 已登记取数表：只展示白名单表，新增表仍需代码评审 */
+export interface AgentMetricTable {
+  /** 物理表名 */
+  table: string;
+  /** 业务名称 */
+  label: string;
+  /** 范围策略：owned 直连归属列，joined 关联 sys_user 判定 */
+  scope: 'joined' | 'owned';
+  /** 小样本披露阈值 */
+  minCellSize: number;
+  /** 可用逻辑维度 */
+  dimensions: string[];
+  /** 字段元数据 */
+  columns: AgentMetricTableColumn[];
+  /** 引用该表的指标总数 */
+  metricCount: number;
+  /** 其中启用中的指标数 */
+  enabledMetricCount: number;
+}
+
+/** 指标近 7 天取数次数 */
+export interface AgentMetricUsageItem {
+  /** 指标 key */
+  key: string;
+  /** 取数次数 */
+  count: number;
+}
+
+/** 指标运行概况 */
+export interface AgentMetricUsageResult {
+  /** 统计起点 */
+  since: string;
+  /** 有调用记录的指标 */
+  items: AgentMetricUsageItem[];
+}
+
+/** 指标接入后自动生成的评测用例 */
+export interface AgentMetricEvalCaseDraft {
+  /** 问题 */
+  input: string;
+  /** 期望命中的指标 key */
+  expected: string[];
+  /** 标签 */
+  tags: string[];
+}
+
+/** 自动生成评测用例的结果 */
+export interface AgentMetricEvalCaseGenerateResult {
+  /** 新建数量 */
+  created: number;
+  /** 已存在而跳过的数量 */
+  skipped: number;
+  /** 新建的用例 */
+  items: AgentEvalCase[];
 }

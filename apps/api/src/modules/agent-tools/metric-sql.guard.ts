@@ -25,12 +25,25 @@ const ALLOWED_FUNCTIONS = new Set([
   'SUM',
 ]);
 
+/** 敏感字段：不开放给指标取数，也不在表元数据里展示 */
+const SENSITIVE_COLUMN_PATTERN =
+  /(password|passwd|pwd|salt|secret|token|phone|mobile|email|id_card|bank_card)/i;
+
 /** 危险关键字，出现即拒绝（不放宽匹配范围） */
 const FORBIDDEN_PATTERN =
   /;|--|\/\*|\b(ALTER|COPY|CREATE|DELETE|DROP|GRANT|INSERT|INTO|PG_|SELECT|TRUNCATE|UNION|UPDATE|INFORMATION_SCHEMA)\b/i;
 
 /** 聚合函数白名单提示，附在拒绝文案里给出可执行改写方向 */
 const FUNCTION_SUGGESTION = '可改为 COUNT / SUM / AVG / MAX / MIN 等聚合函数';
+
+/**
+ * 判断字段是否属于敏感字段。
+ *
+ * @param column 字段名
+ */
+export function isSensitiveColumn(column: string): boolean {
+  return SENSITIVE_COLUMN_PATTERN.test(String(column ?? ''));
+}
 
 /**
  * 校验聚合表达式。
@@ -47,6 +60,11 @@ export function assertSafeExpression(expression: string): void {
   }
   if (text.length > 300)
     throw new Error('指标表达式过长，请控制在 300 字符以内');
+  if (SENSITIVE_COLUMN_PATTERN.test(text)) {
+    throw new Error(
+      '表达式包含敏感字段（密码 / 手机号 / 邮箱 / Token 等），不开放指标取数',
+    );
+  }
   if (FORBIDDEN_PATTERN.test(text)) {
     if (/;/.test(text)) {
       throw new Error('表达式不允许分号，请删掉多余语句，只保留一条聚合表达式');
@@ -133,6 +151,18 @@ export function assertSafeTable(table: string): void {
     throw new Error(
       `指标取数表不在白名单：${table}，允许 sys_log / sys_login_log / sys_transfer_task / sys_user`,
     );
+  }
+}
+
+/**
+ * 校验可分析字段：先过列名规则，再拒绝敏感字段。
+ *
+ * @param column 列名
+ */
+export function assertAnalyzableColumn(column: string): void {
+  assertSafeColumn(column);
+  if (isSensitiveColumn(column)) {
+    throw new Error(`字段 ${column} 属于敏感字段，不开放指标取数`);
   }
 }
 

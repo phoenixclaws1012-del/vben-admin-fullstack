@@ -6,6 +6,7 @@ import { DataScopeModule } from '../data-scope/data-scope.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { MenuModule } from '../menu/menu.module';
 import { MetricCatalogService } from './metric-catalog.service';
+import { MetricInsightsService } from './metric-insights.service';
 import { MetricPreviewService } from './metric-preview.service';
 import { MetricValidationService } from './metric-validation.service';
 import { ReadonlyQueryService } from './readonly-query.service';
@@ -27,6 +28,7 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
 @Module({
   exports: [
     MetricCatalogService,
+    MetricInsightsService,
     MetricPreviewService,
     MetricValidationService,
     ReadonlyQueryService,
@@ -45,6 +47,7 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
     ClarifyTool,
     DescribeMetricTool,
     MetricCatalogService,
+    MetricInsightsService,
     MetricPreviewService,
     MetricValidationService,
     QueryMetricTool,

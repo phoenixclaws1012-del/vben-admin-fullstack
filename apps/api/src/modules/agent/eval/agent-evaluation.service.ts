@@ -1,7 +1,10 @@
+import type { AgentMetricEvalCaseDraft } from '@vben/contracts';
+
 import type { AuditContext } from '../../audit/audit-context';
 
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -17,6 +20,7 @@ import { EMPTY_AUDIT_CONTEXT } from '../../audit/audit-context';
 import { AgentAuditService } from '../../audit/audit.service';
 import { AgentDefinitionEntity } from '../entities/agent-definition.entity';
 import { AgentEvalCaseEntity } from '../entities/agent-eval-case.entity';
+import { MetricDefinitionEntity } from '../entities/metric-definition.entity';
 
 /** 发布门槛：golden set 选对率下限 */
 export const EVAL_PASS_THRESHOLD = 0.85;
@@ -116,6 +120,43 @@ export class AgentEvaluationService {
   ) {}
 
   /**
+   * 删除指标前检查评测引用；被引用时拒绝删除，引导先停用或改用例。
+   *
+   * @param metricKey 指标 key
+   */
+  async assertMetricDeletable(metricKey: string): Promise<void> {
+    const count = await this.countCasesByMetrics([metricKey]);
+    const references = count.get(metricKey) ?? 0;
+    if (references > 0) {
+      throw new ConflictException(
+        `指标 ${metricKey} 被 ${references} 条评测用例引用，不能删除；请先停用指标或调整用例`,
+      );
+    }
+  }
+
+  /**
+   * 统计每个指标被多少条评测用例引用。
+   *
+   * 指标可能与多个 Agent 的用例关联，这里按指标 key 跨 Agent 汇总。
+   *
+   * @param metricKeys 指标 key 列表
+   */
+  async countCasesByMetrics(
+    metricKeys: string[],
+  ): Promise<Map<string, number>> {
+    const wanted = new Set(metricKeys);
+    const counts = new Map<string, number>(metricKeys.map((key) => [key, 0]));
+    if (wanted.size === 0) return counts;
+    const cases = await this.cases.find();
+    for (const item of cases) {
+      for (const key of item.expectedMetrics ?? []) {
+        if (wanted.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }
+
+  /**
    * 新增一条用例；agentKey 必须对应已存在的定义。
    *
    * @param input 写入体
@@ -153,6 +194,56 @@ export class AgentEvaluationService {
       resourceType: AUDIT_RESOURCE.EvalCase,
     });
     return saved;
+  }
+
+  /**
+   * 按指标生成总量、分组、趋势三条评测用例，已存在同输入时跳过。
+   *
+   * @param metric 指标
+   * @param agentKey 目标 Agent key
+   * @param auditContext 审计上下文
+   */
+  async createMetricCases(
+    metric: Pick<MetricDefinitionEntity, 'key' | 'name'>,
+    agentKey: string,
+    auditContext?: AuditContext,
+  ): Promise<{
+    created: number;
+    items: AgentEvalCaseEntity[];
+    skipped: number;
+  }> {
+    const normalizedAgentKey = agentKey.trim();
+    if (!normalizedAgentKey) {
+      throw new BadRequestException('Agent key 不能为空');
+    }
+    const existing = await this.cases.find({
+      where: { agentKey: normalizedAgentKey },
+    });
+    const items: AgentEvalCaseEntity[] = [];
+    let skipped = 0;
+    for (const draft of buildMetricEvalCaseDrafts(metric)) {
+      const duplicated = existing.some(
+        (item) =>
+          item.input.trim() === draft.input &&
+          (item.expectedMetrics ?? []).includes(metric.key),
+      );
+      if (duplicated) {
+        skipped += 1;
+        continue;
+      }
+      const saved = await this.createCase(
+        {
+          agentKey: normalizedAgentKey,
+          enabled: true,
+          expected: draft.expected,
+          input: draft.input,
+          tags: draft.tags,
+        },
+        auditContext,
+      );
+      items.push(saved);
+    }
+    return { created: items.length, items, skipped };
   }
 
   /**
@@ -312,4 +403,33 @@ function evalCaseSnapshot(row: AgentEvalCaseEntity): Record<string, unknown> {
     input: row.input,
     tags: row.tags ?? [],
   };
+}
+
+/**
+ * 指标接入后的评测模板：总量、分组、趋势各一条。
+ *
+ * 只校验指标选择是否正确，不把某一次回答的数值当标准答案。
+ *
+ * @param metric 指标
+ */
+export function buildMetricEvalCaseDrafts(
+  metric: Pick<MetricDefinitionEntity, 'key' | 'name'>,
+): AgentMetricEvalCaseDraft[] {
+  return [
+    {
+      expected: [metric.key],
+      input: `本月${metric.name}是多少`,
+      tags: ['指标接入', metric.key],
+    },
+    {
+      expected: [metric.key],
+      input: `按部门看${metric.name}`,
+      tags: ['指标接入', '分组', metric.key],
+    },
+    {
+      expected: [metric.key],
+      input: `近 7 天${metric.name}趋势`,
+      tags: ['指标接入', '趋势', metric.key],
+    },
+  ];
 }

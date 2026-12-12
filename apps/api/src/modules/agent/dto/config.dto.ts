@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
@@ -357,6 +357,18 @@ export class UpsertMetricDto {
   @IsString()
   unit?: string;
 }
+
+/** 按指标生成评测用例 */
+export class GenerateMetricEvalCasesDto {
+  /** 目标 Agent key，用例会挂在该 key 下 */
+  @ApiProperty()
+  @IsString()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  agentKey!: string;
+}
+
+/** 更新指标：字段全部可选，服务端按 id 合并旧值 */
+export class UpdateMetricDto extends PartialType(UpsertMetricDto) {}
 
 /** 更新模型 */
 export class UpdateAgentModelDto {
