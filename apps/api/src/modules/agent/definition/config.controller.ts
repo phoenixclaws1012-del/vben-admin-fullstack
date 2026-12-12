@@ -86,7 +86,6 @@ export class AgentConfigController {
       {
         ...body,
         dimensions: body.dimensions ?? [],
-        scopeTag: body.scopeTag ?? 'user',
         status: body.status ?? 1,
         synonyms: body.synonyms ?? [],
         unit: body.unit ?? '',

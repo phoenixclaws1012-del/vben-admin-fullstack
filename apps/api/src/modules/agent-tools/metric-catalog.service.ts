@@ -171,7 +171,6 @@ function metricSnapshot(row: MetricDefinitionEntity): Record<string, unknown> {
     expression: row.expression,
     key: row.key,
     name: row.name,
-    scopeTag: row.scopeTag,
     sourceTable: row.sourceTable,
     status: row.status,
     synonyms: row.synonyms ?? [],

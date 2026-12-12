@@ -35,7 +35,6 @@ function metric(): MetricDefinitionEntity {
     id: 'm1',
     key: 'new_users',
     name: '新增用户数',
-    scopeTag: 'user',
     sourceTable: 'sys_user',
     status: 1,
     synonyms: [],

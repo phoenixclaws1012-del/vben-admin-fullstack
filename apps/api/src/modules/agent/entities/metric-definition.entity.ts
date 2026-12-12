@@ -39,11 +39,7 @@ export class MetricDefinitionEntity {
   @Column({ type: 'varchar', length: 64 })
   name!: string;
 
-  /** 数据范围注入方式：user / log / none */
-  @Column({ default: 'none', name: 'scope_tag', type: 'varchar', length: 16 })
-  scopeTag!: 'log' | 'none' | 'user';
-
-  /** 取数表，只允许业务只读视图/表 */
+  /** 取数表，只允许业务只读视图/表；数据范围由表级策略决定，不在指标上配置 */
   @Column({ name: 'source_table', type: 'varchar', length: 64 })
   sourceTable!: string;
 

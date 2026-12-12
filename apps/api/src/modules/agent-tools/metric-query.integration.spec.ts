@@ -24,7 +24,6 @@ function metric(
     expression: 'COUNT(*)',
     key: 'metric',
     name: '指标',
-    scopeTag: 'none',
     sourceTable: 'sys_user',
     timeField: 'create_time',
     ...overrides,
@@ -73,12 +72,11 @@ describe('指标 SQL 本地库真实执行', () => {
     const { built, rows } = await runPreview({
       expression: 'COUNT(*) FILTER (WHERE status = 0)',
       key: 'failed_logins',
-      scopeTag: 'log',
       sourceTable: 'sys_login_log',
       timeField: 'login_time',
     });
 
-    // u 子查询只投影 id/username/dept_id，不带 sys_user.status
+    // u 子查询只投影 id/dept_id，不带 sys_user.status
     expect(built.sql).not.toContain('u.status');
     expect(built.sql).not.toContain('"sys_user" u');
     expect(rows.length).toBeGreaterThan(0);
@@ -86,12 +84,27 @@ describe('指标 SQL 本地库真实执行', () => {
     expect(Number.isFinite(value)).toBe(true);
   });
 
+  it('全局口径不因主体被删除而丢行：与表内总行数一致', async () => {
+    if (!dbAvailable) return;
+
+    const { rows } = await runPreview({
+      key: 'logins',
+      sourceTable: 'sys_login_log',
+      timeField: 'login_time',
+    });
+    const raw = await pool.query(
+      `SELECT COUNT(*)::int AS total FROM "sys_login_log"`,
+    );
+
+    // LEFT JOIN 下每条日志仍保留一行；历史上按 username INNER JOIN 会漏掉孤儿行
+    expect(Number(rows[0].value)).toBe(Number(raw.rows[0].total));
+  });
+
   it('logins（log）与 new_users（user）回归真实执行均返回数值', async () => {
     if (!dbAvailable) return;
 
     const logins = await runPreview({
       key: 'logins',
-      scopeTag: 'log',
       sourceTable: 'sys_login_log',
       timeField: 'login_time',
     });
@@ -99,7 +112,6 @@ describe('指标 SQL 本地库真实执行', () => {
 
     const newUsers = await runPreview({
       key: 'new_users',
-      scopeTag: 'user',
       sourceTable: 'sys_user',
       timeField: 'create_time',
     });
@@ -112,7 +124,6 @@ describe('指标 SQL 本地库真实执行', () => {
     const { rows } = await runPreview(
       {
         key: 'new_users',
-        scopeTag: 'user',
         sourceTable: 'sys_user',
         timeField: 'create_time',
       },
@@ -134,7 +145,6 @@ describe('指标 SQL 本地库真实执行', () => {
       {
         expression: 'COUNT(*) FILTER (WHERE status = 0)',
         key: 'failed_logins',
-        scopeTag: 'log',
         sourceTable: 'sys_login_log',
         timeField: 'login_time',
       },

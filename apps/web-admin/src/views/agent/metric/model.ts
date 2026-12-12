@@ -10,7 +10,6 @@ export interface MetricFormValues {
   expression: string;
   key: string;
   name: string;
-  scopeTag: AgentApi.Metric['scopeTag'];
   sourceTable: string;
   synonyms?: string;
   timeField: string;
@@ -86,7 +85,6 @@ export function buildMetricPayload(
     expression: values.expression.trim(),
     key: values.key.trim(),
     name: values.name.trim(),
-    scopeTag: values.scopeTag,
     sourceTable: values.sourceTable.trim(),
     synonyms: splitList(values.synonyms ?? ''),
     timeField: values.timeField.trim(),
@@ -107,7 +105,6 @@ export function buildMetricFormValues(
     expression: metric.expression,
     key: metric.key,
     name: metric.name,
-    scopeTag: metric.scopeTag,
     sourceTable: metric.sourceTable,
     synonyms: metric.synonyms.join(','),
     timeField: metric.timeField,
@@ -124,7 +121,6 @@ export function buildCreateMetricValues(): MetricFormValues {
     expression: 'COUNT(*)',
     key: '',
     name: '',
-    scopeTag: 'user',
     sourceTable: 'sys_user',
     synonyms: '',
     timeField: 'create_time',

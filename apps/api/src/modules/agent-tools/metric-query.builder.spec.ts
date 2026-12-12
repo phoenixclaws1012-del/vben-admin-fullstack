@@ -3,28 +3,36 @@ import type { MetricDefinitionEntity } from '../agent/entities/metric-definition
 import { buildMetricSql } from './metric-query.builder';
 
 /** 只填组 SQL 会用到的字段 */
-function metric(): MetricDefinitionEntity {
+function metric(
+  overrides: Partial<MetricDefinitionEntity> = {},
+): MetricDefinitionEntity {
   return {
     dimensions: ['dept_id'],
     expression: 'COUNT(*)',
     key: 'new_users',
     name: '新增用户数',
-    scopeTag: 'user',
     sourceTable: 'sys_user',
     timeField: 'create_time',
+    ...overrides,
   } as MetricDefinitionEntity;
 }
 
-describe('指标 SQL 组装', () => {
+const allScope = { all: true, deptIds: [], selfOnly: false, userId: 'u1' };
+
+const common = {
+  from: '2026-12-01',
+  limit: 100,
+  scope: allScope,
+  timeZone: 'Asia/Shanghai',
+  to: '2026-12-31',
+};
+
+describe('指标 SQL 组装：用户表自带归属列', () => {
   it('部门维度翻译为部门名，按投影位置分组，避免聚合列出现在 GROUP BY', () => {
     const { sql } = buildMetricSql({
+      ...common,
       dimension: 'dept_id',
-      from: '2026-12-01',
-      limit: 100,
       metric: metric(),
-      scope: { all: true, deptIds: [], selfOnly: false, userId: '' },
-      timeZone: 'Asia/Shanghai',
-      to: '2026-12-31',
     });
     expect(sql).toContain(
       `, (SELECT COALESCE(d."name", '未分配') FROM "sys_dept" d WHERE d."id"::text = t."dept_id") AS dimension`,
@@ -32,48 +40,124 @@ describe('指标 SQL 组装', () => {
     expect(sql).toContain('GROUP BY 2');
     expect(sql).not.toContain('GROUP BY 1');
     expect(sql).not.toContain('t."dept_id" AS dimension');
+    // 自带归属列的表不需要关联用户表
+    expect(sql).not.toContain('LEFT JOIN');
+  });
+
+  it('本人范围过滤主键，部门范围过滤部门数组', () => {
+    const self = buildMetricSql({
+      ...common,
+      metric: metric(),
+      scope: { all: false, deptIds: [], selfOnly: true, userId: 'u9' },
+    });
+    expect(self.sql).toContain('t."id" = $4::uuid');
+    expect(self.params).toEqual([
+      '2026-12-01',
+      '2026-12-31',
+      'Asia/Shanghai',
+      'u9',
+    ]);
+
+    const dept = buildMetricSql({
+      ...common,
+      metric: metric(),
+      scope: {
+        all: false,
+        deptIds: ['d1', 'd2'],
+        selfOnly: false,
+        userId: 'u9',
+      },
+    });
+    expect(dept.sql).toContain('t."dept_id" = ANY($4::text[])');
+    expect(dept.params[3]).toEqual(['d1', 'd2']);
   });
 });
 
-describe('log 分支维度列解析', () => {
+describe('指标 SQL 组装：按不可变主键关联用户表', () => {
   function logMetric(): MetricDefinitionEntity {
-    return {
+    return metric({
       dimensions: ['dept_id', 'username'],
-      expression: 'COUNT(*)',
       key: 'logins',
       name: '登录次数',
-      scopeTag: 'log',
       sourceTable: 'sys_login_log',
       timeField: 'login_time',
-    } as MetricDefinitionEntity;
+    });
   }
 
-  const common = {
-    from: '2026-12-01',
-    limit: 100,
-    metric: logMetric(),
-    scope: { all: true, deptIds: [], selfOnly: false, userId: '' },
-    timeZone: 'Asia/Shanghai',
-    to: '2026-12-31',
-  };
-
-  it('dept_id 关联部门表输出部门名，sys_user 子查询仍只投影三列', () => {
-    const { sql } = buildMetricSql({ ...common, dimension: 'dept_id' });
+  it('关联键是 user_id，用户名不参与关联', () => {
+    const { sql } = buildMetricSql({ ...common, metric: logMetric() });
     expect(sql).toContain(
-      'JOIN (SELECT "id", "username", "dept_id" FROM "sys_user") u ON u."username" = t."username"',
+      'LEFT JOIN (SELECT "id", "dept_id" FROM "sys_user") u ON u."id" = t."user_id"',
     );
-    expect(sql).toContain(
-      `, (SELECT COALESCE(d."name", '未分配') FROM "sys_dept" d WHERE d."id"::text = u."dept_id") AS dimension`,
-    );
-    // 子查询不得带回 sys_user.status，也不整行 JOIN sys_dept，避免 42702 列名歧义
+    expect(sql).not.toContain('u."username" = t."username"');
+    // 子查询不得带回 sys_user.status，避免 42702 列名歧义
     expect(sql).not.toContain('u."status"');
     expect(sql).not.toContain('LEFT JOIN "sys_dept"');
   });
 
-  it('username 解析到取数表 t."username"，不走用户表别名', () => {
-    const { sql } = buildMetricSql({ ...common, dimension: 'username' });
-    expect(sql).toContain(', t."username" AS dimension');
-    expect(sql).not.toContain('u."username" AS dimension');
-    expect(sql).not.toContain('LEFT JOIN "sys_dept"');
+  it('部门维度取关联后的 u."dept_id"，用户名维度取事件发生时的 t."username"', () => {
+    const byDept = buildMetricSql({
+      ...common,
+      dimension: 'dept_id',
+      metric: logMetric(),
+    });
+    expect(byDept.sql).toContain(
+      `, (SELECT COALESCE(d."name", '未分配') FROM "sys_dept" d WHERE d."id"::text = u."dept_id") AS dimension`,
+    );
+
+    const byUser = buildMetricSql({
+      ...common,
+      dimension: 'username',
+      metric: logMetric(),
+    });
+    expect(byUser.sql).toContain(', t."username" AS dimension');
+    expect(byUser.sql).not.toContain('u."username" AS dimension');
+  });
+
+  it('全局口径仍走 LEFT JOIN：主体被删除的历史记录不因关联丢失', () => {
+    const { sql } = buildMetricSql({ ...common, metric: logMetric() });
+    expect(sql).toContain('LEFT JOIN');
+    expect(sql).toContain('AND TRUE');
+  });
+
+  it('本人 / 部门范围都落在关联出来的用户行上', () => {
+    const self = buildMetricSql({
+      ...common,
+      metric: logMetric(),
+      scope: { all: false, deptIds: [], selfOnly: true, userId: 'u9' },
+    });
+    expect(self.sql).toContain('u."id" = $4::uuid');
+
+    const dept = buildMetricSql({
+      ...common,
+      metric: logMetric(),
+      scope: { all: false, deptIds: ['d1'], selfOnly: false, userId: 'u9' },
+    });
+    expect(dept.sql).toContain('u."dept_id" = ANY($4::text[])');
+  });
+
+  it('任务表 operator_id 为文本，按文本比较；用户名维度落到操作人姓名', () => {
+    const transfer = metric({
+      dimensions: ['dept_id', 'username'],
+      key: 'transfers',
+      name: '导出任务数',
+      sourceTable: 'sys_transfer_task',
+      timeField: 'create_time',
+    });
+    const { sql } = buildMetricSql({
+      ...common,
+      dimension: 'username',
+      metric: transfer,
+    });
+    expect(sql).toContain('u."id"::text = t."operator_id"');
+    expect(sql).toContain(', t."operator_name" AS dimension');
+  });
+});
+
+describe('指标 SQL 组装：维度白名单', () => {
+  it('未登记的维度直接拒绝，并列出该表可用维度', () => {
+    expect(() =>
+      buildMetricSql({ ...common, dimension: 'role', metric: metric() }),
+    ).toThrow(/未知维度：role，sys_user 当前仅支持 dept_id \/ username/);
   });
 });

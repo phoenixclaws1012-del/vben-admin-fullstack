@@ -3,7 +3,6 @@ import { Transform } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
-  IsIn,
   IsInt,
   IsNumber,
   IsObject,
@@ -214,12 +213,6 @@ export class UpsertMetricDto {
   @ApiProperty()
   @IsString()
   name!: string;
-
-  /** 数据范围注入方式 */
-  @ApiPropertyOptional({ enum: ['user', 'log', 'none'] })
-  @IsIn(['user', 'log', 'none'])
-  @IsOptional()
-  scopeTag?: 'log' | 'none' | 'user';
 
   /** 取数表 */
   @ApiProperty()

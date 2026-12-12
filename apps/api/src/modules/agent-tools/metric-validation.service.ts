@@ -1,4 +1,5 @@
 import type { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
+import type { TableScopePolicy } from './data-scope-policy';
 
 import {
   Injectable,
@@ -6,6 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 
+import { policyFor } from './data-scope-policy';
 import { resolveDimensionColumn } from './data-scope-sql';
 import {
   assertSafeColumn,
@@ -61,34 +63,35 @@ export class MetricValidationService {
       issues,
     );
     this.collect(
-      () => assertSafeTable(input.sourceTable ?? ''),
-      'sourceTable',
-      issues,
-    );
-    this.collect(
       () => assertSafeColumn(input.timeField ?? ''),
       'timeField',
       issues,
     );
 
-    const tag = input.scopeTag ?? 'none';
-    const resolvedDimensions = this.resolveDimensions(
-      input.dimensions ?? [],
-      tag,
-      issues,
-    );
+    // 表级策略：白名单通过后再取策略，未登记的表直接拒绝，不兜底成不过滤
+    const sourceTable = input.sourceTable ?? '';
+    let policy: null | TableScopePolicy = null;
+    try {
+      assertSafeTable(sourceTable);
+      policy = policyFor(sourceTable);
+    } catch (error) {
+      issues.push({ field: 'sourceTable', message: messageOf(error) });
+    }
+    const resolvedDimensions = policy
+      ? this.resolveDimensions(input.dimensions ?? [], policy, issues)
+      : [];
 
     // 库内元数据：表是否存在、各列是否真实存在（限定当前 schema）
     let tableColumns = new Set<string>();
     let userColumns = new Set<string>();
     try {
-      if (input.sourceTable) {
-        tableColumns = await this.loadColumns(input.sourceTable);
-        const tableExists = await this.tableExists(input.sourceTable);
+      if (policy) {
+        tableColumns = await this.loadColumns(sourceTable);
+        const tableExists = await this.tableExists(sourceTable);
         if (!tableExists) {
           issues.push({
             field: 'sourceTable',
-            message: `取数表不存在：${input.sourceTable}`,
+            message: `取数表不存在：${sourceTable}`,
           });
         }
       }
@@ -156,13 +159,13 @@ export class MetricValidationService {
   /** 解析每个维度对应的表别名与列名；未知维度记入问题列表 */
   private resolveDimensions(
     dimensions: string[],
-    tag: 'log' | 'none' | 'user',
+    policy: TableScopePolicy,
     issues: MetricValidationIssue[],
   ): ResolvedDimension[] {
     const resolved: ResolvedDimension[] = [];
     for (const dimension of dimensions) {
       try {
-        const column = resolveDimensionColumn(dimension, tag);
+        const column = resolveDimensionColumn(policy, dimension);
         const match = /^([tu])\."([a-z0-9_]+)"$/.exec(column);
         if (!match) throw new Error(`非法的维度列：${column}`);
         resolved.push({

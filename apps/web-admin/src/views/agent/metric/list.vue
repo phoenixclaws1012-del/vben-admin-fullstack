@@ -26,7 +26,7 @@ import {
   DIMENSIONS_HELP,
   EXPRESSION_HELP,
   metricExportColumns,
-  SCOPE_TAG_LABELS,
+  SCOPE_FIXED_HELP,
   useMetricColumns,
   useMetricFilterSchema,
 } from './data';
@@ -259,9 +259,7 @@ function onExport() {
       <div class="space-y-2 text-sm">
         <p>{{ deleteSummary }}</p>
         <p class="text-muted-foreground">
-          取数表：{{ deleteTarget?.sourceTable }}；数据范围：{{
-            SCOPE_TAG_LABELS[deleteTarget?.scopeTag ?? 'none']
-          }}
+          取数表：{{ deleteTarget?.sourceTable }}。{{ SCOPE_FIXED_HELP }}
         </p>
       </div>
     </DeleteModal>

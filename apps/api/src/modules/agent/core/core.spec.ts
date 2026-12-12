@@ -1,5 +1,6 @@
 import type { MetricDefinitionEntity } from '../entities/metric-definition.entity';
 
+import { policyFor } from '../../agent-tools/data-scope-policy';
 import { buildScopeFragment } from '../../agent-tools/data-scope-sql';
 import { buildMetricSql } from '../../agent-tools/metric-query.builder';
 import {
@@ -75,7 +76,7 @@ describe('sql 守卫', () => {
 describe('数据范围 SQL', () => {
   it('无部门权限时拼 FALSE', () => {
     const fragment = buildScopeFragment(
-      'user',
+      policyFor('sys_user'),
       { all: false, deptIds: [], selfOnly: false, userId: 'u1' },
       1,
     );
@@ -84,7 +85,7 @@ describe('数据范围 SQL', () => {
 
   it('按部门拼接数组参数', () => {
     const fragment = buildScopeFragment(
-      'log',
+      policyFor('sys_login_log'),
       { all: false, deptIds: ['d1'], selfOnly: false, userId: 'u1' },
       2,
     );
@@ -97,7 +98,6 @@ describe('指标 SQL 组装', () => {
   const metric = {
     expression: 'COUNT(*)',
     key: 'new_users',
-    scopeTag: 'user',
     sourceTable: 'sys_user',
     timeField: 'create_time',
   } as MetricDefinitionEntity;

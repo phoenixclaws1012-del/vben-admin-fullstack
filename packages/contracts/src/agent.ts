@@ -302,8 +302,6 @@ export interface MetricDefinition {
   timeField: string;
   /** 单位，如 人 / 次 / 元 */
   unit: string;
-  /** 数据范围注入方式：user / log / none */
-  scopeTag: 'log' | 'none' | 'user';
   /** 状态：1 启用、0 停用 */
   status: number;
 }

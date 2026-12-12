@@ -17,7 +17,6 @@ function draft(
     expression: 'COUNT(*)',
     key: 'new_users',
     name: '新增用户数',
-    scopeTag: 'user',
     sourceTable: 'sys_user',
     timeField: 'create_time',
     ...overrides,
@@ -185,7 +184,6 @@ describe('log 分支维度校验：按解析后的表分别比对元数据', () 
   function logDraft(overrides: Record<string, unknown> = {}) {
     return draft({
       dimensions: ['username', 'dept_id'],
-      scopeTag: 'log',
       sourceTable: 'sys_login_log',
       timeField: 'login_time',
       ...overrides,

@@ -18,7 +18,6 @@ function metric(overrides: Partial<AgentApi.Metric> = {}): AgentApi.Metric {
     id: 'm-1',
     key: 'new_users',
     name: '新增用户',
-    scopeTag: 'user',
     sourceTable: 'sys_user',
     status: 1,
     synonyms: ['新用户'],
@@ -53,7 +52,6 @@ describe('buildMetricPayload', () => {
       expression: ' SUM(amount) ',
       key: 'gmv',
       name: ' 成交额 ',
-      scopeTag: 'log',
       sourceTable: ' sys_log ',
       synonyms: '成交额,交易额',
       timeField: ' create_time ',
@@ -84,7 +82,6 @@ describe('buildMetricFormValues', () => {
   it('新增默认值带可用模板', () => {
     expect(buildCreateMetricValues()).toMatchObject({
       expression: 'COUNT(*)',
-      scopeTag: 'user',
       sourceTable: 'sys_user',
     });
   });

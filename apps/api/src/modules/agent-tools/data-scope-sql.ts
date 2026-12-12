@@ -1,4 +1,5 @@
 import type { ResolvedDataScope } from '../data-scope/data-scope.service';
+import type { TableScopePolicy } from './data-scope-policy';
 
 /** 数据范围片段 */
 export interface ScopeFragment {
@@ -9,59 +10,97 @@ export interface ScopeFragment {
 }
 
 /**
- * 按指标声明的 scope_tag 生成 SQL 层的数据范围条件。
+ * 按表策略生成 SQL 层的数据范围条件。
  *
- * - `user`：直接过滤业务表的 `dept_id` / `id`；
- * - `log`：日志表按 `username` 关联 `sys_user` 后再过滤部门；
- * - `none`：全局配置类数据，不加条件。
+ * 条件是拼在 SQL 里的，模型既看不到也删不掉；`none` 这种「不注入」的口子
+ * 不再存在——没登记策略的表在 `policyFor` 就会被拒绝。
  *
- * 条件是拼在 SQL 里的，模型既看不到也删不掉。
- *
- * @param tag 指标声明的范围类型
+ * @param policy 取数表策略
  * @param scope 已解析的数据范围
  * @param startIndex 起始占位符序号，从 1 开始
  */
 export function buildScopeFragment(
-  tag: 'log' | 'none' | 'user',
+  policy: TableScopePolicy,
   scope: ResolvedDataScope,
   startIndex: number,
 ): ScopeFragment {
-  if (tag === 'none' || scope.all) return { params: [], sql: 'TRUE' };
-  if (tag === 'user') {
-    if (scope.selfOnly) {
-      return { params: [scope.userId], sql: `t."id" = $${startIndex}::uuid` };
-    }
-    if (scope.deptIds.length === 0) return { params: [], sql: 'FALSE' };
-    return {
-      params: [scope.deptIds],
-      sql: `t."dept_id" = ANY($${startIndex}::text[])`,
-    };
+  if (scope.all) return { params: [], sql: 'TRUE' };
+  if (policy.kind === 'owned') {
+    return scopedFragment(
+      policy.idColumn,
+      policy.deptColumn,
+      scope,
+      startIndex,
+    );
   }
+  // 日志 / 任务表没有 dept_id，部门与本人范围都落在关联出来的用户行上
+  return scopedFragment('u."id"', 'u."dept_id"', scope, startIndex);
+}
+
+/**
+ * 关联用户表的片段；表自带归属列时不需要关联。
+ *
+ * 用 LEFT JOIN 而不是 INNER JOIN：主体已删除的历史记录仍应计入全局口径，
+ * 只有按部门 / 本人过滤时才被自然排除，避免总数因为删用户而变小。
+ *
+ * @param policy 取数表策略
+ */
+export function buildUserJoin(policy: TableScopePolicy): string {
+  if (policy.kind === 'owned') return '';
+  const on =
+    policy.subjectType === 'uuid'
+      ? `u."id" = ${policy.subjectColumn}`
+      : `u."id"::text = ${policy.subjectColumn}`;
+  // 子查询只投影 id、dept_id：避免带出 sys_user.status 等与取数表同名的列，
+  // 导致表达式里未限定的 `status` 出现 42702 列名歧义。
+  return `LEFT JOIN (SELECT "id", "dept_id" FROM "sys_user") u ON ${on}`;
+}
+
+/**
+ * 维度列的解析：逻辑维度名 → 投影表达式。
+ *
+ * @param policy 取数表策略
+ * @param dimension 逻辑维度名
+ */
+export function resolveDimensionColumn(
+  policy: TableScopePolicy,
+  dimension: string,
+): string {
+  const column = policy.dimensions[dimension];
+  if (!column) {
+    const supported = Object.keys(policy.dimensions).join(' / ');
+    throw new Error(
+      `未知维度：${dimension}，${policy.table} 当前仅支持 ${supported}`,
+    );
+  }
+  return column;
+}
+
+/**
+ * 部门列：`dept_id` 维度翻译成部门名时使用。
+ *
+ * @param policy 取数表策略
+ */
+export function resolveDeptColumn(policy: TableScopePolicy): string {
+  return policy.kind === 'owned' ? policy.deptColumn : 'u."dept_id"';
+}
+
+/** 本人 / 部门两种范围共用同一段拼装逻辑 */
+function scopedFragment(
+  identityColumn: string,
+  deptColumn: string,
+  scope: ResolvedDataScope,
+  startIndex: number,
+): ScopeFragment {
   if (scope.selfOnly) {
-    return { params: [scope.userId], sql: `u."id" = $${startIndex}::uuid` };
+    return {
+      params: [scope.userId],
+      sql: `${identityColumn} = $${startIndex}::uuid`,
+    };
   }
   if (scope.deptIds.length === 0) return { params: [], sql: 'FALSE' };
   return {
     params: [scope.deptIds],
-    sql: `u."dept_id" = ANY($${startIndex}::text[])`,
+    sql: `${deptColumn} = ANY($${startIndex}::text[])`,
   };
-}
-
-/**
- * 维度列的解析：日志表在关联后的用户表上取部门。
- *
- * @param dimension 逻辑维度名
- * @param tag 指标范围类型
- */
-export function resolveDimensionColumn(
-  dimension: string,
-  tag: 'log' | 'none' | 'user',
-): string {
-  if (tag === 'log') {
-    if (dimension === 'dept_id') return 'u."dept_id"';
-    if (dimension === 'username') return 't."username"';
-  }
-  if (dimension === 'dept_id') return 't."dept_id"';
-  if (dimension === 'username') return 't."username"';
-  throw new Error(`未知维度：${dimension}，当前仅支持 dept_id / username`);
 }

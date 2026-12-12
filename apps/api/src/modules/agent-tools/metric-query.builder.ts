@@ -1,7 +1,13 @@
 import type { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
 import type { ResolvedDataScope } from '../data-scope/data-scope.service';
 
-import { buildScopeFragment, resolveDimensionColumn } from './data-scope-sql';
+import { policyFor } from './data-scope-policy';
+import {
+  buildScopeFragment,
+  buildUserJoin,
+  resolveDeptColumn,
+  resolveDimensionColumn,
+} from './data-scope-sql';
 import {
   assertSafeColumn,
   assertSafeExpression,
@@ -38,7 +44,8 @@ export interface MetricSql {
  * 组装指标查询 SQL。
  *
  * 时间按「用户时区下的自然日」过滤，最后统一包一层 LIMIT，
- * 保证即使聚合写错也不会把全表拉回来。
+ * 保证即使聚合写错也不会把全表拉回来。数据范围由取数表的策略决定，
+ * 指标配置里不再有可选项。
  *
  * @param input 查询条件
  */
@@ -48,34 +55,26 @@ export function buildMetricSql(input: MetricSqlInput): MetricSql {
   assertSafeExpression(metric.expression);
   assertSafeColumn(metric.timeField);
 
-  const tag = metric.scopeTag;
+  const policy = policyFor(metric.sourceTable);
   const params: unknown[] = [input.from, input.to, input.timeZone];
-  const scope = buildScopeFragment(tag, input.scope, params.length + 1);
+  const scope = buildScopeFragment(policy, input.scope, params.length + 1);
   params.push(...scope.params);
 
-  // log 分支关联 sys_user 只取数据范围/维度用到的 id、username、dept_id；
-  // 用子查询只投影这三列，避免 u 带出 sys_user.status 等与取数表 t 同名的列，
-  // 导致表达式里未限定的 `status` 出现 42702 列名歧义。
-  const join =
-    tag === 'log'
-      ? 'JOIN (SELECT "id", "username", "dept_id" FROM "sys_user") u ON u."username" = t."username"'
-      : '';
-
-  // 部门维度需要把 dept_id 翻译成可读部门名：用相关标量子查询取部门名，
-  // 不整行 JOIN sys_dept（该表也有 status 列，JOIN 会与取数表的 status 歧义）。
-  // 部门被删除/未分配时 COALESCE 成「未分配」，而不是透出 UUID 或空串。
-  const dimensionIsDept = input.dimension === 'dept_id';
-  const deptColumn = tag === 'log' ? 'u."dept_id"' : 't."dept_id"';
+  const join = buildUserJoin(policy);
 
   const timeFilter = `(t."${metric.timeField}" AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date`;
 
   let dimensionSelect = '';
   let groupBy = '';
   if (input.dimension) {
-    if (dimensionIsDept) {
+    const column = resolveDimensionColumn(policy, input.dimension);
+    if (input.dimension === 'dept_id') {
+      // 部门维度需要把 dept_id 翻译成可读部门名：用相关标量子查询取部门名，
+      // 不整行 JOIN sys_dept（该表也有 status 列，JOIN 会与取数表的 status 歧义）。
+      // 部门被删除 / 未分配时 COALESCE 成「未分配」，而不是透出 UUID 或空串。
+      const deptColumn = resolveDeptColumn(policy);
       dimensionSelect = `, (SELECT COALESCE(d."name", '未分配') FROM "sys_dept" d WHERE d."id"::text = ${deptColumn}) AS dimension`;
     } else {
-      const column = resolveDimensionColumn(input.dimension, tag);
       dimensionSelect = `, ${column} AS dimension`;
     }
     groupBy = 'GROUP BY 2';
