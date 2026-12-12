@@ -25,7 +25,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Agent 控制器所在目录 */
 const CONTROLLER_DIRS = [
-  'apps/api/src/modules/agent-core',
+  'apps/api/src/modules/agent',
   'apps/api/src/modules/agent-tools',
   'apps/api/src/modules/knowledge',
   'apps/api/src/modules/audit',

@@ -46,6 +46,7 @@ for (const file of walk(moduleDir)) {
     if (!markerPattern.test(line)) return;
     total += 1;
     let scope = null;
+    // 向上：装饰器写在路由上方的常规写法
     for (let i = index - 1; i >= Math.max(0, index - 15); i -= 1) {
       if (scopePattern.test(lines[i])) {
         scope = lines[i].includes('GlobalList') ? 'global' : 'user';
@@ -54,17 +55,34 @@ for (const file of walk(moduleDir)) {
       // 遇到上一个路由声明说明已经到了别的接口，停止回溯
       if (/@(?:Get|Post|Put|Patch|Delete)\(/.test(lines[i])) break;
     }
+    // 向下：装饰器可以写在路由下方，遇到方法签名或下一条路由即停止
+    if (!scope) {
+      for (let i = index + 1; i < Math.min(lines.length, index + 10); i += 1) {
+        if (scopePattern.test(lines[i])) {
+          scope = lines[i].includes('GlobalList') ? 'global' : 'user';
+          break;
+        }
+        if (
+          /@(?:Get|Post|Put|Patch|Delete)\(/.test(lines[i]) ||
+          /^\s*(?:async\s+)?[A-Za-z_$][\w$]*\s*\(/.test(lines[i])
+        ) {
+          break;
+        }
+      }
+    }
     if (scope) {
       counts[scope] += 1;
     } else {
-      violations.push(`${path.relative(root, file)}:${index + 1} ${line.trim()}`);
+      violations.push(
+        `${path.relative(root, file)}:${index + 1} ${line.trim()}`,
+      );
     }
   });
 }
 
 if (violations.length > 0) {
   console.error(`列表接口未标注数据范围（${violations.length}/${total}）：`);
-  for (const item of violations) console.error('  - ' + item);
+  for (const item of violations) console.error(`  - ${item}`);
   console.error('请补充 @ScopedList() 或 @GlobalList()。');
   process.exit(1);
 }
