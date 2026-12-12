@@ -8,11 +8,21 @@ import type { AgentApi } from './types';
 import { requestClient } from '#/api/request';
 
 /**
- * 指标：增删改查与只读试算。
+ * 指标：增删改查、只读试算、表元数据与评测生成。
  */
 /** 指标列表 */
 export function getMetricList() {
   return requestClient.get<AgentApi.Metric[]>('/agent/metric/list');
+}
+
+/** 已登记取数表及字段 */
+export function getMetricTables() {
+  return requestClient.get<AgentApi.MetricTable[]>('/agent/metric/tables');
+}
+
+/** 指标近 7 天取数次数 */
+export function getMetricUsage() {
+  return requestClient.get<AgentApi.MetricUsage>('/agent/metric/usage');
 }
 
 /** 新增指标 */
@@ -40,5 +50,13 @@ export function previewMetric(id: string, input: AgentMetricPreviewInput) {
   return requestClient.post<AgentMetricPreviewResult>(
     `/agent/metric/${id}/test`,
     input,
+  );
+}
+
+/** 按指标生成总量、分组、趋势三条评测用例 */
+export function generateMetricEvalCases(id: string, agentKey: string) {
+  return requestClient.post<AgentApi.MetricEvalCaseGenerateResult>(
+    `/agent/metric/${id}/eval-cases`,
+    { agentKey },
   );
 }

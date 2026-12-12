@@ -69,37 +69,53 @@ export const statusOptions = [
   { label: '停用', value: 0 },
 ];
 
-/** 列表列 */
+/** 列表列：默认业务视角，技术字段进详情抽屉 */
 export function useMetricColumns(): VxeTableGridColumns {
   return [
-    { field: 'key', minWidth: 120, title: 'Key' },
-    { field: 'name', minWidth: 120, title: '名称' },
+    {
+      field: 'name',
+      minWidth: 150,
+      slots: { default: 'name' },
+      title: '指标',
+    },
+    { field: 'key', minWidth: 110, title: 'Key' },
     {
       field: 'expression',
-      minWidth: 200,
-      slots: { default: 'expression', header: 'expressionHeader' },
-      title: '口径',
+      minWidth: 220,
+      slots: { default: 'summary' },
+      title: '业务口径',
     },
-    { field: 'sourceTable', minWidth: 130, title: '取数表' },
     {
       field: 'dimensions',
-      minWidth: 160,
-      slots: { default: 'dimensions', header: 'dimensionsHeader' },
+      minWidth: 140,
+      slots: { default: 'dimensions' },
       title: '维度',
     },
-    { field: 'unit', title: '单位', width: 80 },
+    { field: 'unit', title: '单位', width: 70 },
+    {
+      field: 'usage',
+      slots: { default: 'usage' },
+      title: '近 7 天',
+      width: 90,
+    },
+    {
+      field: 'evalCaseCount',
+      slots: { default: 'evalCases' },
+      title: '评测引用',
+      width: 90,
+    },
     {
       field: 'status',
       slots: { default: 'status' },
       title: '状态',
-      width: 100,
+      width: 90,
     },
     {
       field: 'action',
       fixed: 'right',
       slots: { default: 'action' },
       title: '操作',
-      width: 160,
+      width: 260,
     },
   ];
 }

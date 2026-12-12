@@ -8,6 +8,7 @@ import {
   buildMetricFormValues,
   buildMetricPayload,
   filterMetrics,
+  metricBusinessLabel,
   metricLabel,
   readIssues,
 } from '../model';
@@ -207,5 +208,35 @@ describe('buildDeleteSummary', () => {
     expect(buildDeleteSummary(null)).toBe('');
     expect(buildDeleteSummary(metric())).toContain('新增用户');
     expect(buildDeleteSummary(metric())).toContain('new_users');
+  });
+});
+
+describe('metricBusinessLabel', () => {
+  it('结构化口径输出业务摘要，不直接暴露 SQL 函数', () => {
+    expect(
+      metricBusinessLabel(
+        metric({
+          aggregation: 'count',
+          dimensions: [],
+          filters: [{ column: 'status', op: 'eq', value: 0 }],
+          measure: '*',
+        }),
+      ),
+    ).toBe('记录数；过滤条件：status = 0');
+
+    expect(
+      metricBusinessLabel(
+        metric({
+          aggregation: 'sum',
+          dimensions: [],
+          filters: [],
+          measure: 'amount',
+        }),
+      ),
+    ).toBe('求和（amount）');
+  });
+
+  it('自定义表达式只提示去技术映射查看', () => {
+    expect(metricBusinessLabel(metric())).toContain('自定义表达式');
   });
 });

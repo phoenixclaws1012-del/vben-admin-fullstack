@@ -56,6 +56,30 @@ export function metricLabel(metric: AgentApi.Metric): string {
   return filters.length > 0 ? `${base} WHERE ${filters.join(' AND ')}` : base;
 }
 
+/**
+ * 业务口径摘要：列表和详情默认展示这层，不直接暴露 SQL。
+ *
+ * @param metric 指标
+ */
+export function metricBusinessLabel(metric: AgentApi.Metric): string {
+  const aggregation = metric.aggregation ?? 'custom';
+  if (aggregation === 'custom') {
+    return '自定义表达式（技术映射里查看）';
+  }
+  const measure = metric.measure?.trim();
+  const labels: Record<string, string> = {
+    avg: '平均值',
+    count: measure && measure !== '*' ? `记录数（${measure}）` : '记录数',
+    count_distinct: `去重计数（${measure ?? '—'}）`,
+    max: `最大值（${measure ?? '—'}）`,
+    min: `最小值（${measure ?? '—'}）`,
+    sum: `求和（${measure ?? '—'}）`,
+  };
+  const base = labels[aggregation] ?? aggregation;
+  const filters = (metric.filters ?? []).map((filter) => formatFilter(filter));
+  return filters.length > 0 ? `${base}；过滤条件：${filters.join('，')}` : base;
+}
+
 /** 单条过滤条件转可读文本 */
 function formatFilter(filter: AgentApi.Metric['filters'][number]): string {
   if (filter.op === 'is_null') return `${filter.column} IS NULL`;
