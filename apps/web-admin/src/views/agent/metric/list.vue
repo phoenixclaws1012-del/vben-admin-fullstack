@@ -266,7 +266,7 @@ function onExport() {
           <div class="truncate font-medium">{{ row.name }}</div>
           <div
             v-if="row.synonyms?.length"
-            class="truncate text-xs text-muted-foreground"
+            class="line-clamp-2 text-xs leading-4 text-muted-foreground"
           >
             别名：{{ row.synonyms.join('、') }}
           </div>
