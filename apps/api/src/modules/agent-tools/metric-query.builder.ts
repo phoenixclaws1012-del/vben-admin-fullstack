@@ -1,7 +1,7 @@
 import type { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
 import type { ResolvedDataScope } from '../data-scope/data-scope.service';
 
-import { policyFor } from './data-scope-policy';
+import { policyFor, subjectColumnOf } from './data-scope-policy';
 import {
   buildScopeFragment,
   buildUserJoin,
@@ -77,11 +77,13 @@ export function buildMetricSql(input: MetricSqlInput): MetricSql {
     } else {
       dimensionSelect = `, ${column} AS dimension`;
     }
-    groupBy = 'GROUP BY 2';
+    // 投影顺序：1=value、2=__subjects、3=dimension；按维度位置分组，避免聚合列进 GROUP BY
+    groupBy = 'GROUP BY 3';
   }
 
   const inner = `
-    SELECT ${metric.expression} AS value${dimensionSelect}
+    SELECT ${metric.expression} AS value,
+           COUNT(DISTINCT ${subjectColumnOf(policy)})::int AS __subjects${dimensionSelect}
     FROM "${metric.sourceTable}" t
     ${join}
     WHERE ${timeFilter}

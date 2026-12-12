@@ -48,9 +48,12 @@ function createPreviewService() {
   const dataScope = { resolve: jest.fn(async () => resolvedScope) };
   const readonlyQuery = {
     query: jest.fn(),
-    queryWithColumns: jest.fn(async () => ({
-      columns: ['value', 'dimension'],
-      rows: [{ dimension: 'd1', value: 3 }],
+    queryWithColumns: jest.fn<
+      Promise<{ columns: string[]; rows: Record<string, unknown>[] }>,
+      []
+    >(async () => ({
+      columns: ['value', 'dimension', '__subjects'],
+      rows: [{ __subjects: 10, dimension: 'd1', value: 3 }],
     })),
   };
   const service = new MetricPreviewService(
@@ -138,6 +141,8 @@ describe('metricPreviewService 指标试算', () => {
     expect(result.columns).toEqual(['value', 'dimension']);
     expect(result.rows).toEqual([{ dimension: 'd1', value: 3 }]);
     expect(result.rowCount).toBe(1);
+    expect(result.suppressedCount).toBe(0);
+    expect(result.note).toBeUndefined();
 
     const calls = readonlyQuery.queryWithColumns.mock.calls as unknown[][];
     const [sql = '', params = [], timeoutMs] = calls[0] ?? [];
@@ -211,6 +216,67 @@ describe('metricPreviewService 指标试算', () => {
     const [sql = ''] = readonlyQuery.queryWithColumns.mock.calls[0];
     expect(sql).not.toContain('SELECT * FROM sys_user');
     expect(sql.trim().toLowerCase().startsWith('select')).toBe(true);
+  });
+
+  it('空窗口的单行 0 不按小样本隐藏', async () => {
+    const { repo, readonlyQuery, service } = createPreviewService();
+    repo.findOne.mockResolvedValue(metric());
+    readonlyQuery.queryWithColumns.mockResolvedValue({
+      columns: ['value', '__subjects'],
+      rows: [{ __subjects: 0, value: 0 }],
+    });
+
+    const result = await service.preview('m1', user, {
+      from: '2026-12-01',
+      to: '2026-12-07',
+    });
+
+    expect(result.rowCount).toBe(1);
+    expect(result.suppressedCount).toBe(0);
+    expect(result.rows).toEqual([{ value: 0 }]);
+  });
+
+  it('分组主体数不足 5 人时隐藏该行并给出说明', async () => {
+    const { repo, readonlyQuery, service } = createPreviewService();
+    repo.findOne.mockResolvedValue(metric());
+    readonlyQuery.queryWithColumns.mockResolvedValue({
+      columns: ['value', 'dimension', '__subjects'],
+      rows: [{ __subjects: 2, dimension: 'd1', value: 3 }],
+    });
+
+    const result = await service.preview('m1', user, {
+      dimension: 'dept_id',
+      from: '2026-12-01',
+      to: '2026-12-07',
+    });
+
+    expect(result.rows).toEqual([]);
+    expect(result.rowCount).toBe(0);
+    expect(result.suppressedCount).toBe(1);
+    expect(result.note).toContain('少于 5 人');
+  });
+
+  it('只隐藏一个分组时做互补抑制，避免用总量反推', async () => {
+    const { repo, readonlyQuery, service } = createPreviewService();
+    repo.findOne.mockResolvedValue(metric());
+    readonlyQuery.queryWithColumns.mockResolvedValue({
+      columns: ['value', 'dimension', '__subjects'],
+      rows: [
+        { __subjects: 2, dimension: 'd1', value: 1 },
+        { __subjects: 10, dimension: 'd2', value: 5 },
+        { __subjects: 20, dimension: 'd3', value: 9 },
+      ],
+    });
+
+    const result = await service.preview('m1', user, {
+      dimension: 'dept_id',
+      from: '2026-12-01',
+      to: '2026-12-07',
+    });
+
+    // d1 因样本不足隐藏，再补藏最小的可见分组 d2
+    expect(result.rows).toEqual([{ dimension: 'd3', value: 9 }]);
+    expect(result.suppressedCount).toBe(2);
   });
 
   describe('pg 错误码映射', () => {

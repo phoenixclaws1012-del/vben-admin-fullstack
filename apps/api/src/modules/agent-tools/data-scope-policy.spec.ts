@@ -47,6 +47,12 @@ describe('表级数据范围策略', () => {
     expect(policyFor('sys_log').kind).toBe('joined');
     expect(policyFor('sys_transfer_task').kind).toBe('joined');
   });
+
+  it('所有登记表都带披露阈值 5', () => {
+    for (const table of policyTables()) {
+      expect(policyFor(table).minCellSize).toBe(5);
+    }
+  });
 });
 
 describe('范围条件拼装', () => {
@@ -80,6 +86,17 @@ describe('范围条件拼装', () => {
       4,
     );
     expect(fragment.sql).toBe('FALSE');
+  });
+
+  it('每张表在本人 / 部门范围下都生成非空条件，不存在漏过滤', () => {
+    for (const table of policyTables()) {
+      const policy = policyFor(table);
+      for (const scope of [selfScope, deptScope]) {
+        const fragment = buildScopeFragment(policy, scope, 4);
+        expect(fragment.sql.length).toBeGreaterThan(0);
+        expect(fragment.sql).not.toBe('TRUE');
+      }
+    }
   });
 });
 

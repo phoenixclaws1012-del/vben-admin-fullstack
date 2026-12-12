@@ -7,6 +7,7 @@ import { Injectable } from '@nestjs/common';
 import { tool } from 'ai';
 import { z } from 'zod';
 
+import { policyFor } from '../data-scope-policy';
 import { MetricCatalogService } from '../metric-catalog.service';
 
 /**
@@ -25,11 +26,17 @@ export class DescribeMetricTool implements ToolImplementation {
       description,
       execute: async ({ key }) => {
         const metric = await this.catalog.findByKey(key);
+        const minCellSize = policyFor(metric.sourceTable).minCellSize;
         return {
           dimensions: metric.dimensions,
           expression: metric.expression,
           key: metric.key,
+          minCellSize,
           name: metric.name,
+          note:
+            minCellSize > 0
+              ? `按披露策略，涉及人数少于 ${minCellSize} 人的分组不返回`
+              : '该表未启用披露控制',
           timeField: metric.timeField,
           unit: metric.unit,
         };

@@ -13,6 +13,8 @@ export type TableScopePolicy =
       dimensions: Record<string, string>;
       /** 需要关联 sys_user 才能判定归属 */
       kind: 'joined';
+      /** 最小统计单元：不同主体数低于该值时隐藏，0 表示不做披露控制 */
+      minCellSize: number;
       /** 本表主体列，已带表别名 */
       subjectColumn: string;
       /** 与 sys_user.id 比较时的类型：uuid 直接比，text 需转换 */
@@ -29,6 +31,8 @@ export type TableScopePolicy =
       idColumn: string;
       /** 表自带归属列，直接过滤 */
       kind: 'owned';
+      /** 最小统计单元：不同主体数低于该值时隐藏，0 表示不做披露控制 */
+      minCellSize: number;
       /** 取数表 */
       table: string;
     };
@@ -39,11 +43,17 @@ export type TableScopePolicy =
  * 关联一律用不可变主键（user_id / operator_id），不用 username：
  * 用户名可以修改、可以被复用，按它关联会把历史记录从一个人挪到另一个人。
  * `username` 维度取事件发生时落库的值，属于事件事实，不做实时翻译。
+ *
+ * `minCellSize` 是披露控制阈值：分组内不同主体数少于该值时隐藏该分组，
+ * 并做互补抑制，避免用总量相减反推出被隐藏的值。内部工具默认按人级数据取 5。
  */
+const PERSON_LEVEL_MIN_CELL = 5;
+
 const POLICIES: Record<string, TableScopePolicy> = {
   sys_login_log: {
     dimensions: { dept_id: 'u."dept_id"', username: 't."username"' },
     kind: 'joined',
+    minCellSize: PERSON_LEVEL_MIN_CELL,
     subjectColumn: 't."user_id"',
     subjectType: 'uuid',
     table: 'sys_login_log',
@@ -51,6 +61,7 @@ const POLICIES: Record<string, TableScopePolicy> = {
   sys_log: {
     dimensions: { dept_id: 'u."dept_id"', username: 't."username"' },
     kind: 'joined',
+    minCellSize: PERSON_LEVEL_MIN_CELL,
     subjectColumn: 't."user_id"',
     subjectType: 'uuid',
     table: 'sys_log',
@@ -59,6 +70,7 @@ const POLICIES: Record<string, TableScopePolicy> = {
     // operator_id 是 varchar(64)，与 sys_user.id(uuid) 比较需要显式转换
     dimensions: { dept_id: 'u."dept_id"', username: 't."operator_name"' },
     kind: 'joined',
+    minCellSize: PERSON_LEVEL_MIN_CELL,
     subjectColumn: 't."operator_id"',
     subjectType: 'text',
     table: 'sys_transfer_task',
@@ -68,6 +80,7 @@ const POLICIES: Record<string, TableScopePolicy> = {
     dimensions: { dept_id: 't."dept_id"', username: 't."username"' },
     idColumn: 't."id"',
     kind: 'owned',
+    minCellSize: PERSON_LEVEL_MIN_CELL,
     table: 'sys_user',
   },
 };
@@ -88,4 +101,13 @@ export function policyFor(table: string): TableScopePolicy {
 /** 已登记策略的表名，供文档与校验提示使用 */
 export function policyTables(): string[] {
   return Object.keys(POLICIES);
+}
+
+/**
+ * 披露控制使用的统计主体列：去重后是「涉及多少人」，不是「多少行」。
+ *
+ * @param policy 取数表策略
+ */
+export function subjectColumnOf(policy: TableScopePolicy): string {
+  return policy.kind === 'owned' ? policy.idColumn : policy.subjectColumn;
 }

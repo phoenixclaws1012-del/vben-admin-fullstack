@@ -25,6 +25,9 @@ import { AUDIT_ACTION, AUDIT_RESOURCE } from '../audit/audit-actions';
 import { EMPTY_AUDIT_CONTEXT } from '../audit/audit-context';
 import { AgentAuditService } from '../audit/audit.service';
 import { DataScopeService } from '../data-scope/data-scope.service';
+import { scopeFingerprint } from './data-scope-fingerprint';
+import { policyFor } from './data-scope-policy';
+import { disclosureNote, suppressSmallCells } from './metric-disclosure';
 import { buildMetricSql } from './metric-query.builder';
 import { ReadonlyQueryService } from './readonly-query.service';
 
@@ -153,19 +156,48 @@ export class MetricPreviewService {
       throw this.mapQueryError(error);
     }
 
-    const rowCount = result.rows.length;
+    // 小样本抑制：按分组内不同主体数判定，互补抑制由引擎统一处理
+    const minCellSize = policyFor(metric.sourceTable).minCellSize;
+    const countable = result.rows.map((row) => ({
+      row,
+      subjects: Number(row.__subjects ?? 0),
+      value: Number(row.value ?? 0),
+    }));
+    // 空窗口的单行 0 是事实，不是小样本；不能显示成「被隐藏」
+    const emptyWindow =
+      countable.length === 1 &&
+      countable[0]?.subjects === 0 &&
+      countable[0]?.value === 0;
+    const { rows: kept, suppressedCount } = emptyWindow
+      ? { rows: countable, suppressedCount: 0 }
+      : suppressSmallCells(countable, minCellSize);
+    const rows = kept.map(({ row }) => {
+      const visible = { ...row };
+      delete visible.__subjects;
+      return visible;
+    });
+    const rowCount = rows.length;
     await this.audit?.record({
       action: AUDIT_ACTION.MetricTest,
-      after: { dimension: dimension || null, rowCount },
+      after: {
+        dimension: dimension || null,
+        rowCount,
+        scopeKey: scopeFingerprint(scope),
+        suppressedCount,
+      },
       context: auditContext ?? EMPTY_AUDIT_CONTEXT,
       resourceId: metric.id,
       resourceKey: metric.key,
       resourceType: AUDIT_RESOURCE.Metric,
     });
     return {
-      columns: result.columns,
-      rows: result.rows,
+      columns: result.columns.filter((column) => column !== '__subjects'),
+      ...(suppressedCount > 0
+        ? { note: disclosureNote(suppressedCount, minCellSize) }
+        : {}),
+      rows,
       rowCount,
+      suppressedCount,
     };
   }
 }

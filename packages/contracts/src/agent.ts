@@ -640,8 +640,12 @@ export interface AgentMetricPreviewInput {
 export interface AgentMetricPreviewResult {
   /** 结果列名，顺序与 SQL 一致 */
   columns: string[];
-  /** 结果行，最多 20 行 */
+  /** 披露策略说明；没有分组被隐藏时不返回 */
+  note?: string;
+  /** 结果行，最多 20 行；小样本分组已隐藏 */
   rows: Record<string, unknown>[];
   /** 实际返回行数 */
   rowCount: number;
+  /** 因样本不足被隐藏的分组数（含互补抑制） */
+  suppressedCount: number;
 }

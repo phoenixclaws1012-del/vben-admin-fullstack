@@ -37,9 +37,11 @@ describe('指标 SQL 组装：用户表自带归属列', () => {
     expect(sql).toContain(
       `, (SELECT COALESCE(d."name", '未分配') FROM "sys_dept" d WHERE d."id"::text = t."dept_id") AS dimension`,
     );
-    expect(sql).toContain('GROUP BY 2');
+    expect(sql).toContain('GROUP BY 3');
     expect(sql).not.toContain('GROUP BY 1');
     expect(sql).not.toContain('t."dept_id" AS dimension');
+    // 披露控制按不同主体数统计，主体列随表策略走
+    expect(sql).toContain('COUNT(DISTINCT t."id")::int AS __subjects');
     // 自带归属列的表不需要关联用户表
     expect(sql).not.toContain('LEFT JOIN');
   });
@@ -93,6 +95,8 @@ describe('指标 SQL 组装：按不可变主键关联用户表', () => {
     // 子查询不得带回 sys_user.status，避免 42702 列名歧义
     expect(sql).not.toContain('u."status"');
     expect(sql).not.toContain('LEFT JOIN "sys_dept"');
+    // 事件表的主体列是 user_id，统计涉及人数而不是行数
+    expect(sql).toContain('COUNT(DISTINCT t."user_id")::int AS __subjects');
   });
 
   it('部门维度取关联后的 u."dept_id"，用户名维度取事件发生时的 t."username"', () => {

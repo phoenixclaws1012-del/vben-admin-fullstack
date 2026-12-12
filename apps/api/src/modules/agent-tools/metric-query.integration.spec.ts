@@ -159,4 +159,84 @@ describe('指标 SQL 本地库真实执行', () => {
       expect(String(row.dimension)).not.toMatch(uuidLike);
     }
   });
+
+  it('部门范围的分组结果只属于该部门（真实库授权回归）', async () => {
+    if (!dbAvailable) return;
+
+    const picked = await pool.query(
+      `SELECT dept_id FROM "sys_user"
+       WHERE dept_id IS NOT NULL
+       GROUP BY dept_id HAVING COUNT(*) >= 5
+       LIMIT 1`,
+    );
+    const deptId = picked.rows[0]?.dept_id;
+    if (!deptId) return;
+
+    const built = buildMetricSql({
+      dimension: 'username',
+      from: '2000-01-01',
+      limit: 20,
+      metric: metric({ key: 'users', sourceTable: 'sys_user' }),
+      scope: { all: false, deptIds: [deptId], selfOnly: false, userId: '' },
+      timeZone: 'Asia/Shanghai',
+      to: '2100-01-01',
+    });
+    const result = await pool.query(built.sql, built.params);
+    const rows = result.rows;
+    expect(rows.length).toBeGreaterThan(0);
+
+    for (const row of rows) {
+      // 用户名确实属于被授权的部门
+      const owner = await pool.query(
+        `SELECT DISTINCT dept_id FROM "sys_user" WHERE username = $1`,
+        [row.dimension],
+      );
+      expect(owner.rows.map((item) => item.dept_id)).toEqual([deptId]);
+    }
+  });
+
+  it('本人范围只返回本人的分组（真实库授权回归）', async () => {
+    if (!dbAvailable) return;
+
+    const picked = await pool.query(
+      `SELECT id, username FROM "sys_user" WHERE username IS NOT NULL LIMIT 1`,
+    );
+    const user = picked.rows[0];
+    if (!user) return;
+
+    const built = buildMetricSql({
+      dimension: 'username',
+      from: '2000-01-01',
+      limit: 20,
+      metric: metric({ key: 'users', sourceTable: 'sys_user' }),
+      scope: { all: false, deptIds: [], selfOnly: true, userId: user.id },
+      timeZone: 'Asia/Shanghai',
+      to: '2100-01-01',
+    });
+    const result = await pool.query(built.sql, built.params);
+    const rows = result.rows;
+
+    // 只有 1 个人，SQL 层必须只圈到本人；披露层随后会因样本不足隐藏
+    expect(rows).toHaveLength(1);
+    expect(rows[0].dimension).toBe(user.username);
+    expect(Number(rows[0].__subjects)).toBe(1);
+  });
+
+  it('__subjects 与真实去重人数一致（用户名维度抽查）', async () => {
+    if (!dbAvailable) return;
+
+    const { rows } = await runPreview(
+      { key: 'users', sourceTable: 'sys_user', timeField: 'create_time' },
+      'username',
+    );
+    expect(rows.length).toBeGreaterThan(0);
+
+    for (const row of rows.slice(0, 5)) {
+      const counted = await pool.query(
+        `SELECT COUNT(DISTINCT id)::int AS total FROM "sys_user" WHERE username = $1`,
+        [row.dimension],
+      );
+      expect(Number(row.__subjects)).toBe(Number(counted.rows[0].total));
+    }
+  });
 });
