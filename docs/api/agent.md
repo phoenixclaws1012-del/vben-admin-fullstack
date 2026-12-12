@@ -161,7 +161,7 @@
 | POST | `/agent/metric` | Agent:Metric:Create | 新增指标。必填 `key`、`name`、`expression`、`sourceTable`、`timeField`；可选 `dimensions`、`synonyms`、`unit`、`status`（默认 1）。`sourceTable` 必须已登记数据范围策略。 |
 | PUT | `/agent/metric/:id` | Agent:Metric:Edit | 更新指标（按 key upsert）。字段同新增；不接受 `scopeTag` 一类范围配置。 |
 | DELETE | `/agent/metric/:id` | Agent:Metric:Delete | 删除指标。成功返回 `{ id }`。 |
-| POST | `/agent/metric/:id/test` | Agent:Metric:Edit | 指标试算：上线前用只读池跑一次。请求体 `from`、`to`（`YYYY-MM-DD`）、可选 `dimension`（须属于该指标 dimensions）、`timezone`（IANA 时区，非法或缺省回退 Asia/Shanghai）。返回 `{ columns, rows, rowCount }`（`rows` 最多 20 行）。 |
+| POST | `/agent/metric/:id/test` | Agent:Metric:Edit | 指标试算：上线前用只读池跑一次。请求体 `from`、`to`（`YYYY-MM-DD`）、可选 `dimension`（须属于该指标 dimensions）、`timezone`（IANA 时区，非法或缺省回退 Asia/Shanghai）。返回 `{ columns, rows, rowCount, suppressedCount, note? }`：`rows` 最多 20 行，分组主体数少于 5 人的行已隐藏，`suppressedCount` 为隐藏分组数（含互补抑制），`note` 为披露说明。 |
 
 ## 10. 知识库
 
