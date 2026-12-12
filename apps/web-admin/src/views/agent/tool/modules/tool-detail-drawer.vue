@@ -8,14 +8,14 @@ import { useVbenDrawer } from '@vben/common-ui';
 import { Tag } from 'antdv-next';
 
 import { DRAWER_WIDTH } from '../../shared/layout';
-import { kindLabel } from '../model';
+import { kindLabel, riskMeta } from '../model';
 import SchemaPanel from './schema-panel.vue';
 
 /**
  * 工具详情（只读）。
  *
  * inputSchema / outputSchema / permissionCode 是代码里的契约，
- * 这里只展示；编辑入口只开放说明与启用状态。
+ * 这里只展示；版本、负责人、风险等级用于运营治理。
  */
 const detail = ref<AgentApi.Tool | null>(null);
 
@@ -56,6 +56,25 @@ defineExpose({ open });
             {{ detail.permissionCode }}
           </Tag>
           <span v-else class="text-muted-foreground">无额外权限</span>
+        </div>
+        <div class="min-w-0 break-all">
+          <span class="text-muted-foreground">版本：</span>
+          v{{ detail?.version ?? 1 }}
+        </div>
+        <div class="min-w-0 break-all">
+          <span class="text-muted-foreground">负责人：</span>
+          {{ detail?.owner || '未指定' }}
+        </div>
+        <div class="min-w-0 break-all">
+          <span class="text-muted-foreground">风险等级：</span>
+          <Tag v-if="detail" :color="riskMeta(detail.riskLevel).color">
+            {{ riskMeta(detail.riskLevel).label }}
+          </Tag>
+          <Tag v-if="detail?.deprecated" class="ml-1">已弃用</Tag>
+        </div>
+        <div class="col-span-2 min-w-0 break-all text-xs text-muted-foreground">
+          最近修改：{{ detail?.updatedByName || '系统' }} ·
+          {{ detail?.updatedAt }}
         </div>
       </div>
       <p class="min-w-0 break-all text-sm leading-6">

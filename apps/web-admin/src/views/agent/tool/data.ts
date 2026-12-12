@@ -21,6 +21,13 @@ export const enabledOptions = [
   { label: '停用', value: false },
 ];
 
+/** 风险等级筛选项 */
+export const riskOptions = [
+  { label: '低风险', value: 'low' },
+  { label: '中风险', value: 'medium' },
+  { label: '高风险', value: 'high' },
+];
+
 /** 运行概况列说明 */
 export const USAGE_HELP =
   '来自运行链路的 tool 节点：近 7 天调用次数、成功率与 P95 耗时；不额外埋点，停用或改说明不影响历史统计。';
@@ -31,7 +38,15 @@ export function useToolColumns(): VxeTableGridColumns {
     { field: 'key', minWidth: 150, title: 'Key' },
     { field: 'name', minWidth: 120, title: '名称' },
     { field: 'kind', slots: { default: 'kind' }, title: '类型', width: 90 },
-    { field: 'description', minWidth: 280, title: '说明' },
+    { field: 'description', minWidth: 260, title: '说明' },
+    { field: 'version', title: '版本', width: 70 },
+    { field: 'owner', title: '负责人', width: 100 },
+    {
+      field: 'riskLevel',
+      slots: { default: 'riskLevel' },
+      title: '风险',
+      width: 80,
+    },
     {
       field: 'usageSummary',
       slots: { default: 'usageSummary', header: 'usageHeader' },
@@ -61,7 +76,7 @@ export function useToolColumns(): VxeTableGridColumns {
       fixed: 'right',
       slots: { default: 'action' },
       title: '操作',
-      width: 210,
+      width: 260,
     },
   ];
 }
@@ -72,6 +87,10 @@ export const toolExportColumns = [
   { key: 'name', title: '名称' },
   { key: 'kind', title: '类型' },
   { key: 'description', title: '说明' },
+  { key: 'version', title: '版本' },
+  { key: 'owner', title: '负责人' },
+  { key: 'riskLevel', title: '风险等级' },
+  { key: 'deprecated', title: '已弃用' },
   { key: 'referenceCount', title: '引用数' },
   { key: 'publishedReferenceCount', title: '已发布引用数' },
   { key: 'permissionCode', title: '权限码' },
@@ -99,24 +118,61 @@ export function useToolFilterSchema(): VbenFormSchema[] {
       fieldName: 'enabled',
       label: '状态',
     },
+    {
+      component: 'Select',
+      componentProps: { allowClear: true, options: riskOptions },
+      fieldName: 'riskLevel',
+      label: '风险',
+    },
   ];
 }
 
-/** 编辑表单：只有说明与启用状态可改 */
+/**
+ * 编辑表单：代码契约字段仍然只读，新增的是可治理元数据。
+ *
+ * 工具实现属于代码资产，后台不提供任意新建/删除，避免配置出无法执行的工具；
+ * 这里补齐负责人、风险等级、弃用与变更说明，并配合版本回滚。
+ */
 export function useToolFormSchema(): VbenFormSchema[] {
   return [
     {
       component: 'Textarea',
-      componentProps: { rows: 5 },
+      componentProps: { rows: 4 },
       fieldName: 'description',
       help: '写清什么时候用、什么时候不要用',
       label: '工具说明',
       rules: 'required',
     },
     {
+      component: 'Input',
+      fieldName: 'owner',
+      help: '填团队或人名，变更时用于追责',
+      label: '负责人',
+    },
+    {
+      component: 'Select',
+      componentProps: { options: riskOptions },
+      defaultValue: 'low',
+      fieldName: 'riskLevel',
+      label: '风险等级',
+    },
+    {
       component: 'Switch',
       fieldName: 'enabled',
       label: '启用',
+    },
+    {
+      component: 'Switch',
+      fieldName: 'deprecated',
+      help: '弃用后仍可运行，但应尽快迁移引用方',
+      label: '标记弃用',
+    },
+    {
+      component: 'Textarea',
+      componentProps: { rows: 3 },
+      fieldName: 'changeNote',
+      help: '会写入不可变版本记录，建议写清为什么改',
+      label: '变更说明',
     },
   ];
 }

@@ -19,6 +19,7 @@ import type {
   AgentSpan,
   AgentStopResult,
   AgentToolItem,
+  AgentToolRevision,
   AgentToolUsage,
   AgentToolUsageResult,
   MetricDefinition,
@@ -27,6 +28,7 @@ export namespace AgentApi {
   export type Definition = AgentDefinition;
   export type DefinitionDeleteResult = AgentDefinitionDeleteResult;
   export type Tool = AgentToolItem;
+  export type ToolRevision = AgentToolRevision;
   export type ToolUsage = AgentToolUsage;
   export type ToolUsageResult = AgentToolUsageResult;
   export type Metric = MetricDefinition;

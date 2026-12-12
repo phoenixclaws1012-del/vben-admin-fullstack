@@ -6,8 +6,12 @@ import type { AgentApi } from '#/api/agent';
 
 /** 编辑表单值 */
 export interface ToolFormValues {
+  changeNote?: string;
+  deprecated: boolean;
   description: string;
   enabled: boolean;
+  owner?: string;
+  riskLevel: AgentApi.Tool['riskLevel'];
 }
 
 /** 列表筛选条件（接口返回全量数组，筛选在页面内完成） */
@@ -15,6 +19,7 @@ export interface ToolFilterValues {
   enabled?: '' | boolean;
   keyword?: string;
   kind?: '' | AgentApi.Tool['kind'];
+  riskLevel?: '' | AgentApi.Tool['riskLevel'];
 }
 
 /**
@@ -39,6 +44,7 @@ export function filterTools(
       return false;
     }
     if (values.kind && item.kind !== values.kind) return false;
+    if (values.riskLevel && item.riskLevel !== values.riskLevel) return false;
     if (
       values.enabled !== undefined &&
       values.enabled !== '' &&
@@ -59,6 +65,20 @@ export function kindLabel(kind: AgentApi.Tool['kind']): string {
   if (kind === 'read') return '只读';
   if (kind === 'write') return '写入';
   return '交互';
+}
+
+/**
+ * 风险等级文案与 Tag 颜色；未知值按低风险兜底。
+ *
+ * @param risk 风险等级
+ */
+export function riskMeta(risk: AgentApi.Tool['riskLevel']): {
+  color: string;
+  label: string;
+} {
+  if (risk === 'high') return { color: 'red', label: '高' };
+  if (risk === 'medium') return { color: 'orange', label: '中' };
+  return { color: 'green', label: '低' };
 }
 
 /**

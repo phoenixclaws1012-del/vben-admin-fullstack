@@ -7,6 +7,7 @@ import {
   formatLatency,
   indexToolUsage,
   kindLabel,
+  riskMeta,
   trialDisabledReason,
   usageSuccessRate,
   usageSummary,
@@ -14,6 +15,7 @@ import {
 
 function tool(overrides: Partial<AgentApi.Tool> = {}): AgentApi.Tool {
   return {
+    deprecated: false,
     description: '检索知识库',
     enabled: true,
     id: 't-1',
@@ -22,9 +24,15 @@ function tool(overrides: Partial<AgentApi.Tool> = {}): AgentApi.Tool {
     kind: 'read',
     name: '检索知识库',
     outputSchema: {},
+    owner: null,
     permissionCode: null,
     publishedReferenceCount: 0,
     referenceCount: 0,
+    revisionCount: 1,
+    riskLevel: 'low',
+    updatedAt: '2026-12-12T00:00:00.000Z',
+    updatedByName: null,
+    version: 1,
     ...overrides,
   };
 }
@@ -34,6 +42,7 @@ describe('filterTools', () => {
     tool(),
     tool({ id: 't-2', key: 'update_user', kind: 'write', name: '更新用户' }),
     tool({ enabled: false, id: 't-3', key: 'ask_user', kind: 'interactive' }),
+    tool({ id: 't-4', key: 'drop_db', riskLevel: 'high' }),
   ];
 
   it('关键词匹配 Key 与名称', () => {
@@ -43,9 +52,10 @@ describe('filterTools', () => {
   });
 
   it('类型与启停组合筛选', () => {
-    expect(filterTools(list, { kind: 'read' })).toHaveLength(1);
+    expect(filterTools(list, { kind: 'read' })).toHaveLength(2);
     expect(filterTools(list, { enabled: false })).toHaveLength(1);
-    expect(filterTools(list, { enabled: '', kind: '' })).toHaveLength(3);
+    expect(filterTools(list, { enabled: '', kind: '' })).toHaveLength(4);
+    expect(filterTools(list, { riskLevel: 'high' })).toHaveLength(1);
   });
 });
 
@@ -55,6 +65,14 @@ describe('kindLabel', () => {
     expect(kindLabel('write')).toBe('写入');
     expect(kindLabel('interactive')).toBe('交互');
     expect(kindLabel('other' as AgentApi.Tool['kind'])).toBe('交互');
+  });
+});
+
+describe('riskMeta', () => {
+  it('风险等级有短文案和颜色，未知值按低风险兜底', () => {
+    expect(riskMeta('high')).toEqual({ color: 'red', label: '高' });
+    expect(riskMeta('medium')).toEqual({ color: 'orange', label: '中' });
+    expect(riskMeta('low')).toEqual({ color: 'green', label: '低' });
   });
 });
 

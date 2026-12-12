@@ -44,8 +44,12 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Tool>({
     modalApi.lock();
     try {
       await updateTool(data.id, {
+        changeNote: values.changeNote?.trim() || '更新工具配置',
+        deprecated: values.deprecated,
         description: values.description.trim(),
         enabled: values.enabled,
+        owner: values.owner?.trim() || null,
+        riskLevel: values.riskLevel,
       });
       message.success('已保存');
       modalApi.close();
@@ -59,8 +63,12 @@ const [Modal, modalApi] = useVbenModal<AgentApi.Tool>({
     const data = modalApi.getData();
     if (!data) return;
     formApi.setValues({
+      changeNote: '',
+      deprecated: data.deprecated,
       description: data.description,
       enabled: data.enabled,
+      owner: data.owner ?? '',
+      riskLevel: data.riskLevel,
     });
   },
 });

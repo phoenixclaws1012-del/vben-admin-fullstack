@@ -31,12 +31,14 @@ import {
   filterTools,
   indexToolUsage,
   kindLabel,
+  riskMeta,
   trialDisabledReason,
   usageSummary,
 } from './model';
 import ReferenceDrawer from './modules/reference-drawer.vue';
 import ToolDetailDrawer from './modules/tool-detail-drawer.vue';
 import ToolForm from './modules/tool-form.vue';
+import ToolRevisionDrawer from './modules/tool-revision-drawer.vue';
 import TrialDrawer from './modules/trial-drawer.vue';
 
 /**
@@ -51,6 +53,9 @@ const usageByKey = ref<Map<string, AgentApi.ToolUsage>>(new Map());
 /** 正在切换启停的工具 id，防止连点 */
 const toggling = ref<Set<string>>(new Set());
 const referenceDrawer = ref<InstanceType<typeof ReferenceDrawer> | null>(null);
+const revisionDrawer = ref<InstanceType<typeof ToolRevisionDrawer> | null>(
+  null,
+);
 const trialDrawer = ref<InstanceType<typeof TrialDrawer> | null>(null);
 
 const { hasAccessByCodes } = useAccess();
@@ -107,6 +112,10 @@ function onDetail(row: AgentApi.Tool) {
 
 function onReference(row: AgentApi.Tool) {
   referenceDrawer.value?.show(row);
+}
+
+function onRevision(row: AgentApi.Tool) {
+  revisionDrawer.value?.show(row);
 }
 
 function onTrial(row: AgentApi.Tool) {
@@ -219,6 +228,12 @@ function onExport() {
           </span>
         </span>
       </template>
+      <template #riskLevel="{ row }">
+        <Tag :color="riskMeta(row.riskLevel).color">
+          {{ riskMeta(row.riskLevel).label }}
+        </Tag>
+        <Tag v-if="row.deprecated" class="ml-1" color="default">已弃用</Tag>
+      </template>
       <template #permissionCode="{ row }">
         <Tag v-if="row.permissionCode">{{ row.permissionCode }}</Tag>
         <span v-else class="text-xs text-muted-foreground">无额外权限</span>
@@ -243,6 +258,14 @@ function onExport() {
           @click="onEdit(row)"
         >
           编辑
+        </Button>
+        <Button
+          v-access:code="'Agent:Tool:List'"
+          size="small"
+          type="link"
+          @click="onRevision(row)"
+        >
+          版本
         </Button>
         <Button size="small" type="link" @click="onDetail(row)">详情</Button>
         <Button
@@ -271,6 +294,7 @@ function onExport() {
     <ToolDetailDrawer ref="detailDrawer" />
 
     <ReferenceDrawer ref="referenceDrawer" />
+    <ToolRevisionDrawer ref="revisionDrawer" @success="gridApi.query()" />
     <TrialDrawer ref="trialDrawer" />
   </Page>
 </template>

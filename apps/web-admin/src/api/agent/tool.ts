@@ -1,4 +1,8 @@
-import type { AgentToolReference, AgentToolTrialResult } from '@vben/contracts';
+import type {
+  AgentToolReference,
+  AgentToolRevision,
+  AgentToolTrialResult,
+} from '@vben/contracts';
 
 import type { AgentApi } from './types';
 
@@ -26,9 +30,30 @@ export function getToolUsage(days = 7) {
 /** 更新工具；停用仍被已发布 Agent 引用的工具需显式 force */
 export function updateTool(
   id: string,
-  data: { description?: string; enabled?: boolean; force?: boolean },
+  data: {
+    changeNote?: string;
+    deprecated?: boolean;
+    description?: string;
+    enabled?: boolean;
+    force?: boolean;
+    owner?: null | string;
+    riskLevel?: 'high' | 'low' | 'medium';
+  },
 ) {
   return requestClient.put(`/agent/tool/${id}`, data);
+}
+
+/** 工具配置历史版本 */
+export function getToolRevisions(id: string) {
+  return requestClient.get<AgentToolRevision[]>(`/agent/tool/${id}/revisions`);
+}
+
+/** 回滚工具配置；回滚后停用且仍被引用时需显式 force */
+export function rollbackTool(
+  id: string,
+  data: { changeNote?: string; force?: boolean; version: number },
+) {
+  return requestClient.post(`/agent/tool/${id}/rollback`, data);
 }
 
 /** 工具被哪些 Agent 引用 */

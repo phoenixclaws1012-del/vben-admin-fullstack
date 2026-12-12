@@ -57,6 +57,7 @@ function model(overrides: Partial<AgentApi.Model>): AgentApi.Model {
 
 function tool(overrides: Partial<AgentApi.Tool>): AgentApi.Tool {
   return {
+    deprecated: false,
     description: 'desc',
     enabled: true,
     id: 't-1',
@@ -65,9 +66,15 @@ function tool(overrides: Partial<AgentApi.Tool>): AgentApi.Tool {
     kind: 'read',
     name: '检索',
     outputSchema: {},
+    owner: null,
     permissionCode: null,
     publishedReferenceCount: 0,
     referenceCount: 0,
+    revisionCount: 1,
+    riskLevel: 'low',
+    updatedAt: '2026-12-12T00:00:00.000Z',
+    updatedByName: null,
+    version: 1,
     ...overrides,
   };
 }

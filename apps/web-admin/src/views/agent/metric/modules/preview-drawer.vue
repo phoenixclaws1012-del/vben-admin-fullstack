@@ -1,5 +1,9 @@
 <script lang="ts" setup>
-import type { AgentMetricPreviewResult } from '@vben/contracts';
+import type {
+  AgentMetricPreviewResult,
+  MetricComparison,
+  MetricGrain,
+} from '@vben/contracts';
 
 import type { AgentApi } from '#/api/agent';
 
@@ -28,6 +32,8 @@ const range = ref<[dayjs.Dayjs, dayjs.Dayjs]>([
   dayjs().endOf('day'),
 ]);
 const dimension = ref('');
+const grain = ref<'' | MetricGrain>('');
+const comparison = ref<MetricComparison>('none');
 const result = ref<AgentMetricPreviewResult | null>(null);
 const runError = ref('');
 const loading = ref(false);
@@ -40,6 +46,57 @@ const dimensionOptions = computed(() => [
     value: item,
   })),
 ]);
+
+const grainOptions = [
+  { label: '不拆时间', value: '' },
+  { label: '按日', value: 'day' },
+  { label: '按周', value: 'week' },
+  { label: '按月', value: 'month' },
+];
+
+const comparisonOptions = [
+  { label: '不对比', value: 'none' },
+  { label: '上一周期', value: 'previous_period' },
+  { label: '去年同期', value: 'previous_year' },
+];
+
+/** 周期对比只对总量开放：分组或拆时间后没有单一当前值 */
+const comparisonDisabled = computed(
+  () => Boolean(dimension.value) || Boolean(grain.value),
+);
+
+/** 对比结果文案：抑制时只说明原因，不透出可反推的数值 */
+const comparisonText = computed(() => {
+  const item = result.value?.comparison;
+  if (!item) return '';
+  if (item.suppressed) {
+    return `${item.label}（${item.from} ~ ${item.to}）样本不足，未展示对比值`;
+  }
+  const delta =
+    item.delta === null ? '—' : `${item.delta > 0 ? '+' : ''}${item.delta}`;
+  const pct =
+    item.deltaPct === null
+      ? ''
+      : `（${item.deltaPct > 0 ? '+' : ''}${item.deltaPct}%）`;
+  return `${item.label}（${item.from} ~ ${item.to}）：${item.previousValue}，变化 ${delta}${pct}`;
+});
+
+/** 粒度与维度互斥，切换时清掉另一个，避免提交后才报错 */
+function onGrainChange(value: '' | MetricGrain) {
+  grain.value = value;
+  if (value) {
+    dimension.value = '';
+    comparison.value = 'none';
+  }
+}
+
+function onDimensionChange(value: string) {
+  dimension.value = value;
+  if (value) {
+    grain.value = '';
+    comparison.value = 'none';
+  }
+}
 
 /** 0 行时区分「确实没数据」和「有数据但都被披露策略隐藏」 */
 const emptyDescription = computed(() =>
@@ -55,6 +112,8 @@ const [Drawer, drawerApi] = useVbenDrawer<AgentApi.Metric>({
     if (!data) return;
     metric.value = data;
     dimension.value = '';
+    grain.value = '';
+    comparison.value = 'none';
     result.value = null;
     runError.value = '';
     loading.value = false;
@@ -88,6 +147,8 @@ async function onRun() {
       from: range.value[0].format('YYYY-MM-DD'),
       to: range.value[1].format('YYYY-MM-DD'),
       ...(dimension.value ? { dimension: dimension.value } : {}),
+      ...(grain.value ? { grain: grain.value } : {}),
+      ...(comparison.value === 'none' ? {} : { comparison: comparison.value }),
       ...(timezone ? { timezone } : {}),
     });
   } catch (error) {
@@ -117,7 +178,8 @@ defineExpose({ show });
       <p v-if="metric" class="text-sm text-muted-foreground">
         「{{ metric.name }}」（{{
           metric.key
-        }}）按当前数据范围只读试算一次，最多返回 20 行、超时 3 秒，不会写库
+        }}）按当前数据范围只读试算一次，最多返回 {{ grain ? 90 : 20 }} 行、超时
+        3 秒，不会写库
       </p>
 
       <div class="flex flex-wrap items-center gap-3">
@@ -125,7 +187,22 @@ defineExpose({ show });
         <Select
           v-model:value="dimension"
           class="w-40"
+          :disabled="Boolean(grain)"
           :options="dimensionOptions"
+          @change="onDimensionChange"
+        />
+        <Select
+          v-model:value="grain"
+          class="w-32"
+          :disabled="Boolean(dimension)"
+          :options="grainOptions"
+          @change="onGrainChange"
+        />
+        <Select
+          v-model:value="comparison"
+          class="w-32"
+          :disabled="comparisonDisabled"
+          :options="comparisonOptions"
         />
         <Button
           :disabled="loading"
@@ -140,6 +217,12 @@ defineExpose({ show });
       <Alert v-if="runError" type="error" show-icon :message="runError" />
 
       <template v-if="result">
+        <Alert
+          v-if="result.comparison"
+          :type="result.comparison.suppressed ? 'warning' : 'info'"
+          show-icon
+          :message="comparisonText"
+        />
         <Alert
           v-if="result.suppressedCount > 0"
           type="info"
@@ -185,9 +268,7 @@ defineExpose({ show });
             {{ showRaw ? '隐藏原始结果' : '查看原始结果' }}
           </Button>
           <span class="text-xs text-muted-foreground">
-            共 {{ result.rowCount }} 行<template
-              v-if="result.suppressedCount > 0"
-              >，{{ result.suppressedCount }} 个分组因样本不足未展示</template>
+            共 {{ result.rowCount }} 行<span v-if="result.suppressedCount > 0">，{{ result.suppressedCount }} 个分组因样本不足未展示</span>
           </span>
         </div>
         <AgentJsonViewer
