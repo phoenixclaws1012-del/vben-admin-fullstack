@@ -39,6 +39,12 @@ export function useToolColumns(): VxeTableGridColumns {
       width: 190,
     },
     {
+      field: 'referenceCount',
+      slots: { default: 'references' },
+      title: '引用',
+      width: 140,
+    },
+    {
       field: 'permissionCode',
       slots: { default: 'permissionCode' },
       title: '权限码',
@@ -66,6 +72,8 @@ export const toolExportColumns = [
   { key: 'name', title: '名称' },
   { key: 'kind', title: '类型' },
   { key: 'description', title: '说明' },
+  { key: 'referenceCount', title: '引用数' },
+  { key: 'publishedReferenceCount', title: '已发布引用数' },
   { key: 'permissionCode', title: '权限码' },
   { key: 'enabled', title: '启用' },
 ];

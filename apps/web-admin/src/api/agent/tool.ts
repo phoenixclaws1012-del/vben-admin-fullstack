@@ -23,10 +23,10 @@ export function getToolUsage(days = 7) {
   });
 }
 
-/** 更新工具 */
+/** 更新工具；停用仍被已发布 Agent 引用的工具需显式 force */
 export function updateTool(
   id: string,
-  data: { description?: string; enabled?: boolean },
+  data: { description?: string; enabled?: boolean; force?: boolean },
 ) {
   return requestClient.put(`/agent/tool/${id}`, data);
 }

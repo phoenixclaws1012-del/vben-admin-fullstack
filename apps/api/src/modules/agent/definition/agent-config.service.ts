@@ -286,6 +286,7 @@ export class AgentConfigService {
   /** 工具列表 */
   async listTools(): Promise<AgentToolItem[]> {
     const rows = await this.tools.find({ order: { key: 'ASC' } });
+    const references = await this.countToolReferences();
     return rows.map((row) => ({
       description: row.description,
       enabled: row.enabled,
@@ -296,6 +297,8 @@ export class AgentConfigService {
       name: row.name,
       outputSchema: row.outputSchema,
       permissionCode: row.permissionCode,
+      publishedReferenceCount: references.get(row.key)?.published ?? 0,
+      referenceCount: references.get(row.key)?.total ?? 0,
     }));
   }
 
@@ -399,9 +402,25 @@ export class AgentConfigService {
     id: string,
     patch: { description?: string; enabled?: boolean },
     auditContext?: AuditContext,
+    force = false,
   ): Promise<void> {
     const existing = await this.tools.findOne({ where: { id } });
     if (!existing) return;
+    if (existing.enabled && patch.enabled === false) {
+      // 停用会直接影响线上 Agent：先算出已发布引用数，要求显式确认再落库
+      const published = await this.definitions
+        .createQueryBuilder('definition')
+        .where('definition.tool_keys @> CAST(:json AS jsonb)', {
+          json: JSON.stringify([existing.key]),
+        })
+        .andWhere('definition.status = :status', { status: 'published' })
+        .getCount();
+      if (published > 0 && !force) {
+        throw new ConflictException(
+          `该工具仍被 ${published} 个已发布 Agent 引用，停用会导致这些 Agent 运行失败；确认停用请传入 force=true`,
+        );
+      }
+    }
     await this.tools.update(id, patch);
     await this.audit?.record({
       action: AUDIT_ACTION.ToolUpdate,
@@ -412,6 +431,32 @@ export class AgentConfigService {
       resourceKey: existing.key,
       resourceType: AUDIT_RESOURCE.Tool,
     });
+  }
+
+  /**
+   * 统计每个工具被多少 Agent 定义引用。
+   *
+   * 工具列表不大，一次读出定义的 tool_keys 在内存里聚合，避免每个工具
+   * 单独查一次 JSONB；同一版本重复写同一个 key 只算一次。
+   */
+  private async countToolReferences(): Promise<
+    Map<string, { published: number; total: number }>
+  > {
+    const definitions = await this.definitions.find({
+      select: { status: true, toolKeys: true },
+    });
+    const counts = new Map<string, { published: number; total: number }>();
+    for (const definition of definitions) {
+      const toolKeys = definition.toolKeys;
+      if (!toolKeys) continue;
+      for (const key of new Set(toolKeys)) {
+        const current = counts.get(key) ?? { published: 0, total: 0 };
+        current.total += 1;
+        if (definition.status === 'published') current.published += 1;
+        counts.set(key, current);
+      }
+    }
+    return counts;
   }
 }
 

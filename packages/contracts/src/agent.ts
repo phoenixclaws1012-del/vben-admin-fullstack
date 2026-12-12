@@ -232,6 +232,10 @@ export interface AgentToolItem {
   inputSchema: Record<string, unknown>;
   /** 出参 schema（只读展示） */
   outputSchema: Record<string, unknown>;
+  /** 引用该工具的 Agent 定义总数（草稿 + 已发布） */
+  referenceCount: number;
+  /** 其中已发布的 Agent 数；停用会影响这些线上 Agent */
+  publishedReferenceCount: number;
 }
 
 /** 工具近 N 天运行概况，由 tool span 聚合而来 */
@@ -307,6 +311,39 @@ export interface AgentModel {
 }
 
 /** 指标目录条目 */
+/** 指标聚合方式；custom 表示直接写表达式 */
+export type MetricAggregation =
+  | 'avg'
+  | 'count'
+  | 'count_distinct'
+  | 'custom'
+  | 'max'
+  | 'min'
+  | 'sum';
+
+/** 结构化过滤操作符 */
+export type MetricFilterOp =
+  | 'eq'
+  | 'gt'
+  | 'gte'
+  | 'in'
+  | 'is_null'
+  | 'lt'
+  | 'lte'
+  | 'neq'
+  | 'not_null';
+
+/** 指标过滤条件：只作用于取数表自身列 */
+export interface MetricFilter {
+  /** 列名 */
+  column: string;
+  /** 操作符 */
+  op: MetricFilterOp;
+  /** 比较值；in 为数组，null 判断可省略 */
+  value?: unknown;
+}
+
+/** 指标定义 */
 export interface MetricDefinition {
   /** 主键 */
   id: string;
@@ -316,8 +353,14 @@ export interface MetricDefinition {
   name: string;
   /** 同义词，用于检索与选指标 */
   synonyms: string[];
-  /** 聚合表达式，只允许白名单函数 */
+  /** 聚合表达式，结构化口径由服务端编译，custom 时人工填写 */
   expression: string;
+  /** 聚合方式 */
+  aggregation: MetricAggregation;
+  /** 度量列；count 允许 * */
+  measure: null | string;
+  /** 结构化过滤条件 */
+  filters: MetricFilter[];
   /** 取数表 */
   sourceTable: string;
   /** 可用维度 */

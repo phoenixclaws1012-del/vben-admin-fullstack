@@ -10,7 +10,7 @@ import { useAccess } from '@vben/access';
 import { Page, useVbenModal } from '@vben/common-ui';
 import { IconifyIcon } from '@vben/icons';
 
-import { Button, Switch, Tag, Tooltip } from 'antdv-next';
+import { Button, Modal, Switch, Tag, Tooltip } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -116,10 +116,17 @@ function onTrial(row: AgentApi.Tool) {
 /** 列表内直接启停：成功才落盘，失败回滚原状态并提示错误 */
 async function onToggle(row: AgentApi.Tool, next: boolean) {
   if (toggling.value.has(row.id)) return;
+  if (!next && row.publishedReferenceCount > 0) {
+    const confirmed = await confirmDisableReferenced(row);
+    if (!confirmed) return;
+  }
   const previous = row.enabled;
   toggling.value.add(row.id);
   try {
-    await updateTool(row.id, { enabled: next });
+    await updateTool(row.id, {
+      enabled: next,
+      ...(next ? {} : { force: row.publishedReferenceCount > 0 }),
+    });
     row.enabled = next;
     message.success(next ? '已启用' : '已停用');
   } catch (error) {
@@ -132,6 +139,20 @@ async function onToggle(row: AgentApi.Tool, next: boolean) {
   } finally {
     toggling.value.delete(row.id);
   }
+}
+
+/** 停用线上正在使用的工具前确认，明确影响面 */
+function confirmDisableReferenced(row: AgentApi.Tool): Promise<boolean> {
+  return new Promise((resolve) => {
+    Modal.confirm({
+      content: `已发布 Agent 中有 ${row.publishedReferenceCount} 个正在使用该工具，停用后这些 Agent 运行时会缺少该工具，相关对话可能直接失败。`,
+      okButtonProps: { danger: true },
+      okText: '确认停用',
+      onCancel: () => resolve(false),
+      onOk: () => resolve(true),
+      title: '停用会影响已发布 Agent',
+    });
+  });
 }
 
 function onExport() {
@@ -182,6 +203,20 @@ function onExport() {
           "
         >
           {{ usageSummary(usageByKey.get(row.key)) }}
+        </span>
+      </template>
+      <template #references="{ row }">
+        <span
+          v-if="row.referenceCount === 0"
+          class="text-xs text-muted-foreground"
+        >
+          无引用
+        </span>
+        <span v-else class="text-xs">
+          {{ row.referenceCount }} 个
+          <span v-if="row.publishedReferenceCount > 0" class="text-destructive">
+            （已发布 {{ row.publishedReferenceCount }}）
+          </span>
         </span>
       </template>
       <template #permissionCode="{ row }">

@@ -344,6 +344,11 @@ export class AgentConfigController {
     @Body() body: UpdateAgentToolDto,
     @Req() request: Request,
   ) {
-    await this.configService.updateTool(id, body, buildAuditContext(request));
+    await this.configService.updateTool(
+      id,
+      body,
+      buildAuditContext(request),
+      body.force ?? false,
+    );
   }
 }

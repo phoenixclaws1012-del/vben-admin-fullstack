@@ -66,6 +66,8 @@ function tool(overrides: Partial<AgentApi.Tool>): AgentApi.Tool {
     name: '检索',
     outputSchema: {},
     permissionCode: null,
+    publishedReferenceCount: 0,
+    referenceCount: 0,
     ...overrides,
   };
 }

@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -6,11 +7,16 @@ import {
 import { AgentConfigService } from './agent-config.service';
 
 describe('agentConfigService', () => {
-  let tools: { find: jest.Mock };
+  let tools: {
+    find: jest.Mock;
+    findOne: jest.Mock;
+    update: jest.Mock;
+  };
   let models: { findOne: jest.Mock; delete: jest.Mock };
   let providers: { find: jest.Mock; findOne: jest.Mock };
-  let definitions: { createQueryBuilder: jest.Mock };
+  let definitions: { createQueryBuilder: jest.Mock; find: jest.Mock };
   let getMany: jest.Mock;
+  let getCount: jest.Mock;
   let service: AgentConfigService;
 
   const model = {
@@ -22,23 +28,33 @@ describe('agentConfigService', () => {
   };
 
   beforeEach(() => {
-    tools = { find: jest.fn(async () => []) };
+    tools = {
+      find: jest.fn(async () => []),
+      findOne: jest.fn(),
+      update: jest.fn(async () => undefined),
+    };
     models = { findOne: jest.fn(), delete: jest.fn() };
     providers = { find: jest.fn(async () => []), findOne: jest.fn() };
     getMany = jest.fn();
+    getCount = jest.fn(async () => 0);
     const queryBuilder: {
       addOrderBy: jest.Mock;
+      andWhere: jest.Mock;
+      getCount: jest.Mock;
       getMany: jest.Mock;
       orderBy: jest.Mock;
       where: jest.Mock;
     } = {
       addOrderBy: jest.fn(() => queryBuilder),
+      andWhere: jest.fn(() => queryBuilder),
+      getCount,
       getMany,
       orderBy: jest.fn(() => queryBuilder),
       where: jest.fn(() => queryBuilder),
     };
     definitions = {
       createQueryBuilder: jest.fn(() => queryBuilder),
+      find: jest.fn(async () => []),
     };
     service = new AgentConfigService(
       tools as never,
@@ -230,5 +246,73 @@ describe('agentConfigService', () => {
     await expect(service.listReferences('missing')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  it('工具列表带引用总数与已发布引用数', async () => {
+    tools.find.mockResolvedValue([
+      {
+        description: 'desc',
+        enabled: true,
+        id: 't1',
+        inputSchema: {},
+        key: 'query_metric',
+        kind: 'read',
+        name: '查指标',
+        outputSchema: {},
+        permissionCode: null,
+      },
+    ]);
+    definitions.find.mockResolvedValue([
+      { status: 'published', toolKeys: ['query_metric'] },
+      { status: 'draft', toolKeys: ['query_metric', 'query_metric'] },
+    ]);
+
+    const [item] = await service.listTools();
+
+    expect(item.referenceCount).toBe(2);
+    expect(item.publishedReferenceCount).toBe(1);
+  });
+
+  it('停用仍被已发布 Agent 引用的工具时拦截，要求显式 force', async () => {
+    tools.findOne.mockResolvedValue({
+      enabled: true,
+      id: 't1',
+      key: 'query_metric',
+    });
+    getCount.mockResolvedValue(2);
+
+    const err = await service
+      .updateTool('t1', { enabled: false })
+      .catch((error) => error);
+
+    expect(err).toBeInstanceOf(ConflictException);
+    expect((err as Error).message).toContain('2 个已发布 Agent');
+    expect(tools.update).not.toHaveBeenCalled();
+  });
+
+  it('传入 force 后允许停用并落库', async () => {
+    tools.findOne.mockResolvedValue({
+      enabled: true,
+      id: 't1',
+      key: 'query_metric',
+    });
+    getCount.mockResolvedValue(2);
+
+    await service.updateTool('t1', { enabled: false }, undefined, true);
+
+    expect(tools.update).toHaveBeenCalledWith('t1', { enabled: false });
+  });
+
+  it('没有已发布引用时直接停用，不要求 force', async () => {
+    tools.findOne.mockResolvedValue({
+      enabled: true,
+      id: 't1',
+      key: 'query_metric',
+    });
+    getCount.mockResolvedValue(0);
+
+    await service.updateTool('t1', { enabled: false });
+
+    expect(tools.update).toHaveBeenCalledWith('t1', { enabled: false });
   });
 });

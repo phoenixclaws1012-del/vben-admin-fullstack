@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
   IsNumber,
   IsObject,
@@ -12,6 +13,7 @@ import {
   Matches,
   Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
 
 /** 更新 Agent 定义 */
@@ -188,10 +190,60 @@ export class UpdateAgentToolDto {
   @IsBoolean()
   @IsOptional()
   enabled?: boolean;
+
+  /** 已发布 Agent 仍引用时，显式确认停用 */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  force?: boolean;
+}
+
+/** 指标过滤条件 */
+export class MetricFilterDto {
+  /** 取数表列名 */
+  @ApiProperty()
+  @IsString()
+  column!: string;
+
+  /** 操作符 */
+  @ApiProperty({
+    enum: ['eq', 'gt', 'gte', 'in', 'is_null', 'lt', 'lte', 'neq', 'not_null'],
+  })
+  @IsIn(['eq', 'gt', 'gte', 'in', 'is_null', 'lt', 'lte', 'neq', 'not_null'])
+  op!:
+    | 'eq'
+    | 'gt'
+    | 'gte'
+    | 'in'
+    | 'is_null'
+    | 'lt'
+    | 'lte'
+    | 'neq'
+    | 'not_null';
+
+  /** 比较值；in 传数组，is_null / not_null 省略 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  value?: unknown;
 }
 
 /** 指标新增/更新 */
 export class UpsertMetricDto {
+  /** 聚合方式；custom 时直接使用 expression */
+  @ApiPropertyOptional({
+    enum: ['avg', 'count', 'count_distinct', 'custom', 'max', 'min', 'sum'],
+  })
+  @IsIn(['avg', 'count', 'count_distinct', 'custom', 'max', 'min', 'sum'])
+  @IsOptional()
+  aggregation?:
+    | 'avg'
+    | 'count'
+    | 'count_distinct'
+    | 'custom'
+    | 'max'
+    | 'min'
+    | 'sum';
+
   /** 可用维度 */
   @ApiPropertyOptional({ type: [String] })
   @IsArray()
@@ -199,15 +251,30 @@ export class UpsertMetricDto {
   @IsString({ each: true })
   dimensions?: string[];
 
-  /** 聚合表达式 */
-  @ApiProperty()
+  /** 自定义聚合表达式；结构化口径由服务端编译后覆盖 */
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  expression!: string;
+  expression?: string;
+
+  /** 结构化过滤条件 */
+  @ApiPropertyOptional({ type: [MetricFilterDto] })
+  @IsArray()
+  @IsOptional()
+  @Type(() => MetricFilterDto)
+  @ValidateNested({ each: true })
+  filters?: MetricFilterDto[];
 
   /** 指标 key */
   @ApiProperty()
   @IsString()
   key!: string;
+
+  /** 度量列；count 允许 * */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  measure?: null | string;
 
   /** 指标名 */
   @ApiProperty()
