@@ -9,7 +9,7 @@ import { In, Repository } from 'typeorm';
 import { formatDateTime } from '../../common/date.util';
 import { firstInt, firstString } from '../../common/query.util';
 import { SessionService } from '../auth/session.service';
-import { DeptEntity } from '../depts/dept.entity';
+import { DeptEntity } from '../depts/entities/dept.entity';
 import { OnlineListQueryDto } from './dto/online-list-query.dto';
 
 /**

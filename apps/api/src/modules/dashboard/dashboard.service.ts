@@ -21,7 +21,7 @@ import { RedisService } from '../../redis/redis.service';
 import { SessionService } from '../auth/session.service';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { NoticeService } from '../notice/notice.service';
-import { UserEntity } from '../users/user.entity';
+import { UserEntity } from '../users/entities/user.entity';
 
 /** 概况缓存时长（秒）：首页允许一分钟的延迟 */
 const OVERVIEW_TTL = 60;

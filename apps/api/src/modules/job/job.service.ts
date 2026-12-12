@@ -16,10 +16,10 @@ import { CreateJobDto } from './dto/create-job.dto';
 import { JobListQueryDto } from './dto/job-list-query.dto';
 import { JobLogListQueryDto } from './dto/job-log-list-query.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
+import { JobLogEntity } from './entities/job-log.entity';
+import { JobEntity } from './entities/job.entity';
 import { JobHandlersService } from './job-handlers.service';
 import { JobLockService } from './job-lock.service';
-import { JobLogEntity } from './job-log.entity';
-import { JobEntity } from './job.entity';
 
 /** 管理列表每页上限 */
 const MAX_PAGE_SIZE = 200;

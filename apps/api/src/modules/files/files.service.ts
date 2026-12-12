@@ -14,9 +14,9 @@ import { Repository } from 'typeorm';
 import { firstInt, firstString } from '../../common/query.util';
 import { SystemConfigService } from '../config/config.service';
 import { FileListQueryDto } from './dto/file-list-query.dto';
+import { FileEntity } from './entities/file.entity';
 import { FileStorageService } from './file-storage.service';
 import { extractFileUrls, normalizeFileUrl } from './file-url.util';
-import { FileEntity } from './file.entity';
 import { normalizeUploadName } from './name-encoding.util';
 
 /** 扩展名到 MIME 的映射，未知类型回退为二进制流 */

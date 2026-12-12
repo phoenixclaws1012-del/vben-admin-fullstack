@@ -1,3 +1,5 @@
+import type { Response } from 'express';
+
 import type { AuthUser } from '../../common/current-user.decorator';
 
 import { unlink } from 'node:fs/promises';
@@ -20,7 +22,6 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Response } from 'express';
 import { memoryStorage } from 'multer';
 
 import { CurrentUser } from '../../common/current-user.decorator';

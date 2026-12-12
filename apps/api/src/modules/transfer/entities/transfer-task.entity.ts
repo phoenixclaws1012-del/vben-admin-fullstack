@@ -4,7 +4,7 @@ import type {
   TransferStatus,
 } from '@vben/contracts';
 
-import type { TransferTaskPayload } from './transfer.types';
+import type { TransferTaskPayload } from '../transfer.types';
 
 import {
   Column,

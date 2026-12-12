@@ -18,7 +18,7 @@ import { RedisService } from '../../redis/redis.service';
 import { SystemConfigService } from '../config/config.service';
 import { LoginLogService } from '../log/login-log.service';
 import { MenuService } from '../menu/menu.service';
-import { UserEntity } from '../users/user.entity';
+import { UserEntity } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { SessionService } from './session.service';
 

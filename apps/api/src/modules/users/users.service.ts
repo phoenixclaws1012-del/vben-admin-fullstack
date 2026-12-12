@@ -25,13 +25,13 @@ import {
   serializeCsvAsync,
 } from '../csv/csv-engine';
 import { DataScopeService } from '../data-scope/data-scope.service';
-import { DeptEntity } from '../depts/dept.entity';
-import { PostEntity } from '../posts/post.entity';
-import { RoleEntity } from '../roles/role.entity';
+import { DeptEntity } from '../depts/entities/dept.entity';
+import { PostEntity } from '../posts/entities/post.entity';
+import { RoleEntity } from '../roles/entities/role.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserListQueryDto } from './dto/user-list-query.dto';
-import { UserEntity } from './user.entity';
+import { UserEntity } from './entities/user.entity';
 
 /** 单次导出的最大行数 */
 const EXPORT_MAX_ROWS = 5000;

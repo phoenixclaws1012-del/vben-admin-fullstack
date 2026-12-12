@@ -2,9 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
-import { DeptEntity } from '../depts/dept.entity';
-import { UserEntity } from '../users/user.entity';
-import { PostEntity } from './post.entity';
+import { DeptEntity } from '../depts/entities/dept.entity';
+import { UserEntity } from '../users/entities/user.entity';
+import { PostEntity } from './entities/post.entity';
 import { PostsController } from './posts.controller';
 import { PostsService } from './posts.service';
 

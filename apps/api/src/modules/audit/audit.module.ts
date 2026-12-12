@@ -3,8 +3,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { AgentAuditController } from './audit.controller';
-import { AgentAuditEntity } from './audit.entity';
 import { AgentAuditService } from './audit.service';
+import { AgentAuditEntity } from './entities/audit.entity';
 
 /**
  * Agent 操作审计模块。

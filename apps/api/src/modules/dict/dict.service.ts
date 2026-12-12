@@ -16,14 +16,14 @@ import {
   readCsvRows,
   serializeCsvAsync,
 } from '../csv/csv-engine';
-import { DictDataEntity } from './dict-data.entity';
-import { DictTypeEntity } from './dict-type.entity';
 import { CreateDictDataDto } from './dto/create-dict-data.dto';
 import { CreateDictTypeDto } from './dto/create-dict-type.dto';
 import { DictDataListQueryDto } from './dto/dict-data-list-query.dto';
 import { DictTypeListQueryDto } from './dto/dict-type-list-query.dto';
 import { UpdateDictDataDto } from './dto/update-dict-data.dto';
 import { UpdateDictTypeDto } from './dto/update-dict-type.dto';
+import { DictDataEntity } from './entities/dict-data.entity';
+import { DictTypeEntity } from './entities/dict-type.entity';
 
 /**
  * 把纯数字字符串还原为 number，其余保持字符串。

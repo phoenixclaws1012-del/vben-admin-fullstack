@@ -8,8 +8,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { cronMatches } from './cron.util';
+import { JobEntity } from './entities/job.entity';
 import { JobLockService } from './job-lock.service';
-import { JobEntity } from './job.entity';
 import { JobService } from './job.service';
 
 /** 调度检查间隔：20 秒，保证每分钟至少命中一次 */

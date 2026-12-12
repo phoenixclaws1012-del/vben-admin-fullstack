@@ -4,7 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+import { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
 import { AUDIT_ACTION, AUDIT_RESOURCE } from '../audit/audit-actions';
 import { EMPTY_AUDIT_CONTEXT } from '../audit/audit-context';
 import { AgentAuditService } from '../audit/audit.service';

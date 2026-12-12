@@ -1,4 +1,4 @@
-import type { JobEntity } from './job.entity';
+import type { JobEntity } from './entities/job.entity';
 
 import { ConflictException } from '@nestjs/common';
 

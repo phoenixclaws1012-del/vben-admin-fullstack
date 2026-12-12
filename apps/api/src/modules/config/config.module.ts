@@ -2,10 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
-import { ConfigLogEntity } from './config-log.entity';
 import { SystemConfigController } from './config.controller';
-import { ConfigEntity } from './config.entity';
 import { SystemConfigService } from './config.service';
+import { ConfigLogEntity } from './entities/config-log.entity';
+import { ConfigEntity } from './entities/config.entity';
 
 @Module({
   imports: [

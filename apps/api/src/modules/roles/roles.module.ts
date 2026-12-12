@@ -2,11 +2,11 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
-import { DeptEntity } from '../depts/dept.entity';
-import { MenuEntity } from '../menu/menu.entity';
-import { UserEntity } from '../users/user.entity';
-import { RoleScopeLogEntity } from './role-scope-log.entity';
-import { RoleEntity } from './role.entity';
+import { DeptEntity } from '../depts/entities/dept.entity';
+import { MenuEntity } from '../menu/entities/menu.entity';
+import { UserEntity } from '../users/entities/user.entity';
+import { RoleScopeLogEntity } from './entities/role-scope-log.entity';
+import { RoleEntity } from './entities/role.entity';
 import { RolesController } from './roles.controller';
 import { RolesService } from './roles.service';
 

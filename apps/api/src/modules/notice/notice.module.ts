@@ -2,11 +2,11 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
-import { DeptEntity } from '../depts/dept.entity';
+import { DeptEntity } from '../depts/entities/dept.entity';
 import { FilesModule } from '../files/files.module';
-import { NoticeReadEntity } from './notice-read.entity';
+import { NoticeReadEntity } from './entities/notice-read.entity';
+import { NoticeEntity } from './entities/notice.entity';
 import { NoticeController } from './notice.controller';
-import { NoticeEntity } from './notice.entity';
 import { NoticeService } from './notice.service';
 
 @Module({

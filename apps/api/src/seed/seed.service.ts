@@ -5,17 +5,17 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Repository } from 'typeorm';
 
-import { DeptEntity } from '../modules/depts/dept.entity';
-import { DictDataEntity } from '../modules/dict/dict-data.entity';
-import { DictTypeEntity } from '../modules/dict/dict-type.entity';
-import { JobEntity } from '../modules/job/job.entity';
-import { MenuEntity } from '../modules/menu/menu.entity';
-import { NoticeReadEntity } from '../modules/notice/notice-read.entity';
-import { NoticeEntity } from '../modules/notice/notice.entity';
-import { PostEntity } from '../modules/posts/post.entity';
-import { RoleEntity } from '../modules/roles/role.entity';
-import { TransferTaskEntity } from '../modules/transfer/transfer-task.entity';
-import { UserEntity } from '../modules/users/user.entity';
+import { DeptEntity } from '../modules/depts/entities/dept.entity';
+import { DictDataEntity } from '../modules/dict/entities/dict-data.entity';
+import { DictTypeEntity } from '../modules/dict/entities/dict-type.entity';
+import { JobEntity } from '../modules/job/entities/job.entity';
+import { MenuEntity } from '../modules/menu/entities/menu.entity';
+import { NoticeReadEntity } from '../modules/notice/entities/notice-read.entity';
+import { NoticeEntity } from '../modules/notice/entities/notice.entity';
+import { PostEntity } from '../modules/posts/entities/post.entity';
+import { RoleEntity } from '../modules/roles/entities/role.entity';
+import { TransferTaskEntity } from '../modules/transfer/entities/transfer-task.entity';
+import { UserEntity } from '../modules/users/entities/user.entity';
 import { RedisService } from '../redis/redis.service';
 import {
   AGENT_ADMIN_MENU_IDS,

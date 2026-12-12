@@ -2,14 +2,14 @@ import { join } from 'node:path';
 
 import { DataSource } from 'typeorm';
 
-import { DeptEntity } from '../modules/depts/dept.entity';
-import { DictDataEntity } from '../modules/dict/dict-data.entity';
-import { DictTypeEntity } from '../modules/dict/dict-type.entity';
-import { LogEntity } from '../modules/log/log.entity';
-import { LoginLogEntity } from '../modules/log/login-log.entity';
-import { MenuEntity } from '../modules/menu/menu.entity';
-import { RoleEntity } from '../modules/roles/role.entity';
-import { UserEntity } from '../modules/users/user.entity';
+import { DeptEntity } from '../modules/depts/entities/dept.entity';
+import { DictDataEntity } from '../modules/dict/entities/dict-data.entity';
+import { DictTypeEntity } from '../modules/dict/entities/dict-type.entity';
+import { LogEntity } from '../modules/log/entities/log.entity';
+import { LoginLogEntity } from '../modules/log/entities/login-log.entity';
+import { MenuEntity } from '../modules/menu/entities/menu.entity';
+import { RoleEntity } from '../modules/roles/entities/role.entity';
+import { UserEntity } from '../modules/users/entities/user.entity';
 
 import 'reflect-metadata';
 import 'dotenv/config';

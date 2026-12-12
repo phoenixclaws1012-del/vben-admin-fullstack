@@ -4,8 +4,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { AgentDefinitionEntity } from '../agent-core/entities/agent-definition.entity';
-import { AgentToolEntity } from '../agent-core/entities/agent-tool.entity';
+import { AgentDefinitionEntity } from '../agent/entities/agent-definition.entity';
+import { AgentToolEntity } from '../agent/entities/agent-tool.entity';
 
 /**
  * 工具引用反查。

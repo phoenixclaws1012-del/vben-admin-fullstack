@@ -27,11 +27,11 @@ import {
   encryptSecret,
   usingDevFallbackKey,
 } from './config-crypto.util';
-import { ConfigLogEntity } from './config-log.entity';
-import { ConfigEntity } from './config.entity';
 import { ConfigListQueryDto } from './dto/config-list-query.dto';
 import { CreateConfigDto } from './dto/create-config.dto';
 import { UpdateConfigDto } from './dto/update-config.dto';
+import { ConfigLogEntity } from './entities/config-log.entity';
+import { ConfigEntity } from './entities/config.entity';
 
 /** 演示/开发环境的固定初始密码；生产必须通过 INIT_PASSWORD 显式提供 */
 const DEMO_INIT_PASSWORD =

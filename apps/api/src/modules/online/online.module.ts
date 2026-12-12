@@ -3,7 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthModule } from '../auth/auth.module';
 import { DataScopeModule } from '../data-scope/data-scope.module';
-import { DeptEntity } from '../depts/dept.entity';
+import { DeptEntity } from '../depts/entities/dept.entity';
 import { OnlineController } from './online.controller';
 import { OnlineService } from './online.service';
 

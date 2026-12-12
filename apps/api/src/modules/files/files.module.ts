@@ -3,8 +3,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { SystemConfigModule } from '../config/config.module';
 import { DataScopeModule } from '../data-scope/data-scope.module';
+import { FileEntity } from './entities/file.entity';
 import { FileStorageService } from './file-storage.service';
-import { FileEntity } from './file.entity';
 import { FilesController } from './files.controller';
 import { FilesService } from './files.service';
 

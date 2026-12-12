@@ -7,7 +7,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { firstString, parsePaging } from '../../common/query.util';
-import { AgentAuditEntity } from './audit.entity';
+import { AgentAuditEntity } from './entities/audit.entity';
 
 /** 审计记录输入 */
 export interface AuditRecordInput {

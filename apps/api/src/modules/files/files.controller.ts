@@ -1,3 +1,5 @@
+import type { Response } from 'express';
+
 import type { AuthUser } from '../../common/current-user.decorator';
 
 import {
@@ -21,7 +23,6 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { Response } from 'express';
 import { memoryStorage } from 'multer';
 
 import { CurrentUser } from '../../common/current-user.decorator';
@@ -70,8 +71,8 @@ export class FilesController {
 
   /** 分页查询文件 */
   @ApiOperation({ summary: '分页查询文件' })
-  @GlobalList()
   @Get('list')
+  @GlobalList()
   @Permissions('System:File:List')
   @RequireGlobalScope()
   async list(@Query() query: FileListQueryDto) {

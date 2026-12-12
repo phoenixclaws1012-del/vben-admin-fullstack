@@ -21,14 +21,14 @@ import {
   richTextHasContent,
   sanitizeRichText,
 } from '../../common/rich-text.util';
-import { DeptEntity } from '../depts/dept.entity';
+import { DeptEntity } from '../depts/entities/dept.entity';
 import { FilesService } from '../files/files.service';
 import { CreateNoticeDto } from './dto/create-notice.dto';
 import { MyNoticeListQueryDto } from './dto/my-notice-list-query.dto';
 import { NoticeListQueryDto } from './dto/notice-list-query.dto';
 import { UpdateNoticeDto } from './dto/update-notice.dto';
-import { NoticeReadEntity } from './notice-read.entity';
-import { NoticeEntity } from './notice.entity';
+import { NoticeReadEntity } from './entities/notice-read.entity';
+import { NoticeEntity } from './entities/notice.entity';
 
 /** 管理列表最多返回的条数上限 */
 const MAX_PAGE_SIZE = 200;

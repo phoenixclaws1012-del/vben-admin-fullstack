@@ -7,7 +7,7 @@ import {
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 
-import { LogEntity } from './log.entity';
+import { LogEntity } from './entities/log.entity';
 import { LogService } from './log.service';
 
 /** 需要写入操作日志的模块路径 → 模块编码 */

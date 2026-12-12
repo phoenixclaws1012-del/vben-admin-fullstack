@@ -3,8 +3,8 @@ import type { AuditContext } from './audit-context';
 import { DataSource, Repository } from 'typeorm';
 
 import { AUDIT_ACTION, AUDIT_RESOURCE } from './audit-actions';
-import { AgentAuditEntity } from './audit.entity';
 import { AgentAuditService } from './audit.service';
+import { AgentAuditEntity } from './entities/audit.entity';
 
 import 'dotenv/config';
 

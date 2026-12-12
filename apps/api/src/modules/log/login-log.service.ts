@@ -11,9 +11,9 @@ import { parseUserAgent } from '../../common/user-agent.util';
 import { serializeCsvAsync } from '../csv/csv-engine';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { LoginLogListQueryDto } from './dto/login-log-list-query.dto';
+import { LoginLogEntity } from './entities/login-log.entity';
 import { IpLocationService } from './ip-location.service';
 import { LogService } from './log.service';
-import { LoginLogEntity } from './login-log.entity';
 
 /** 单次导出的最大行数 */
 const EXPORT_MAX_ROWS = 5000;

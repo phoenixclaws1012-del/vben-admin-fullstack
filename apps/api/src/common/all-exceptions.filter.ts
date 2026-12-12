@@ -1,3 +1,5 @@
+import type { Response } from 'express';
+
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -8,7 +10,6 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { Response } from 'express';
 import { QueryFailedError } from 'typeorm';
 
 /** PostgreSQL 错误码到业务提示的映射。 */

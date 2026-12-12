@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
-import { TransferTaskEntity } from './transfer-task.entity';
+import { TransferTaskEntity } from './entities/transfer-task.entity';
 import { TransferController } from './transfer.controller';
 import { TransferService } from './transfer.service';
 

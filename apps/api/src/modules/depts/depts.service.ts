@@ -9,12 +9,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
 import { DataScopeService } from '../data-scope/data-scope.service';
-import { RoleEntity } from '../roles/role.entity';
-import { UserEntity } from '../users/user.entity';
-import { DeptLeaderLogEntity } from './dept-leader-log.entity';
-import { DeptEntity } from './dept.entity';
+import { RoleEntity } from '../roles/entities/role.entity';
+import { UserEntity } from '../users/entities/user.entity';
 import { CreateDeptDto } from './dto/create-dept.dto';
 import { UpdateDeptDto } from './dto/update-dept.dto';
+import { DeptLeaderLogEntity } from './entities/dept-leader-log.entity';
+import { DeptEntity } from './entities/dept.entity';
 
 /**
  * 部门服务：负责部门树的查询与维护。

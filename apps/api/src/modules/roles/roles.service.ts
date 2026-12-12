@@ -11,15 +11,15 @@ import { In, Repository } from 'typeorm';
 
 import { firstInt, firstString } from '../../common/query.util';
 import { DataScopeService } from '../data-scope/data-scope.service';
-import { DeptEntity } from '../depts/dept.entity';
-import { MenuEntity } from '../menu/menu.entity';
-import { UserEntity } from '../users/user.entity';
+import { DeptEntity } from '../depts/entities/dept.entity';
+import { MenuEntity } from '../menu/entities/menu.entity';
+import { UserEntity } from '../users/entities/user.entity';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { RoleListQueryDto } from './dto/role-list-query.dto';
 import { RoleMemberQueryDto } from './dto/role-member-query.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
-import { RoleScopeLogEntity } from './role-scope-log.entity';
-import { RoleEntity } from './role.entity';
+import { RoleScopeLogEntity } from './entities/role-scope-log.entity';
+import { RoleEntity } from './entities/role.entity';
 
 /**
  * 角色服务：负责角色查询、创建、修改与删除。

@@ -1,7 +1,7 @@
 import type { SystemMenuImpact } from '@vben/contracts';
 
 import type { AuthUser } from '../../common/current-user.decorator';
-import type { MenuType } from './menu.entity';
+import type { MenuType } from './entities/menu.entity';
 
 import { randomUUID } from 'node:crypto';
 
@@ -14,12 +14,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
 import { RedisService } from '../../redis/redis.service';
-import { RoleEntity } from '../roles/role.entity';
-import { UserEntity } from '../users/user.entity';
+import { RoleEntity } from '../roles/entities/role.entity';
+import { UserEntity } from '../users/entities/user.entity';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
-import { MenuTrashEntity } from './menu-trash.entity';
-import { MenuEntity } from './menu.entity';
+import { MenuTrashEntity } from './entities/menu-trash.entity';
+import { MenuEntity } from './entities/menu.entity';
 
 const MENU_TYPES = new Set<MenuType>([
   'button',

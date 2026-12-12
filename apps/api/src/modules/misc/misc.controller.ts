@@ -1,3 +1,5 @@
+import type { Response } from 'express';
+
 import type { AuthUser } from '../../common/current-user.decorator';
 
 import {
@@ -13,7 +15,6 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { Response } from 'express';
 import { memoryStorage } from 'multer';
 
 import { CurrentUser } from '../../common/current-user.decorator';

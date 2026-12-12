@@ -8,7 +8,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
-import { AgentToolEntity } from '../agent-core/entities/agent-tool.entity';
+import { AgentToolEntity } from '../agent/entities/agent-tool.entity';
 import { MenuService } from '../menu/menu.service';
 import { ClarifyTool } from './tools/clarify.tool';
 import { DescribeMetricTool } from './tools/describe-metric.tool';

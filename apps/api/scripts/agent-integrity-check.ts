@@ -1,9 +1,9 @@
 import { DataSource } from 'typeorm';
 
-import { AgentDefinitionEntity } from '../src/modules/agent-core/entities/agent-definition.entity';
-import { AgentModelEntity } from '../src/modules/agent-core/entities/agent-model.entity';
-import { AgentRunEntity } from '../src/modules/agent-core/entities/agent-run.entity';
-import { AgentToolEntity } from '../src/modules/agent-core/entities/agent-tool.entity';
+import { AgentDefinitionEntity } from '../src/modules/agent/entities/agent-definition.entity';
+import { AgentModelEntity } from '../src/modules/agent/entities/agent-model.entity';
+import { AgentRunEntity } from '../src/modules/agent/entities/agent-run.entity';
+import { AgentToolEntity } from '../src/modules/agent/entities/agent-tool.entity';
 import { KnowledgeChunkEntity } from '../src/modules/knowledge/entities/knowledge-chunk.entity';
 import { KnowledgeDocumentEntity } from '../src/modules/knowledge/entities/knowledge-document.entity';
 

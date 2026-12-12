@@ -16,9 +16,9 @@ import { firstInt, firstString } from '../../common/query.util';
 import { serializeCsvAsync } from '../csv/csv-engine';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { LogListQueryDto } from './dto/log-list-query.dto';
+import { LogArchiveEntity } from './entities/log-archive.entity';
+import { LogEntity } from './entities/log.entity';
 import { IpLocationService } from './ip-location.service';
-import { LogArchiveEntity } from './log-archive.entity';
-import { LogEntity } from './log.entity';
 
 /** 单次导出的最大行数 */
 const EXPORT_MAX_ROWS = 5000;

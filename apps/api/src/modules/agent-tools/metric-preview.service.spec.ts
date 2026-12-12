@@ -1,5 +1,5 @@
 import type { AuthUser } from '../../common/current-user.decorator';
-import type { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+import type { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
 
 import {
   BadRequestException,

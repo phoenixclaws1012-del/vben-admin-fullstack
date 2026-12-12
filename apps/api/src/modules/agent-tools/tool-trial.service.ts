@@ -16,7 +16,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { AgentToolEntity } from '../agent-core/entities/agent-tool.entity';
+import { AgentToolEntity } from '../agent/entities/agent-tool.entity';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { ToolRegistryService } from './tool-registry.service';
 

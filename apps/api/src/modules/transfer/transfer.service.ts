@@ -32,13 +32,13 @@ import {
   serializeCsv,
 } from '../csv/csv-core';
 import { TransferTaskListQueryDto } from './dto/transfer-task-list-query.dto';
+import { TransferTaskEntity } from './entities/transfer-task.entity';
 import {
   ensureTransferStorage,
   TRANSFER_RETENTION_DAYS,
   TRANSFER_UPLOAD_SUFFIX,
   transferFilePath,
 } from './transfer-storage.util';
-import { TransferTaskEntity } from './transfer-task.entity';
 
 /** 列表最多返回条数 */
 const MAX_PAGE_SIZE = 200;

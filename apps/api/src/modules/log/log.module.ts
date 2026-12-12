@@ -4,13 +4,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { TransferModule } from '../transfer/transfer.module';
+import { LogArchiveEntity } from './entities/log-archive.entity';
+import { LogEntity } from './entities/log.entity';
+import { LoginLogEntity } from './entities/login-log.entity';
 import { IpLocationService } from './ip-location.service';
-import { LogArchiveEntity } from './log-archive.entity';
 import { LogController } from './log.controller';
-import { LogEntity } from './log.entity';
 import { LogInterceptor } from './log.interceptor';
 import { LogService } from './log.service';
-import { LoginLogEntity } from './login-log.entity';
 import { LoginLogService } from './login-log.service';
 
 /**

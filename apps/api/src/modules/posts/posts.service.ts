@@ -7,12 +7,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
 import { firstInt, firstString } from '../../common/query.util';
-import { DeptEntity } from '../depts/dept.entity';
-import { UserEntity } from '../users/user.entity';
+import { DeptEntity } from '../depts/entities/dept.entity';
+import { UserEntity } from '../users/entities/user.entity';
 import { CreatePostDto } from './dto/create-post.dto';
 import { PostListQueryDto } from './dto/post-list-query.dto';
 import { UpdatePostDto } from './dto/update-post.dto';
-import { PostEntity } from './post.entity';
+import { PostEntity } from './entities/post.entity';
 
 /**
  * 岗位服务：岗位的增删改查与用户关联校验。

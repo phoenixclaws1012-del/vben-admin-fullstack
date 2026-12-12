@@ -1,4 +1,4 @@
-import type { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+import type { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
 import type { ResolvedDataScope } from '../data-scope/data-scope.service';
 
 import { buildScopeFragment, resolveDimensionColumn } from './data-scope-sql';
