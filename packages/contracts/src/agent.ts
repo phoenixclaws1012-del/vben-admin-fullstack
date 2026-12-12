@@ -12,6 +12,9 @@ export type AgentStatus = 'draft' | 'published';
 /** 工具类型：只读、写入、交互（反问） */
 export type AgentToolKind = 'interactive' | 'read' | 'write';
 
+/** 工具风险等级 */
+export type AgentToolRisk = 'high' | 'low' | 'medium';
+
 /** 运行状态 */
 export type AgentRunStatus = 'failed' | 'running' | 'stopped' | 'succeeded';
 
@@ -236,6 +239,40 @@ export interface AgentToolItem {
   referenceCount: number;
   /** 其中已发布的 Agent 数；停用会影响这些线上 Agent */
   publishedReferenceCount: number;
+  /** 当前配置版本 */
+  version: number;
+  /** 配置负责人 */
+  owner: null | string;
+  /** 风险等级 */
+  riskLevel: AgentToolRisk;
+  /** 是否已弃用 */
+  deprecated: boolean;
+  /** 最近修改人名称 */
+  updatedByName: null | string;
+  /** 最近修改时间 */
+  updatedAt: string;
+  /** 历史版本数 */
+  revisionCount: number;
+}
+
+/** 工具配置的历史版本 */
+export interface AgentToolRevision {
+  /** 主键 */
+  id: string;
+  /** 版本号 */
+  version: number;
+  /** seed / update / rollback */
+  action: string;
+  /** 变更说明 */
+  changeNote: null | string;
+  /** 回滚来源版本 */
+  sourceVersion: null | number;
+  /** 操作人 */
+  operatorName: null | string;
+  /** 创建时间 */
+  createdAt: string;
+  /** 当时的配置快照；列表接口不返回完整快照 */
+  snapshot?: Record<string, unknown>;
 }
 
 /** 工具近 N 天运行概况，由 tool span 聚合而来 */
@@ -341,6 +378,30 @@ export interface MetricFilter {
   op: MetricFilterOp;
   /** 比较值；in 为数组，null 判断可省略 */
   value?: unknown;
+}
+
+/** 指标时间粒度：不聚合时间、按日、按周（周一开始）、按月 */
+export type MetricGrain = 'day' | 'month' | 'week';
+
+/** 指标周期对比方式 */
+export type MetricComparison = 'none' | 'previous_period' | 'previous_year';
+
+/** 周期对比结果；小样本时只返回 suppressed，不返回差值 */
+export interface MetricComparisonResult {
+  /** 对比窗口标签 */
+  label: string;
+  /** 对比窗口起始日 */
+  from: string;
+  /** 对比窗口结束日 */
+  to: string;
+  /** 对比窗口的数值；被披露策略抑制时为 null */
+  previousValue: null | number;
+  /** 当前值 - 对比值 */
+  delta: null | number;
+  /** 环比/同比百分比；对比值为 0 或缺失时为 null */
+  deltaPct: null | number;
+  /** 对比窗口是否因样本不足被抑制 */
+  suppressed: boolean;
 }
 
 /** 指标定义 */
@@ -675,6 +736,10 @@ export interface AgentMetricPreviewInput {
   to: string;
   /** 分组维度，必须属于该指标的 dimensions */
   dimension?: string;
+  /** 时间粒度；与 dimension 互斥 */
+  grain?: MetricGrain;
+  /** 周期对比；仅支持不分组、不拆时间粒度的总量 */
+  comparison?: MetricComparison;
   /** IANA 时区，非法或缺省回退 Asia/Shanghai */
   timezone?: string;
 }
@@ -685,10 +750,14 @@ export interface AgentMetricPreviewResult {
   columns: string[];
   /** 披露策略说明；没有分组被隐藏时不返回 */
   note?: string;
-  /** 结果行，最多 20 行；小样本分组已隐藏 */
+  /** 结果行，分组最多 20 行、时间序列最多 90 行；小样本分组已隐藏 */
   rows: Record<string, unknown>[];
   /** 实际返回行数 */
   rowCount: number;
+  /** 本次使用的时间粒度 */
+  grain?: MetricGrain;
+  /** 周期对比；仅总量查询返回 */
+  comparison?: MetricComparisonResult;
   /** 因样本不足被隐藏的分组数（含互补抑制） */
   suppressedCount: number;
 }
