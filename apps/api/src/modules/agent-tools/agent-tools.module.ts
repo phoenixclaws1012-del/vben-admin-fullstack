@@ -9,6 +9,7 @@ import { MetricCatalogService } from './metric-catalog.service';
 import { MetricInsightsService } from './metric-insights.service';
 import { MetricPreviewService } from './metric-preview.service';
 import { MetricValidationService } from './metric-validation.service';
+import { MetricYamlService } from './metric-yaml.service';
 import { ReadonlyQueryService } from './readonly-query.service';
 import { ToolReferenceService } from './tool-reference.service';
 import { ToolRegistryService } from './tool-registry.service';
@@ -31,6 +32,7 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
     MetricInsightsService,
     MetricPreviewService,
     MetricValidationService,
+    MetricYamlService,
     ReadonlyQueryService,
     ToolReferenceService,
     ToolRegistryService,
@@ -50,6 +52,7 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
     MetricInsightsService,
     MetricPreviewService,
     MetricValidationService,
+    MetricYamlService,
     QueryMetricTool,
     ReadonlyQueryService,
     RenderChartTool,

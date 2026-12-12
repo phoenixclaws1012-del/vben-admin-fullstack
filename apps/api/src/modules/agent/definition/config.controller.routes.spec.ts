@@ -82,6 +82,74 @@ describe('agentConfigController 数据接入路由', () => {
     ]);
   });
 
+  it('指标版本历史绑定 GET metric/:id/revisions 与 Metric:List', () => {
+    const handler = proto.listMetricRevisions;
+
+    expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(
+      'metric/:id/revisions',
+    );
+    expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(
+      RequestMethod.GET,
+    );
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, handler)).toEqual([
+      'Agent:Metric:List',
+    ]);
+  });
+
+  it('指标回滚绑定 POST metric/:id/rollback 与 Metric:Edit', () => {
+    const handler = proto.rollbackMetric;
+
+    expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(
+      'metric/:id/rollback',
+    );
+    expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(
+      RequestMethod.POST,
+    );
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, handler)).toEqual([
+      'Agent:Metric:Edit',
+    ]);
+  });
+
+  it('yAML 导出绑定 GET metric/export/yaml 与 Metric:List', () => {
+    const handler = proto.exportMetricYaml;
+
+    expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(
+      'metric/export/yaml',
+    );
+    expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(
+      RequestMethod.GET,
+    );
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, handler)).toEqual([
+      'Agent:Metric:List',
+    ]);
+  });
+
+  it('yAML 导入绑定 POST metric/import 与 Metric:Edit', () => {
+    const handler = proto.importMetricYaml;
+
+    expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe('metric/import');
+    expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(
+      RequestMethod.POST,
+    );
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, handler)).toEqual([
+      'Agent:Metric:Edit',
+    ]);
+  });
+
+  it('调用看板绑定 GET metric/usage/dashboard 与 Metric:List', () => {
+    const handler = proto.metricUsageDashboard;
+
+    expect(Reflect.getMetadata(PATH_METADATA, handler)).toBe(
+      'metric/usage/dashboard',
+    );
+    expect(Reflect.getMetadata(METHOD_METADATA, handler)).toBe(
+      RequestMethod.GET,
+    );
+    expect(Reflect.getMetadata(PERMISSIONS_KEY, handler)).toEqual([
+      'Agent:Metric:List',
+    ]);
+  });
+
   it('按指标生成评测绑定 POST metric/:id/eval-cases 与 Definition:Edit', () => {
     const handler = proto.generateMetricEvalCases;
 

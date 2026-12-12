@@ -330,7 +330,15 @@ describe('metricCatalogService.upsert 保存收口', () => {
       findOne: jest.fn(async () => null),
       save: jest.fn(async (value: unknown) => value),
     };
-    const catalog = new MetricCatalogService(repo as never, validation);
+    const revisions = {
+      create: jest.fn((value: unknown) => value),
+      save: jest.fn(async (value: unknown) => value),
+    };
+    const catalog = new MetricCatalogService(
+      repo as never,
+      revisions as never,
+      validation,
+    );
     return { catalog, repo };
   }
 

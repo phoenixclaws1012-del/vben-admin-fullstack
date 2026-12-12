@@ -227,6 +227,41 @@ export class AgentAuditService {
   }
 
   /**
+   * 按天统计各指标取数次数。
+   *
+   * 日期按 Asia/Shanghai 切分，避免服务器 UTC 与用户本地日期错位。
+   *
+   * @param since 统计起点
+   */
+  async metricQueryDaily(
+    since: Date,
+  ): Promise<{ count: number; date: string; key: string }[]> {
+    const rows = await this.repo
+      .createQueryBuilder('audit')
+      .select('audit.resource_key', 'key')
+      .addSelect(
+        `to_char(audit.created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')`,
+        'date',
+      )
+      .addSelect('COUNT(*)', 'count')
+      .where('audit.action = :action', { action: AUDIT_ACTION.MetricQuery })
+      .andWhere('audit.created_at >= :since', { since })
+      .andWhere('audit.resource_key IS NOT NULL')
+      .groupBy('audit.resource_key')
+      .addGroupBy(
+        `to_char(audit.created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD')`,
+      )
+      .getRawMany<{ count: string; date: string; key: string }>();
+    return rows
+      .filter((row) => Boolean(row.key && row.date))
+      .map((row) => ({
+        count: Number(row.count) || 0,
+        date: row.date,
+        key: row.key,
+      }));
+  }
+
+  /**
    * 写入一条审计记录。
    *
    * 序列化 / 落库异常都被吞在内部，调用方不需要 try-catch。

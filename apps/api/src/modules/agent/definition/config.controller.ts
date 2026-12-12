@@ -4,9 +4,13 @@ import type {
   AgentDefinitionDeleteResult,
   AgentEvalCase,
   AgentMetricEvalCaseGenerateResult,
+  AgentMetricImportResult,
   AgentMetricPreviewInput,
+  AgentMetricRevision,
   AgentMetricTable,
+  AgentMetricUsageDashboard,
   AgentMetricUsageResult,
+  AgentMetricYamlExport,
   AgentModelReference,
 } from '@vben/contracts';
 
@@ -22,6 +26,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -32,6 +37,7 @@ import { GlobalList, Permissions } from '../../../common/decorators';
 import { MetricCatalogService } from '../../agent-tools/metric-catalog.service';
 import { MetricInsightsService } from '../../agent-tools/metric-insights.service';
 import { MetricPreviewService } from '../../agent-tools/metric-preview.service';
+import { MetricYamlService } from '../../agent-tools/metric-yaml.service';
 import { buildAuditContext } from '../../audit/audit-context';
 import { DataScopeGuard } from '../../data-scope/data-scope.guard';
 import {
@@ -39,7 +45,9 @@ import {
   CreateAgentModelDto,
   CreateAgentModelProviderDto,
   GenerateMetricEvalCasesDto,
+  ImportMetricYamlDto,
   RollbackAgentToolDto,
+  RollbackMetricDto,
   UpdateAgentDefinitionDto,
   UpdateAgentModelDto,
   UpdateAgentModelProviderDto,
@@ -69,6 +77,7 @@ export class AgentConfigController {
     private readonly metrics: MetricCatalogService,
     private readonly metricInsights: MetricInsightsService,
     private readonly metricPreview: MetricPreviewService,
+    private readonly metricYaml: MetricYamlService,
   ) {}
 
   /** 新增 Agent 定义 */
@@ -138,6 +147,15 @@ export class AgentConfigController {
     return { id };
   }
 
+  /** 导出全部指标为 YAML */
+  @ApiOperation({ summary: '导出指标 YAML' })
+  @Get('metric/export/yaml')
+  @GlobalList()
+  @Permissions('Agent:Metric:List')
+  async exportMetricYaml(): Promise<AgentMetricYamlExport> {
+    return this.metricYaml.exportYaml();
+  }
+
   /** 按指标生成评测用例：总量、分组、趋势各一条 */
   @ApiOperation({ summary: '按指标生成评测用例' })
   @Permissions('Agent:Definition:Edit')
@@ -160,6 +178,24 @@ export class AgentConfigController {
     };
   }
 
+  /** 导入指标 YAML：默认只校验，dryRun=false 才写入 */
+  @ApiOperation({ summary: '导入指标 YAML' })
+  @Permissions('Agent:Metric:Edit')
+  @Post('metric/import')
+  async importMetricYaml(
+    @Body() body: ImportMetricYamlDto,
+    @Req() request: Request,
+  ): Promise<AgentMetricImportResult> {
+    return this.metricYaml.importYaml(
+      body.content,
+      buildAuditContext(request),
+      {
+        dryRun: body.dryRun !== false,
+        overwrite: body.overwrite ?? false,
+      },
+    );
+  }
+
   /** 定义列表 */
   @ApiOperation({ summary: 'Agent 定义列表' })
   @Get('definition/list')
@@ -168,6 +204,17 @@ export class AgentConfigController {
   async listDefinitions() {
     const rows = await this.definitions.listAll();
     return rows.map((row) => this.definitions.toDto(row));
+  }
+
+  /** 指标版本历史 */
+  @ApiOperation({ summary: '指标版本历史' })
+  @Get('metric/:id/revisions')
+  @GlobalList()
+  @Permissions('Agent:Metric:List')
+  async listMetricRevisions(
+    @Param('id') id: string,
+  ): Promise<AgentMetricRevision[]> {
+    return this.metrics.listRevisions(id);
   }
 
   /** 指标列表 */
@@ -251,6 +298,17 @@ export class AgentConfigController {
     return this.metricInsights.usage();
   }
 
+  /** 指标调用看板：总量、活跃指标、趋势与 Top */
+  @ApiOperation({ summary: '指标调用看板' })
+  @Get('metric/usage/dashboard')
+  @GlobalList()
+  @Permissions('Agent:Metric:List')
+  async metricUsageDashboard(
+    @Query('days') days?: string,
+  ): Promise<AgentMetricUsageDashboard> {
+    return this.metricInsights.dashboard(days);
+  }
+
   /** 指标试算：上线前用只读池跑一次，SQL 由指标定义拼出，不接收用户 SQL */
   @ApiOperation({ summary: '指标试算' })
   @Permissions('Agent:Metric:Edit')
@@ -320,6 +378,23 @@ export class AgentConfigController {
   async removeModel(@Param('id') id: string, @Req() request: Request) {
     await this.configService.deleteModel(id, buildAuditContext(request));
     return { id };
+  }
+
+  /** 回滚指标版本：复制历史快照生成新版本 */
+  @ApiOperation({ summary: '回滚指标版本' })
+  @Permissions('Agent:Metric:Edit')
+  @Post('metric/:id/rollback')
+  async rollbackMetric(
+    @Param('id') id: string,
+    @Body() body: RollbackMetricDto,
+    @Req() request: Request,
+  ) {
+    return this.metrics.rollback(
+      id,
+      body.version,
+      buildAuditContext(request),
+      body.changeNote,
+    );
   }
 
   /** 回滚工具配置版本 */

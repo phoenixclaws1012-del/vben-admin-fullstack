@@ -289,6 +289,12 @@ export class UpsertMetricDto {
     | 'min'
     | 'sum';
 
+  /** 变更说明，写入指标版本历史 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  changeNote?: string;
+
   /** 可用维度 */
   @ApiPropertyOptional({ type: [String] })
   @IsArray()
@@ -369,6 +375,41 @@ export class GenerateMetricEvalCasesDto {
 
 /** 更新指标：字段全部可选，服务端按 id 合并旧值 */
 export class UpdateMetricDto extends PartialType(UpsertMetricDto) {}
+
+/** 回滚指标版本 */
+export class RollbackMetricDto {
+  /** 回滚说明 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  changeNote?: string;
+
+  /** 目标版本号 */
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  version!: number;
+}
+
+/** 导入指标 YAML */
+export class ImportMetricYamlDto {
+  /** YAML 文本 */
+  @ApiProperty()
+  @IsString()
+  content!: string;
+
+  /** 是否只校验不写入，默认 true */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  dryRun?: boolean;
+
+  /** 是否覆盖同名指标，默认 false */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  overwrite?: boolean;
+}
 
 /** 更新模型 */
 export class UpdateAgentModelDto {

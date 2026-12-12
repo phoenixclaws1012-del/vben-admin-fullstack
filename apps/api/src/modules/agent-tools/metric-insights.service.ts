@@ -1,6 +1,7 @@
 import type {
   AgentMetricTable,
   AgentMetricTableColumn,
+  AgentMetricUsageDashboard,
   AgentMetricUsageResult,
 } from '@vben/contracts';
 
@@ -47,6 +48,70 @@ export class MetricInsightsService {
     private readonly readonlyQuery: ReadonlyQueryService,
     private readonly audit: AgentAuditService,
   ) {}
+
+  /**
+   * 调用看板：窗口内总量、活跃指标、零调用指标、每日趋势与 Top 指标。
+   *
+   * @param daysInput 统计天数，只接受 7 / 14 / 30，其它值回退 7
+   */
+  async dashboard(
+    daysInput?: number | string,
+  ): Promise<AgentMetricUsageDashboard> {
+    const days = normalizeDays(daysInput);
+    const dates: string[] = [];
+    const now = Date.now();
+    for (let offset = days - 1; offset >= 0; offset -= 1) {
+      dates.push(shanghaiDate(new Date(now - offset * 24 * 60 * 60 * 1000)));
+    }
+    const since = new Date(`${dates[0]}T00:00:00+08:00`);
+    const [rows, metrics] = await Promise.all([
+      this.audit.metricQueryDaily(since),
+      this.metrics.find(),
+    ]);
+    const dailyMap = new Map<string, number>();
+    const keyTotals = new Map<string, number>();
+    for (const row of rows) {
+      dailyMap.set(row.date, (dailyMap.get(row.date) ?? 0) + row.count);
+      keyTotals.set(row.key, (keyTotals.get(row.key) ?? 0) + row.count);
+    }
+    const totalQueries = [...keyTotals.values()].reduce(
+      (sum, count) => sum + count,
+      0,
+    );
+    const nameByKey = new Map(
+      metrics.map((metric) => [metric.key, metric.name]),
+    );
+    const top = [...keyTotals.entries()]
+      .map(([key, count]) => ({
+        count,
+        key,
+        name: nameByKey.get(key) ?? key,
+        share: totalQueries > 0 ? count / totalQueries : 0,
+      }))
+      .toSorted((a, b) => b.count - a.count || a.key.localeCompare(b.key))
+      .slice(0, 5);
+    const enabled = metrics.filter((metric) => metric.status === 1);
+    const zeroUsage = enabled
+      .filter((metric) => !keyTotals.has(metric.key))
+      .map((metric) => ({
+        count: 0,
+        key: metric.key,
+        name: metric.name,
+        share: 0,
+      }));
+    return {
+      activeMetrics: keyTotals.size,
+      daily: dates.map((date) => ({ count: dailyMap.get(date) ?? 0, date })),
+      days,
+      enabledMetrics: enabled.length,
+      since: since.toISOString(),
+      top,
+      totalQueries,
+      until: new Date().toISOString(),
+      zeroUsage: zeroUsage.slice(0, 20),
+      zeroUsageMetrics: zeroUsage.length,
+    };
+  }
 
   /**
    * 已登记取数表及其字段、维度与指标引用数。
@@ -110,4 +175,20 @@ export class MetricInsightsService {
       since: since.toISOString(),
     };
   }
+}
+
+/** 只接受 7 / 14 / 30 天，避免看板查询无限拉长 */
+function normalizeDays(input?: number | string): number {
+  const value = Number(input);
+  return value === 14 || value === 30 ? value : 7;
+}
+
+/** 按 Asia/Shanghai 输出 YYYY-MM-DD */
+function shanghaiDate(date: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+  }).format(date);
 }

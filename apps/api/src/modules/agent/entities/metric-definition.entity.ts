@@ -72,4 +72,29 @@ export class MetricDefinitionEntity {
   /** 单位 */
   @Column({ default: '', type: 'varchar', length: 16 })
   unit!: string;
+
+  /** 最后更新时间 */
+  @Column({
+    default: () => 'now()',
+    name: 'updated_at',
+    type: 'timestamptz',
+  })
+  updatedAt!: Date;
+
+  /** 最后操作人主键 */
+  @Column({ name: 'updated_by', nullable: true, type: 'uuid' })
+  updatedBy!: null | string;
+
+  /** 最后操作人名称，保留当时名称 */
+  @Column({
+    name: 'updated_by_name',
+    nullable: true,
+    type: 'varchar',
+    length: 64,
+  })
+  updatedByName!: null | string;
+
+  /** 版本号，从 1 开始；每次保存或回滚递增 */
+  @Column({ default: 1, type: 'int' })
+  version!: number;
 }

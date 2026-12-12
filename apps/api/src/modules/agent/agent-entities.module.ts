@@ -14,6 +14,7 @@ import { AgentSpanEntity } from './entities/agent-span.entity';
 import { AgentToolRevisionEntity } from './entities/agent-tool-revision.entity';
 import { AgentToolEntity } from './entities/agent-tool.entity';
 import { AgentUserMemoryEntity } from './entities/agent-user-memory.entity';
+import { MetricDefinitionRevisionEntity } from './entities/metric-definition-revision.entity';
 import { MetricDefinitionEntity } from './entities/metric-definition.entity';
 
 /**
@@ -40,6 +41,7 @@ import { MetricDefinitionEntity } from './entities/metric-definition.entity';
       AgentToolRevisionEntity,
       AgentUserMemoryEntity,
       MetricDefinitionEntity,
+      MetricDefinitionRevisionEntity,
     ]),
   ],
 })

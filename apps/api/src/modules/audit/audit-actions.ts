@@ -52,6 +52,10 @@ export const AUDIT_ACTION = {
   MetricDelete: 'agent.metric.delete',
   /** 指标试算 */
   MetricTest: 'agent.metric.test',
+  /** YAML 导入指标 */
+  MetricImport: 'agent.metric.import',
+  /** 回滚指标版本 */
+  MetricRollback: 'agent.metric.rollback',
   /** 对话内指标取数：每次读取受数据范围约束的分析结果都留痕 */
   MetricQuery: 'agent.metric.query',
 

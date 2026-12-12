@@ -404,6 +404,36 @@ export interface MetricComparisonResult {
   suppressed: boolean;
 }
 
+/** 指标版本动作 */
+export type AgentMetricRevisionAction =
+  | 'create'
+  | 'import'
+  | 'rollback'
+  | 'seed'
+  | 'update';
+
+/** 指标版本快照条目 */
+export interface AgentMetricRevision {
+  /** 主键 */
+  id: string;
+  /** 版本号，从 1 开始 */
+  version: number;
+  /** 本次动作 */
+  action: AgentMetricRevisionAction;
+  /** 变更说明 */
+  changeNote: null | string;
+  /** 相对上一版本变化的字段 */
+  changedFields: string[];
+  /** 相对当前口径会变化的字段，用于回滚前提示 */
+  diffFromCurrent: string[];
+  /** 回滚来源版本；普通更新为空 */
+  sourceVersion: null | number;
+  /** 操作人名称 */
+  operatorName: null | string;
+  /** 创建时间 */
+  createdAt: string;
+}
+
 /** 指标定义 */
 export interface MetricDefinition {
   /** 主键 */
@@ -434,6 +464,12 @@ export interface MetricDefinition {
   unit: string;
   /** 状态：1 启用、0 停用 */
   status: number;
+  /** 当前版本号 */
+  version?: number;
+  /** 最后更新时间 */
+  updatedAt?: string;
+  /** 最后操作人名称 */
+  updatedByName?: null | string;
 }
 
 /** 会话 */
@@ -923,6 +959,86 @@ export interface AgentMetricUsageResult {
   since: string;
   /** 有调用记录的指标 */
   items: AgentMetricUsageItem[];
+}
+
+/** 指标 YAML 导出结果 */
+export interface AgentMetricYamlExport {
+  /** 文件名 */
+  filename: string;
+  /** YAML 文本 */
+  content: string;
+  /** 指标条数 */
+  count: number;
+}
+
+/** 指标 YAML 导入的一条问题 */
+export interface AgentMetricImportIssue {
+  /** 指标 key；结构错误时可能为空 */
+  key: string;
+  /** 字段名 */
+  field?: string;
+  /** 问题说明 */
+  message: string;
+}
+
+/** 指标 YAML 导入结果 */
+export interface AgentMetricImportResult {
+  /** 是否只校验未写入 */
+  dryRun: boolean;
+  /** 文件内指标总数 */
+  total: number;
+  /** 新建数量 */
+  created: number;
+  /** 更新数量 */
+  updated: number;
+  /** 跳过数量 */
+  skipped: number;
+  /** 逐项问题 */
+  issues: AgentMetricImportIssue[];
+}
+
+/** 调用看板单日数据 */
+export interface AgentMetricUsageDailyPoint {
+  /** 日期，YYYY-MM-DD（Asia/Shanghai） */
+  date: string;
+  /** 取数次数 */
+  count: number;
+}
+
+/** 调用看板 Top 指标 */
+export interface AgentMetricUsageTopItem {
+  /** 指标 key */
+  key: string;
+  /** 指标名 */
+  name: string;
+  /** 取数次数 */
+  count: number;
+  /** 占窗口总调用量比例，0-1 */
+  share: number;
+}
+
+/** 指标调用看板 */
+export interface AgentMetricUsageDashboard {
+  /** 统计天数 */
+  days: number;
+  /** 统计起点 */
+  since: string;
+  /** 统计终点 */
+  until: string;
+  /** 窗口内总取数次数 */
+  totalQueries: number;
+  /** 有调用的指标数 */
+  activeMetrics: number;
+  /** 启用指标总数 */
+  enabledMetrics: number;
+  /** 启用但零调用的指标数 */
+  zeroUsageMetrics: number;
+  /** 每日总量 */
+  daily: AgentMetricUsageDailyPoint[];
+  /** Top 指标 */
+  top: AgentMetricUsageTopItem[];
+  /** 启用但零调用的指标 */
+  zeroUsage: AgentMetricUsageTopItem[];
 }
 
 /** 指标接入后自动生成的评测用例 */
