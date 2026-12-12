@@ -79,7 +79,7 @@ export function useMetricColumns(): VxeTableGridColumns {
   return [
     {
       field: 'name',
-      minWidth: 220,
+      minWidth: 270,
       slots: { default: 'name' },
       title: '指标',
     },
@@ -92,22 +92,22 @@ export function useMetricColumns(): VxeTableGridColumns {
     },
     {
       field: 'dimensions',
-      minWidth: 140,
+      minWidth: 145,
       slots: { default: 'dimensions' },
       title: '维度',
     },
-    { field: 'unit', title: '单位', width: 64 },
+    { field: 'unit', title: '单位', width: 60 },
     {
       field: 'usage',
       slots: { default: 'usage' },
       title: '近 7 天',
-      width: 84,
+      width: 80,
     },
     {
       field: 'evalCaseCount',
       slots: { default: 'evalCases' },
       title: '评测引用',
-      width: 84,
+      width: 80,
     },
     {
       field: 'status',
@@ -120,7 +120,7 @@ export function useMetricColumns(): VxeTableGridColumns {
       fixed: 'right',
       slots: { default: 'action' },
       title: '操作',
-      width: 240,
+      width: 260,
     },
   ];
 }
