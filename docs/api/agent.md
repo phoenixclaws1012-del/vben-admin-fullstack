@@ -130,6 +130,19 @@
 - `finishedAt` 优先取真实结束时间（ISO），为空时回退 `createdAt + latencyMs` 推导；两者都没有留空。
 - `cost` 固定保留 6 位小数；`latencyMs` 为空时留空。
 
+### 7.4 运行反馈
+
+控制器：`feedback.controller.ts`，前缀 `/api/agent/feedback`。反馈以 `runId` 为唯一键，一条运行最多一条反馈；保存提交时的问答快照，后续消息变化不影响复盘。
+
+| 方法 | 路径 | 权限码 | 说明 |
+| --- | --- | --- | --- |
+| POST | `/agent/feedback` | Agent:Workspace:Use | 提交或更新本人对一条 run 的反馈。请求体 `runId`、`rating`（`up` / `down`）、可选 `reasonCode`（`wrong_answer` / `wrong_tool` / `missing_data` / `bad_citation` / `too_slow` / `other`）、`comment`（最多 2000 字）。重复提交覆盖原评分并把状态重置为 `open`；不能评价他人的 run。 |
+| GET | `/agent/feedback/list` | Agent:Run:List | 反馈分页列表，按当前用户数据范围过滤（全部 / 部门 / 仅本人）。筛选参数：`agentKey`、`rating`、`status`（`open` / `resolved` / `dismissed`）、`startTime`、`endTime`、`page`、`pageSize`。返回 `{ items, total }`，条目含问答快照、评分、原因、备注、状态与处理人。 |
+| GET | `/agent/feedback/summary` | Agent:Run:List | 与列表同一组筛选条件的汇总：`{ total, up, down, upRate, open, byReason }`；`open` 指待处理负反馈，`upRate` 无反馈时为空。 |
+| POST | `/agent/feedback/:id/status` | Agent:Run:List | 更新处理状态：`resolved` / `dismissed` / `open`。操作人必须能访问提交人所在数据范围；重新打开会清空处理人。 |
+
+反馈不写入审计表：它是用户对运行结果的评价，不是配置变更；运营处理状态通过本表 `handledBy` / `handledAt` 留痕。
+
 ## 8. 模型与供应商
 
 控制器：`config.controller.ts`（CRUD 与引用明细）、`model-test.controller.ts`（连通性测试），前缀 `/api/agent`。
