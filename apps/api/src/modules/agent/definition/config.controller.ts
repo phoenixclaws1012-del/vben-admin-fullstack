@@ -1,0 +1,350 @@
+import type { Request } from 'express';
+
+import type {
+  AgentDefinitionDeleteResult,
+  AgentMetricPreviewInput,
+  AgentModelReference,
+} from '@vben/contracts';
+
+import type { AuthUser } from '../../../common/current-user.decorator';
+
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { CurrentUser } from '../../../common/current-user.decorator';
+import { GlobalList, Permissions } from '../../../common/decorators';
+import { MetricCatalogService } from '../../agent-tools/metric-catalog.service';
+import { MetricPreviewService } from '../../agent-tools/metric-preview.service';
+import { buildAuditContext } from '../../audit/audit-context';
+import { DataScopeGuard } from '../../data-scope/data-scope.guard';
+import {
+  CreateAgentDefinitionDto,
+  CreateAgentModelDto,
+  CreateAgentModelProviderDto,
+  UpdateAgentDefinitionDto,
+  UpdateAgentModelDto,
+  UpdateAgentModelProviderDto,
+  UpdateAgentToolDto,
+  UpsertMetricDto,
+} from '../dto/config.dto';
+import { AgentConfigService } from './agent-config.service';
+import { AgentDefinitionService } from './agent-definition.service';
+
+/**
+ * Agent 配置接口：定义、工具、指标、模型。
+ *
+ * 都是全局配置，列表标 `@GlobalList()`；写入按按钮权限码控制。
+ */
+@ApiBearerAuth()
+@ApiTags('Agent-配置')
+@Controller('agent')
+@UseGuards(DataScopeGuard)
+export class AgentConfigController {
+  constructor(
+    private readonly definitions: AgentDefinitionService,
+    private readonly configService: AgentConfigService,
+    private readonly metrics: MetricCatalogService,
+    private readonly metricPreview: MetricPreviewService,
+  ) {}
+
+  /** 新增 Agent 定义 */
+  @ApiOperation({ summary: '新增 Agent 定义' })
+  @Permissions('Agent:Definition:Edit')
+  @Post('definition')
+  async createDefinition(
+    @Body() body: CreateAgentDefinitionDto,
+    @Req() request: Request,
+  ) {
+    const { tools, ...rest } = body;
+    const created = await this.definitions.create(
+      {
+        ...rest,
+        fallbackModel: body.fallbackModel ?? null,
+        toolKeys: tools ?? [],
+      },
+      buildAuditContext(request),
+    );
+    return this.definitions.toDto(created);
+  }
+
+  /** 新增指标 */
+  @ApiOperation({ summary: '新增指标' })
+  @Permissions('Agent:Metric:Create')
+  @Post('metric')
+  async createMetric(@Body() body: UpsertMetricDto, @Req() request: Request) {
+    return this.metrics.upsert(
+      {
+        ...body,
+        dimensions: body.dimensions ?? [],
+        scopeTag: body.scopeTag ?? 'user',
+        status: body.status ?? 1,
+        synonyms: body.synonyms ?? [],
+        unit: body.unit ?? '',
+      },
+      buildAuditContext(request),
+    );
+  }
+
+  /** 新增模型 */
+  @ApiOperation({ summary: '新增模型' })
+  @Permissions('Agent:Model:Create')
+  @Post('model')
+  async createModel(
+    @Body() body: CreateAgentModelDto,
+    @Req() request: Request,
+  ) {
+    const id = await this.configService.createModel(
+      body,
+      buildAuditContext(request),
+    );
+    return { id };
+  }
+
+  /** 新增供应商 */
+  @ApiOperation({ summary: '新增模型供应商' })
+  @Permissions('Agent:Model:Create')
+  @Post('model/provider')
+  async createProvider(
+    @Body() body: CreateAgentModelProviderDto,
+    @Req() request: Request,
+  ) {
+    const id = await this.configService.createProvider(
+      body,
+      buildAuditContext(request),
+    );
+    return { id };
+  }
+
+  /** 定义列表 */
+  @ApiOperation({ summary: 'Agent 定义列表' })
+  @Get('definition/list')
+  @GlobalList()
+  @Permissions('Agent:Definition:List')
+  async listDefinitions() {
+    const rows = await this.definitions.listAll();
+    return rows.map((row) => this.definitions.toDto(row));
+  }
+
+  /** 指标列表 */
+  @ApiOperation({ summary: '指标列表' })
+  @Get('metric/list')
+  @GlobalList()
+  @Permissions('Agent:Metric:List')
+  async listMetrics() {
+    return this.metrics.listAll();
+  }
+
+  /** 模型被引用的逐版本明细 */
+  @ApiOperation({ summary: '模型引用明细' })
+  @Get('model/:id/references')
+  @GlobalList()
+  @Permissions('Agent:Model:List')
+  async listModelReferences(
+    @Param('id') id: string,
+  ): Promise<AgentModelReference[]> {
+    return this.configService.listReferences(id);
+  }
+
+  /** 模型列表 */
+  @ApiOperation({ summary: '模型列表' })
+  @Get('model/list')
+  @GlobalList()
+  @Permissions('Agent:Model:List')
+  async listModels() {
+    return this.configService.listModels();
+  }
+
+  /** 供应商列表 */
+  @ApiOperation({ summary: '模型供应商列表' })
+  @Get('model/provider/list')
+  @GlobalList()
+  @Permissions('Agent:Model:List')
+  async listProviders() {
+    return this.configService.listProviders();
+  }
+
+  /** 工具列表 */
+  @ApiOperation({ summary: '工具列表' })
+  @Get('tool/list')
+  @GlobalList()
+  @Permissions('Agent:Tool:List')
+  async listTools() {
+    return this.configService.listTools();
+  }
+
+  /** 指标试算：上线前用只读池跑一次，SQL 由指标定义拼出，不接收用户 SQL */
+  @ApiOperation({ summary: '指标试算' })
+  @Permissions('Agent:Metric:Edit')
+  @Post('metric/:id/test')
+  async previewMetric(
+    @Param('id') id: string,
+    @CurrentUser() user: AuthUser,
+    @Body() body: AgentMetricPreviewInput,
+    @Req() request: Request,
+  ) {
+    return this.metricPreview.preview(
+      id,
+      user,
+      body,
+      buildAuditContext(request),
+    );
+  }
+
+  /** 发布指定版本 */
+  @ApiOperation({ summary: '发布 Agent 定义' })
+  @Permissions('Agent:Definition:Publish')
+  @Post('definition/:id/publish')
+  async publishDefinition(@Param('id') id: string, @Req() request: Request) {
+    const published = await this.definitions.publish(
+      id,
+      buildAuditContext(request),
+    );
+    return this.definitions.toDto(published);
+  }
+
+  /** 删除同一 Agent key 的全部版本（已发布版本需先下线） */
+  @ApiOperation({ summary: '删除 Agent 全部版本' })
+  @Delete('definition/:id/versions')
+  @Permissions('Agent:Definition:Edit')
+  async removeAllDefinitionVersions(
+    @Param('id') id: string,
+    @Req() request: Request,
+  ): Promise<AgentDefinitionDeleteResult> {
+    return this.definitions.removeAllVersions(id, buildAuditContext(request));
+  }
+
+  /** 删除指定定义版本（已发布版本需先下线） */
+  @ApiOperation({ summary: '删除 Agent 定义版本' })
+  @Delete('definition/:id')
+  @Permissions('Agent:Definition:Edit')
+  async removeDefinition(@Param('id') id: string, @Req() request: Request) {
+    await this.definitions.remove(id, buildAuditContext(request));
+    return { id };
+  }
+
+  /** 删除指标 */
+  @ApiOperation({ summary: '删除指标' })
+  @Delete('metric/:id')
+  @Permissions('Agent:Metric:Delete')
+  async removeMetric(@Param('id') id: string, @Req() request: Request) {
+    await this.metrics.remove(id, buildAuditContext(request));
+    return { id };
+  }
+
+  /** 删除模型 */
+  @ApiOperation({ summary: '删除模型' })
+  @Delete('model/:id')
+  @Permissions('Agent:Model:Delete')
+  async removeModel(@Param('id') id: string, @Req() request: Request) {
+    await this.configService.deleteModel(id, buildAuditContext(request));
+    return { id };
+  }
+
+  /** 下线指定版本：同 key 的已发布版本转回草稿 */
+  @ApiOperation({ summary: '下线 Agent 定义' })
+  @Permissions('Agent:Definition:Edit')
+  @Post('definition/:id/unpublish')
+  async unpublishDefinition(@Param('id') id: string, @Req() request: Request) {
+    const row = await this.definitions.unpublish(
+      id,
+      buildAuditContext(request),
+    );
+    return this.definitions.toDto(row);
+  }
+
+  /** 更新定义 */
+  @ApiOperation({ summary: '更新 Agent 定义' })
+  @Permissions('Agent:Definition:Edit')
+  @Put('definition/:id')
+  async updateDefinition(
+    @Param('id') id: string,
+    @Body() body: UpdateAgentDefinitionDto,
+    @Req() request: Request,
+  ) {
+    const patch = Object.fromEntries(
+      Object.entries({
+        description: body.description,
+        fallbackModel: body.fallbackModel,
+        maxSteps: body.maxSteps,
+        model: body.model,
+        name: body.name,
+        permissionScope: body.permissionScope,
+        routingKeywords: body.routingKeywords,
+        systemPrompt: body.systemPrompt,
+        timeoutMs: body.timeoutMs,
+        tokenBudget: body.tokenBudget,
+        toolKeys: body.tools,
+      }).filter(([, value]) => value !== undefined),
+    ) as Parameters<AgentDefinitionService['update']>[1];
+    const updated = await this.definitions.update(
+      id,
+      patch,
+      buildAuditContext(request),
+    );
+    return this.definitions.toDto(updated);
+  }
+
+  /** 更新指标 */
+  @ApiOperation({ summary: '更新指标' })
+  @Permissions('Agent:Metric:Edit')
+  @Put('metric/:id')
+  async updateMetric(
+    @Param('id') id: string,
+    @Body() body: UpsertMetricDto,
+    @Req() request: Request,
+  ) {
+    return this.metrics.upsert(body, buildAuditContext(request));
+  }
+
+  /** 更新模型 */
+  @ApiOperation({ summary: '更新模型' })
+  @Permissions('Agent:Model:Edit')
+  @Put('model/:id')
+  async updateModel(
+    @Param('id') id: string,
+    @Body() body: UpdateAgentModelDto,
+    @Req() request: Request,
+  ) {
+    await this.configService.updateModel(id, body, buildAuditContext(request));
+    return { id };
+  }
+
+  /** 更新供应商 */
+  @ApiOperation({ summary: '更新模型供应商' })
+  @Permissions('Agent:Model:Edit')
+  @Put('model/provider/:id')
+  async updateProvider(
+    @Param('id') id: string,
+    @Body() body: UpdateAgentModelProviderDto,
+    @Req() request: Request,
+  ) {
+    await this.configService.updateProvider(
+      id,
+      body,
+      buildAuditContext(request),
+    );
+    return { id };
+  }
+
+  /** 更新工具 */
+  @ApiOperation({ summary: '更新工具' })
+  @Permissions('Agent:Tool:Edit')
+  @Put('tool/:id')
+  async updateTool(
+    @Param('id') id: string,
+    @Body() body: UpdateAgentToolDto,
+    @Req() request: Request,
+  ) {
+    await this.configService.updateTool(id, body, buildAuditContext(request));
+  }
+}
