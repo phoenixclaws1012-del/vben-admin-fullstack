@@ -269,3 +269,17 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
   - 首页与 6 个 Agent 管理路由均 200，5 分钟内 API 零错误。
 - **遗留**：`admin` 角色看不到模型删除入口；需要时由超管操作，或显式把 `2180403` 加入 admin 权限数组。本次未改线上账号口令，冒烟用的临时重置已还原。
 - **23:55 热修**：`vben-2c2g-20261210-agent-admin-r2` 修复超管被 `permissionScope=role:admin` 挡住、`/api/agent/chat` 返回 500「没有可用的 Agent」。`canSee` 对 `super` 直接放行，补 2 条单测，API 54 suites / 317 tests 通过。线上用 `vben/super` 实测 chat 200，命中 `statistics`，调用 `search_knowledge` 并按《运维值班手册》回答「30 分钟内 P0 可回滚」。
+
+### 9.9 2026-12-12 Agent 工具生命周期与指标分析上线记录
+
+- **发布包**：`vben-2c2g-20261212-agent-lifecycle.tar.gz`，46 MB；压缩包与包内 `SHA256SUMS` 均全量校验通过。
+- **备份**：`/opt/vben/shared/backup/vben_admin-pre-agent-lifecycle-20261212-214439.dump`，`pg_restore -l` 校验可读；库大小 12 MB。
+- **迁移**：执行 `ToolLifecycle1796658000000`，新增 `sys_agent_tool_revision`，并为 `sys_agent_tool` 补 `version / owner / risk_level / deprecated / updated_by / updated_by_name`；启动日志 `executed 1 migration(s)`。
+- **内容**：工具配置版本化、变更说明与回滚，工具列表增加负责人、风险等级、弃用状态与版本；指标试算支持按日/周/月分桶、上一周期/去年同期对比，周期窗口同样执行小样本抑制；`query_metric` 支持 `grain / comparison`，`describe_metric` 返回可用粒度与对比方式。
+- **验证**：
+  - `vben-api / nginx / postgresql / redis-server` 均 active，5320 仍只监听 `127.0.0.1`，`/api/health` 返回 200；
+  - `GET /api/agent/tool/list` 返回 `version / owner / riskLevel / deprecated / revisionCount`；
+  - `GET /api/agent/tool/:id/revisions` 返回初始版本快照；
+  - 指标按月/周分桶返回 `bucket`，上一周期对比返回 `previousValue / delta / suppressed`；同一请求同时传 `grain` 与 `comparison` 被 400 拒绝；
+  - 公网首页 200，静态资源命中新构建 `index-index-D1UsYTnc.js`。
+- **回滚点**：`/opt/vben/releases/vben-2c2g-20261212-agent-semantic`，回滚时切软链并重启 `vben-api`；本次迁移为向前兼容变更，不做数据库回滚。
