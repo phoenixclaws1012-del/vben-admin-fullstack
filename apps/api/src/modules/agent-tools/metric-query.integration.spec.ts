@@ -239,4 +239,26 @@ describe('指标 SQL 本地库真实执行', () => {
       expect(Number(row.__subjects)).toBe(Number(counted.rows[0].total));
     }
   });
+
+  it('结构化过滤与历史表达式在同一口径下结果一致', async () => {
+    if (!dbAvailable) return;
+
+    const legacy = await runPreview({
+      expression: 'COUNT(*) FILTER (WHERE status = 0)',
+      key: 'failed_logins',
+      sourceTable: 'sys_login_log',
+      timeField: 'login_time',
+    });
+    const structured = await runPreview({
+      aggregation: 'count',
+      expression: '',
+      filters: [{ column: 'status', op: 'eq', value: 0 }],
+      key: 'failed_logins',
+      measure: '*',
+      sourceTable: 'sys_login_log',
+      timeField: 'login_time',
+    });
+
+    expect(Number(structured.rows[0].value)).toBe(Number(legacy.rows[0].value));
+  });
 });

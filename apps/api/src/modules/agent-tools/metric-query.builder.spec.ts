@@ -165,3 +165,43 @@ describe('指标 SQL 组装：维度白名单', () => {
     ).toThrow(/未知维度：role，sys_user 当前仅支持 dept_id \/ username/);
   });
 });
+
+describe('指标 SQL 组装：结构化语义', () => {
+  it('聚合方式与度量列编译成表达式，过滤值参数化并后移范围参数', () => {
+    const built = buildMetricSql({
+      ...common,
+      metric: metric({
+        aggregation: 'count',
+        expression: 'COUNT(t."id")',
+        filters: [{ column: 'status', op: 'eq', value: 0 }],
+        measure: 'id',
+      }),
+      scope: { all: false, deptIds: ['d1'], selfOnly: false, userId: 'u1' },
+    });
+
+    expect(built.sql).toContain('COUNT(t."id") AS value');
+    expect(built.sql).toContain('t."status" = $4');
+    // 过滤条件占掉 $4，数据范围从 $5 开始
+    expect(built.sql).toContain('t."dept_id" = ANY($5::text[])');
+    expect(built.params).toEqual([
+      '2026-12-01',
+      '2026-12-31',
+      'Asia/Shanghai',
+      0,
+      ['d1'],
+    ]);
+  });
+
+  it('结构化为 count_distinct 时按真实列去重', () => {
+    const built = buildMetricSql({
+      ...common,
+      metric: metric({
+        aggregation: 'count_distinct',
+        expression: 'COUNT(DISTINCT t."id")',
+        measure: 'id',
+      }),
+    });
+
+    expect(built.sql).toContain('COUNT(DISTINCT t."id") AS value');
+  });
+});

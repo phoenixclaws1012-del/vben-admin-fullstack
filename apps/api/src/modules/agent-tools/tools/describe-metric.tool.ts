@@ -28,9 +28,12 @@ export class DescribeMetricTool implements ToolImplementation {
         const metric = await this.catalog.findByKey(key);
         const minCellSize = policyFor(metric.sourceTable).minCellSize;
         return {
+          aggregation: metric.aggregation,
           dimensions: metric.dimensions,
           expression: metric.expression,
+          filters: metric.filters,
           key: metric.key,
+          measure: metric.measure,
           minCellSize,
           name: metric.name,
           note:

@@ -147,6 +147,92 @@ describe('metricValidationService 保存期校验', () => {
       InternalServerErrorException,
     );
   });
+
+  it('结构化口径：度量列与过滤列存在时通过', async () => {
+    const { validation } = createValidation({
+      columns: ['create_time', 'dept_id', 'id', 'status', 'username'],
+    });
+
+    await expect(
+      validation.validate(
+        draft({
+          aggregation: 'count_distinct',
+          expression: '',
+          filters: [{ column: 'status', op: 'eq', value: 0 }],
+          measure: 'id',
+        }),
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('结构化口径：度量列不存在时定位到 measure', async () => {
+    const { validation } = createValidation({
+      columns: ['create_time', 'dept_id', 'username'],
+    });
+
+    const error = await validation
+      .validate(
+        draft({ aggregation: 'sum', expression: '', measure: 'amount' }),
+      )
+      .catch((error_: unknown) => error_);
+
+    expect(error).toBeInstanceOf(UnprocessableEntityException);
+    const response = (error as UnprocessableEntityException).getResponse() as {
+      details: { issues: { field: string; message: string }[] };
+    };
+    expect(response.details.issues).toContainEqual(
+      expect.objectContaining({ field: 'measure' }),
+    );
+  });
+
+  it('结构化口径：过滤列不存在或操作符非法时定位到 filters', async () => {
+    const { validation } = createValidation({
+      columns: ['create_time', 'dept_id', 'id', 'username'],
+    });
+
+    const error = await validation
+      .validate(
+        draft({
+          aggregation: 'count',
+          expression: '',
+          filters: [
+            { column: 'missing', op: 'eq', value: 0 },
+            // @ts-expect-error 故意传非法操作符
+            { column: 'id', op: 'like', value: 'x' },
+          ],
+          measure: '*',
+        }),
+      )
+      .catch((error_: unknown) => error_);
+
+    const response = (error as UnprocessableEntityException).getResponse() as {
+      details: { issues: { field: string; message: string }[] };
+    };
+    const filterIssues = response.details.issues.filter(
+      (item) => item.field === 'filters',
+    );
+    expect(filterIssues.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('custom 口径携带过滤条件时拒绝', async () => {
+    const { validation } = createValidation();
+
+    const error = await validation
+      .validate(
+        draft({
+          aggregation: 'custom',
+          filters: [{ column: 'status', op: 'eq', value: 0 }],
+        }),
+      )
+      .catch((error_: unknown) => error_);
+
+    const response = (error as UnprocessableEntityException).getResponse() as {
+      details: { issues: { field: string }[] };
+    };
+    expect(response.details.issues).toContainEqual(
+      expect.objectContaining({ field: 'filters' }),
+    );
+  });
 });
 
 describe('log 分支维度校验：按解析后的表分别比对元数据', () => {
@@ -268,5 +354,25 @@ describe('metricCatalogService.upsert 保存收口', () => {
     expect(repo.create).toHaveBeenCalled();
     expect(repo.save).toHaveBeenCalled();
     expect(saved.key).toBe('new_users');
+  });
+
+  it('结构化口径落库前编译表达式，过滤条件按结构化字段保存', async () => {
+    const { validation } = createValidation({
+      columns: ['create_time', 'dept_id', 'id', 'status', 'username'],
+    });
+    const { catalog } = createCatalog(validation);
+
+    const saved = await catalog.upsert(
+      draft({
+        aggregation: 'count',
+        expression: '',
+        filters: [{ column: 'status', op: 'eq', value: 0 }],
+        measure: '*',
+      }),
+    );
+
+    expect(saved.expression).toBe('COUNT(*)');
+    expect(saved.aggregation).toBe('count');
+    expect(saved.filters).toEqual([{ column: 'status', op: 'eq', value: 0 }]);
   });
 });

@@ -8,6 +8,7 @@ import { MetricDefinitionEntity } from '../agent/entities/metric-definition.enti
 import { AUDIT_ACTION, AUDIT_RESOURCE } from '../audit/audit-actions';
 import { EMPTY_AUDIT_CONTEXT } from '../audit/audit-context';
 import { AgentAuditService } from '../audit/audit.service';
+import { compileMetricExpression } from './metric-expression';
 import { MetricValidationService } from './metric-validation.service';
 
 /** 候选指标 */
@@ -109,13 +110,23 @@ export class MetricCatalogService {
     input: Partial<MetricDefinitionEntity> & { key: string },
     auditContext?: AuditContext,
   ): Promise<MetricDefinitionEntity> {
-    // 保存期校验：白名单 + 库内表/列存在性；不通过直接抛 422，不落库
-    await this.validation.validate(input);
+    // 结构化口径：合并旧值后编译表达式，表达式只作为展示与检索缓存
     const existing = await this.repo.findOne({ where: { key: input.key } });
+    const aggregation = input.aggregation ?? existing?.aggregation ?? 'custom';
+    const measure =
+      input.measure === undefined ? (existing?.measure ?? null) : input.measure;
+    const filters = input.filters ?? existing?.filters ?? [];
+    const draft = { ...input, aggregation, filters, measure };
+    if (aggregation !== 'custom') {
+      draft.expression = compileMetricExpression(draft);
+    }
+
+    // 保存期校验：白名单 + 库内表/列存在性；不通过直接抛 422，不落库
+    await this.validation.validate(draft);
     let saved: MetricDefinitionEntity;
     if (existing) {
       const before = metricSnapshot(existing);
-      Object.assign(existing, input);
+      Object.assign(existing, draft);
       saved = await this.repo.save(existing);
       await this.audit?.record({
         action: AUDIT_ACTION.MetricUpdate,
@@ -127,7 +138,7 @@ export class MetricCatalogService {
         resourceType: AUDIT_RESOURCE.Metric,
       });
     } else {
-      saved = await this.repo.save(this.repo.create(input));
+      saved = await this.repo.save(this.repo.create(draft));
       await this.audit?.record({
         action: AUDIT_ACTION.MetricCreate,
         after: metricSnapshot(saved),
@@ -167,9 +178,12 @@ export function scoreMetric(
 /** 指标快照：供审计 before/after 记录使用 */
 function metricSnapshot(row: MetricDefinitionEntity): Record<string, unknown> {
   return {
+    aggregation: row.aggregation,
     dimensions: row.dimensions ?? [],
     expression: row.expression,
+    filters: row.filters ?? [],
     key: row.key,
+    measure: row.measure,
     name: row.name,
     sourceTable: row.sourceTable,
     status: row.status,

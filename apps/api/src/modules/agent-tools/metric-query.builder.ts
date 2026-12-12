@@ -9,6 +9,10 @@ import {
   resolveDimensionColumn,
 } from './data-scope-sql';
 import {
+  compileMetricExpression,
+  compileMetricFilters,
+} from './metric-expression';
+import {
   assertSafeColumn,
   assertSafeExpression,
   assertSafeTable,
@@ -52,11 +56,18 @@ export interface MetricSql {
 export function buildMetricSql(input: MetricSqlInput): MetricSql {
   const { metric } = input;
   assertSafeTable(metric.sourceTable);
-  assertSafeExpression(metric.expression);
+  const expression =
+    metric.aggregation && metric.aggregation !== 'custom'
+      ? compileMetricExpression(metric)
+      : metric.expression;
+  assertSafeExpression(expression);
   assertSafeColumn(metric.timeField);
 
   const policy = policyFor(metric.sourceTable);
+  // 参数顺序：时间 3 个 → 指标过滤 → 数据范围；下面的 scope 起始序号同步后移
   const params: unknown[] = [input.from, input.to, input.timeZone];
+  const filters = compileMetricFilters(metric.filters, params.length + 1);
+  params.push(...filters.params);
   const scope = buildScopeFragment(policy, input.scope, params.length + 1);
   params.push(...scope.params);
 
@@ -82,11 +93,12 @@ export function buildMetricSql(input: MetricSqlInput): MetricSql {
   }
 
   const inner = `
-    SELECT ${metric.expression} AS value,
+    SELECT ${expression} AS value,
            COUNT(DISTINCT ${subjectColumnOf(policy)})::int AS __subjects${dimensionSelect}
     FROM "${metric.sourceTable}" t
     ${join}
     WHERE ${timeFilter}
+      AND ${filters.sql}
       AND ${scope.sql}
     ${groupBy}
   `.trim();

@@ -10,6 +10,11 @@ import {
 import { policyFor } from './data-scope-policy';
 import { resolveDimensionColumn } from './data-scope-sql';
 import {
+  compileMetricExpression,
+  compileMetricFilters,
+  STRUCTURED_AGGREGATIONS,
+} from './metric-expression';
+import {
   assertSafeColumn,
   assertSafeExpression,
   assertSafeTable,
@@ -18,6 +23,25 @@ import { ReadonlyQueryService } from './readonly-query.service';
 
 /** 指标草稿（新增 / 更新入参） */
 type MetricDraft = Partial<MetricDefinitionEntity> & { key: string };
+
+/** 过滤操作符白名单 */
+const FILTER_OPS = new Set([
+  'eq',
+  'gt',
+  'gte',
+  'in',
+  'is_null',
+  'lt',
+  'lte',
+  'neq',
+  'not_null',
+]);
+
+/** 单次最多过滤条件数 */
+const MAX_FILTERS = 5;
+
+/** 单次 in 最多取值数 */
+const MAX_IN_VALUES = 20;
 
 /** 一条未通过的校验问题 */
 export interface MetricValidationIssue {
@@ -55,18 +79,51 @@ export class MetricValidationService {
    */
   async validate(input: MetricDraft): Promise<void> {
     const issues: MetricValidationIssue[] = [];
+    const aggregation = input.aggregation ?? 'custom';
+    const filters = input.filters ?? [];
 
-    // 白名单层：表达式、取数表、时间字段列名规则
-    this.collect(
-      () => assertSafeExpression(input.expression ?? ''),
-      'expression',
-      issues,
-    );
+    // 白名单层：结构化口径先编译再校验；custom 直接校验表达式
+    if (aggregation === 'custom') {
+      this.collect(
+        () => assertSafeExpression(input.expression ?? ''),
+        'expression',
+        issues,
+      );
+      if (filters.length > 0) {
+        issues.push({
+          field: 'filters',
+          message:
+            '自定义表达式不支持结构化过滤条件，请改用结构化聚合或把条件写进表达式',
+        });
+      }
+    } else {
+      this.collect(
+        () =>
+          assertSafeExpression(
+            compileMetricExpression({
+              aggregation,
+              measure: input.measure ?? null,
+            }),
+          ),
+        'expression',
+        issues,
+      );
+    }
     this.collect(
       () => assertSafeColumn(input.timeField ?? ''),
       'timeField',
       issues,
     );
+    if (
+      aggregation !== 'custom' &&
+      !STRUCTURED_AGGREGATIONS.some((item) => item === aggregation)
+    ) {
+      issues.push({
+        field: 'aggregation',
+        message: `不支持的聚合方式：${aggregation}`,
+      });
+    }
+    this.validateFilterShape(filters, issues);
 
     // 表级策略：白名单通过后再取策略，未登记的表直接拒绝，不兜底成不过滤
     const sourceTable = input.sourceTable ?? '';
@@ -123,6 +180,30 @@ export class MetricValidationService {
           message: `维度 ${item.dimension} 解析到${ownerTable}的 ${item.column}，该列在元数据中不存在；可改用 dept_id / username 或检查关联表`,
         });
       }
+    }
+
+    if (aggregation !== 'custom') {
+      const measure = input.measure ?? null;
+      if (
+        measure &&
+        measure !== '*' &&
+        tableColumns.size > 0 &&
+        !tableColumns.has(measure)
+      ) {
+        issues.push({
+          field: 'measure',
+          message: `度量列 ${measure} 在取数表中不存在`,
+        });
+      }
+      for (const filter of filters) {
+        if (tableColumns.size > 0 && !tableColumns.has(filter.column)) {
+          issues.push({
+            field: 'filters',
+            message: `过滤列 ${filter.column} 在取数表中不存在`,
+          });
+        }
+      }
+      this.collect(() => compileMetricFilters(filters, 1), 'filters', issues);
     }
 
     if (issues.length > 0) {
@@ -190,6 +271,77 @@ export class MetricValidationService {
       [table],
     );
     return Boolean(rows[0]?.exists);
+  }
+
+  /** 校验过滤条件的形状：数量、列名、操作符与值类型 */
+  private validateFilterShape(
+    filters: MetricDraft['filters'],
+    issues: MetricValidationIssue[],
+  ): void {
+    if (!Array.isArray(filters)) {
+      issues.push({ field: 'filters', message: '过滤条件必须是数组' });
+      return;
+    }
+    if (filters.length > MAX_FILTERS) {
+      issues.push({
+        field: 'filters',
+        message: `过滤条件最多 ${MAX_FILTERS} 条，请合并同类条件`,
+      });
+    }
+    for (const filter of filters) {
+      if (!filter || typeof filter !== 'object') {
+        issues.push({ field: 'filters', message: '过滤条件格式不正确' });
+        continue;
+      }
+      this.collect(
+        () => assertSafeColumn(filter.column ?? ''),
+        'filters',
+        issues,
+      );
+      if (!FILTER_OPS.has(filter.op)) {
+        issues.push({
+          field: 'filters',
+          message: `不支持的过滤操作：${String(filter.op)}`,
+        });
+        continue;
+      }
+      if (filter.op === 'is_null' || filter.op === 'not_null') continue;
+      if (filter.op === 'in') {
+        if (!Array.isArray(filter.value) || filter.value.length === 0) {
+          issues.push({
+            field: 'filters',
+            message: `过滤列 ${filter.column} 的 in 取值必须是非空数组`,
+          });
+        } else if (filter.value.length > MAX_IN_VALUES) {
+          issues.push({
+            field: 'filters',
+            message: `过滤列 ${filter.column} 的 in 最多 ${MAX_IN_VALUES} 个值`,
+          });
+        }
+        continue;
+      }
+      // eq / neq 允许 null（编译成 IS NULL），其余比较必须给值
+      if (
+        filter.op !== 'eq' &&
+        filter.op !== 'neq' &&
+        (filter.value === undefined || filter.value === null)
+      ) {
+        issues.push({
+          field: 'filters',
+          message: `过滤列 ${filter.column} 缺少比较值`,
+        });
+      }
+      if (
+        filter.value !== null &&
+        filter.value !== undefined &&
+        typeof filter.value === 'object'
+      ) {
+        issues.push({
+          field: 'filters',
+          message: `过滤列 ${filter.column} 的比较值只支持字符串、数字或布尔`,
+        });
+      }
+    }
   }
 }
 
