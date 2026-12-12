@@ -50,7 +50,8 @@ export function useAuditColumns(): VxeTableGridColumns {
     {
       type: 'expand',
       width: 48,
-      slots: { default: 'expand' },
+      // 展开行内容走 content 插槽；写到 default 会塞进单元格被裁成一条
+      slots: { content: 'expand' },
     },
     {
       field: 'createdAt',

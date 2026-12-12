@@ -133,6 +133,8 @@ setupVbenVxeTable({
           unCheckedChildren: $t('common.disabled'),
           unCheckedValue: 0,
           ...props,
+          // 中文开启/关闭文案为 3 个字，默认宽度会把末字压在滑块下
+          style: { fontSize: '12px', minWidth: '76px', ...props?.style },
           checked: row[column.field],
           loading: row[loadingKey] ?? false,
           'onUpdate:checked': onChange,
