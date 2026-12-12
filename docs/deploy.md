@@ -314,7 +314,7 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 
 ### 9.12 2026-12-13 Agent 指标治理二期上线记录
 
-- **最终发布包**：`vben-2c2g-20261213-agent-governance-r3.tar.gz`，46 MB；压缩包与包内 `SHA256SUMS` 均校验通过。r3 为最终 lint/类型收口后重新构建，业务行为与 r2 一致。
+- **最终发布包**：`vben-2c2g-20261213-agent-governance-r6.tar.gz`，46 MB；压缩包与包内 `SHA256SUMS` 均校验通过。r3 为 lint/类型收口后重建；r4-r6 仅调整指标列表列宽，解决名称别名、维度标签和操作按钮挤压。
 - **迁移**：`MetricGovernance1796660000000`，执行 1 个迁移；新增 `sys_metric_definition.version`、`updated_at`、`updated_by`、`updated_by_name` 与 `sys_metric_definition_revision`，并为 5 条存量指标回填 v1 `seed` 快照。
 - **迁移前备份**：`/opt/vben/backups/pre-metric-governance-20261213-003814.dump`（`pg_dump -Fc`，175 KB）。
 - **内容**：
@@ -323,7 +323,7 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
   - 调用看板：新增第三个页签，展示窗口内取数、活跃指标、零调用指标、日均取数、每日趋势、Top 指标与零调用清单，支持 7 / 14 / 30 天；
   - 指标详情补齐 `diffFromCurrent`，回滚确认只提示相对当前口径真正变化的字段。
 - **验证**：
-  - `vben-api / nginx` active，`/api/health` 200，当前软链指向 `vben-2c2g-20261213-agent-governance-r3`；前端入口 `index-index-p3x6v63V.js`；
+  - `vben-api / nginx` active，`/api/health` 200，当前软链指向 `vben-2c2g-20261213-agent-governance-r6`；前端入口 `index-index-D6D78GCi.js`；
   - 生产指标列表 5 条、状态均启用；版本历史显示 5 条 v1 初始快照；
   - 新建 `version_smoke` 草稿并试算，编辑生成 v2，回滚生成 v3，确认版本递增、快照不覆盖；测试指标已删除，版本快照级联清理；
   - 导入 `yaml_smoke` 成功，新增 v1 `import` 快照；同名未覆盖时导入被拒绝并返回问题；测试指标已删除；
