@@ -1,8 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { AgentModelProviderEntity } from '../agent-core/entities/agent-model-provider.entity';
-import { AgentModelEntity } from '../agent-core/entities/agent-model.entity';
+import { AgentModelModule } from '../agent/model/model.module';
 import { AuditModule } from '../audit/audit.module';
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { FilesModule } from '../files/files.module';
@@ -23,6 +22,7 @@ import { KnowledgeService } from './knowledge.service';
  * 知识库模块。
  *
  * 知识库不是 Agent，也不新增会话入口；检索工具在 P2.3 挂到统计 Agent。
+ * 模型配置解析走 `AgentModelModule` 暴露的 resolver，本模块不直接注册 agent 实体。
  */
 @Module({
   exports: [
@@ -35,9 +35,8 @@ import { KnowledgeService } from './knowledge.service';
     AuditModule,
     DataScopeModule,
     FilesModule,
+    AgentModelModule,
     TypeOrmModule.forFeature([
-      AgentModelEntity,
-      AgentModelProviderEntity,
       KnowledgeChunkEntity,
       KnowledgeDocumentEntity,
       KnowledgeIngestTaskEntity,

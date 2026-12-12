@@ -6,45 +6,25 @@ function vector(length = 1024) {
   return Array.from({ length }, () => 0.1);
 }
 
-function queryBuilder(result: unknown) {
-  return {
-    addSelect: jest.fn().mockReturnThis(),
-    andWhere: jest.fn().mockReturnThis(),
-    getOne: jest.fn(async () => result),
-    orderBy: jest.fn().mockReturnThis(),
-    where: jest.fn().mockReturnThis(),
-  };
-}
+const defaultEndpoint = {
+  apiKey: 'not-configured',
+  baseUrl: 'https://example.com/v1',
+  maxRetries: 0,
+  modelId: 'Qwen/Embed',
+  modelKey: 'qwen-embed',
+  providerCode: 'siliconflow',
+};
 
 describe('knowledgeEmbeddingService', () => {
-  let models: { createQueryBuilder: jest.Mock };
-  let providers: { createQueryBuilder: jest.Mock };
+  let resolver: { resolveEmbeddingEndpoint: jest.Mock };
   let service: KnowledgeEmbeddingService;
 
   beforeEach(() => {
-    models = {
-      createQueryBuilder: jest.fn(() =>
-        queryBuilder({
-          key: 'qwen-embed',
-          modelId: 'Qwen/Embed',
-          providerId: 'p1',
-        }),
-      ),
-    };
-    providers = {
-      createQueryBuilder: jest.fn(() =>
-        queryBuilder({
-          apiKeyCipher: null,
-          baseUrl: 'https://example.com/v1',
-          code: 'siliconflow',
-          enabled: true,
-          maxRetries: 0,
-        }),
-      ),
+    resolver = {
+      resolveEmbeddingEndpoint: jest.fn().mockResolvedValue(defaultEndpoint),
     };
     service = new KnowledgeEmbeddingService(
-      models as never,
-      providers as never,
+      resolver as never,
       { get: jest.fn(() => 20_000) } as never,
     );
   });
@@ -76,7 +56,11 @@ describe('knowledgeEmbeddingService', () => {
   });
 
   it('未配置向量模型时给出可读错误', async () => {
-    models.createQueryBuilder.mockReturnValue(queryBuilder(null));
+    resolver.resolveEmbeddingEndpoint.mockRejectedValue(
+      new ServiceUnavailableException(
+        '未配置启用的向量模型，请先在模型配置里新增向量模型',
+      ),
+    );
     await expect(service.embed(['测试'])).rejects.toThrow(
       '未配置启用的向量模型',
     );

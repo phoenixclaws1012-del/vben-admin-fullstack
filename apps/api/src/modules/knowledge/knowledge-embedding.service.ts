@@ -1,18 +1,11 @@
-import type { AgentModelProviderEntity } from '../agent-core/entities/agent-model-provider.entity';
-import type { AgentModelEntity } from '../agent-core/entities/agent-model.entity';
-
 import {
   Injectable,
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 
-import { AgentModelProviderEntity as ProviderEntity } from '../agent-core/entities/agent-model-provider.entity';
-import { AgentModelEntity as ModelEntity } from '../agent-core/entities/agent-model.entity';
-import { decryptSecret, isEncryptedValue } from '../config/config-crypto.util';
+import { AgentModelResolverService } from '../agent/model/model-resolver.service';
 
 /** 知识库向量维度，必须与 `kb_chunk.embedding vector(1024)` 一致 */
 export const KNOWLEDGE_EMBEDDING_DIM = 1024;
@@ -82,10 +75,7 @@ export class KnowledgeEmbeddingService {
   private readonly queryCache = new Map<string, QueryVectorEntry>();
 
   constructor(
-    @InjectRepository(ModelEntity)
-    private readonly models: Repository<AgentModelEntity>,
-    @InjectRepository(ProviderEntity)
-    private readonly providers: Repository<AgentModelProviderEntity>,
+    private readonly resolver: AgentModelResolverService,
     private readonly config: ConfigService,
   ) {}
 
@@ -96,24 +86,24 @@ export class KnowledgeEmbeddingService {
    */
   async embed(texts: string[]): Promise<number[][]> {
     if (texts.length === 0) return [];
-    const { apiKey, model, provider } = await this.resolveConfig();
-    const url = `${provider.baseUrl.replace(/\/+$/, '')}/embeddings`;
+    const endpoint = await this.resolver.resolveEmbeddingEndpoint();
+    const url = `${endpoint.baseUrl.replace(/\/+$/, '')}/embeddings`;
     const timeoutMs = Math.max(
       1000,
       Number(this.config.get('AGENT_KNOWLEDGE_EMBED_TIMEOUT_MS', 20_000)),
     );
 
     let lastError = '';
-    for (let attempt = 0; attempt <= provider.maxRetries; attempt += 1) {
+    for (let attempt = 0; attempt <= endpoint.maxRetries; attempt += 1) {
       try {
         const response = await fetch(url, {
           body: JSON.stringify({
             encoding_format: 'float',
             input: texts,
-            model: model.modelId,
+            model: endpoint.modelId,
           }),
           headers: {
-            Authorization: `Bearer ${apiKey}`,
+            Authorization: `Bearer ${endpoint.apiKey}`,
             'Content-Type': 'application/json',
           },
           method: 'POST',
@@ -224,57 +214,5 @@ export class KnowledgeEmbeddingService {
       }
       return vector;
     });
-  }
-
-  /**
-   * 密文优先，其次环境变量；不在日志里输出密钥。
-   *
-   * @param provider 供应商
-   */
-  private resolveApiKey(provider: AgentModelProviderEntity): string {
-    const cipher = provider.apiKeyCipher;
-    if (cipher && isEncryptedValue(cipher)) {
-      try {
-        return decryptSecret(cipher);
-      } catch {
-        this.logger.warn(
-          `供应商 ${provider.code} 的密钥解密失败，改用环境变量`,
-        );
-      }
-    }
-    const fromEnv = String(this.config.get('AGENT_MODEL_API_KEY', '')).trim();
-    return fromEnv || 'not-configured';
-  }
-
-  /**
-   * 读取启用的向量模型与供应商密钥。
-   */
-  private async resolveConfig() {
-    const model = await this.models
-      .createQueryBuilder('model')
-      .where("model.capabilities ->> 'embedding' = 'true'")
-      .andWhere('model.status = 1')
-      .orderBy('model.created_at', 'ASC')
-      .getOne();
-    if (!model) {
-      throw new ServiceUnavailableException(
-        '未配置启用的向量模型，请先在模型配置里新增向量模型',
-      );
-    }
-    const provider = await this.providers
-      .createQueryBuilder('provider')
-      .addSelect('provider.apiKeyCipher')
-      .where('provider.id = :id', { id: model.providerId })
-      .getOne();
-    if (!provider || !provider.enabled) {
-      throw new ServiceUnavailableException(
-        `向量模型 ${model.key} 的供应商未启用`,
-      );
-    }
-    return {
-      apiKey: this.resolveApiKey(provider),
-      model,
-      provider,
-    };
   }
 }

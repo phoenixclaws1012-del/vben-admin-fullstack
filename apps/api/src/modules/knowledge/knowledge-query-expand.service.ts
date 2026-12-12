@@ -1,14 +1,7 @@
-import type { AgentModelProviderEntity } from '../agent-core/entities/agent-model-provider.entity';
-import type { AgentModelEntity } from '../agent-core/entities/agent-model.entity';
-
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
 
-import { AgentModelProviderEntity as ProviderEntity } from '../agent-core/entities/agent-model-provider.entity';
-import { AgentModelEntity as ModelEntity } from '../agent-core/entities/agent-model.entity';
-import { decryptSecret, isEncryptedValue } from '../config/config-crypto.util';
+import { AgentModelResolverService } from '../agent/model/model-resolver.service';
 
 /** 扩展超时，超时按不扩展处理，不阻塞本次检索 */
 const EXPAND_TIMEOUT_MS = 2500;
@@ -38,10 +31,7 @@ export class KnowledgeQueryExpandService {
   private readonly logger = new Logger(KnowledgeQueryExpandService.name);
 
   constructor(
-    @InjectRepository(ModelEntity)
-    private readonly models: Repository<AgentModelEntity>,
-    @InjectRepository(ProviderEntity)
-    private readonly providers: Repository<AgentModelProviderEntity>,
+    private readonly resolver: AgentModelResolverService,
     private readonly config: ConfigService,
   ) {}
 
@@ -62,11 +52,10 @@ export class KnowledgeQueryExpandService {
     if (countChars(original) < EXPAND_MIN_CHARS) return [];
 
     try {
-      const resolved = await this.resolveConfig();
-      if (!resolved) return [];
-      const { apiKey, model, provider } = resolved;
+      const endpoint = await this.resolver.resolveChatEndpoint();
+      if (!endpoint) return [];
       const response = await fetch(
-        `${provider.baseUrl.replace(/\/+$/, '')}/chat/completions`,
+        `${endpoint.baseUrl.replace(/\/+$/, '')}/chat/completions`,
         {
           body: JSON.stringify({
             max_tokens: 48,
@@ -81,11 +70,11 @@ export class KnowledgeQueryExpandService {
               },
               { content: original, role: 'user' },
             ],
-            model: model.modelId,
+            model: endpoint.modelId,
             temperature: 0,
           }),
           headers: {
-            Authorization: `Bearer ${apiKey}`,
+            Authorization: `Bearer ${endpoint.apiKey}`,
             'Content-Type': 'application/json',
           },
           method: 'POST',
@@ -113,46 +102,6 @@ export class KnowledgeQueryExpandService {
       );
       return [];
     }
-  }
-
-  /**
-   * 读取启用的对话模型与供应商密钥，优先 `AGENT_KNOWLEDGE_EXPAND_MODEL`。
-   */
-  private async resolveConfig() {
-    const preferred = String(
-      this.config.get('AGENT_KNOWLEDGE_EXPAND_MODEL', ''),
-    ).trim();
-    // 模型配置里没有单独的 chat 能力位，对话模型就是「非向量模型」；
-    // 优先支持工具调用的，那是系统里实际跑对话的那一类。
-    const builder = this.models
-      .createQueryBuilder('model')
-      .where("COALESCE(model.capabilities ->> 'embedding', 'false') <> 'true'")
-      .andWhere('model.status = 1');
-    if (preferred) {
-      builder.andWhere('model.key = :key', { key: preferred });
-    }
-    const model = await builder
-      .orderBy("COALESCE(model.capabilities ->> 'toolCall', 'false')", 'DESC')
-      .addOrderBy('model.created_at', 'ASC')
-      .getOne();
-    if (!model) return null;
-    const provider = await this.providers
-      .createQueryBuilder('provider')
-      .addSelect('provider.apiKeyCipher')
-      .where('provider.id = :id', { id: model.providerId })
-      .getOne();
-    if (!provider || !provider.enabled) return null;
-
-    const cipher = provider.apiKeyCipher;
-    let apiKey = String(this.config.get('AGENT_MODEL_API_KEY', '')).trim();
-    if (cipher && isEncryptedValue(cipher)) {
-      try {
-        apiKey = decryptSecret(cipher);
-      } catch {
-        this.logger.debug(`供应商 ${provider.code} 密钥解密失败，改用环境变量`);
-      }
-    }
-    return { apiKey: apiKey || 'not-configured', model, provider };
   }
 }
 

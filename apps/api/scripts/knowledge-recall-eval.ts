@@ -20,12 +20,12 @@ import { basename, join, resolve } from 'node:path';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 
-import { AgentModelProviderEntity } from '../src/modules/agent-core/entities/agent-model-provider.entity';
-import { AgentModelEntity } from '../src/modules/agent-core/entities/agent-model.entity';
+import { AgentModelProviderEntity } from '../src/modules/agent/entities/agent-model-provider.entity';
+import { AgentModelEntity } from '../src/modules/agent/entities/agent-model.entity';
+import { AgentModelResolverService } from '../src/modules/agent/model/model-resolver.service';
 import { DataScopeService } from '../src/modules/data-scope/data-scope.service';
-import { DeptEntity } from '../src/modules/depts/dept.entity';
+import { FileEntity } from '../src/modules/files/entities/file.entity';
 import { FileStorageService } from '../src/modules/files/file-storage.service';
-import { FileEntity } from '../src/modules/files/file.entity';
 import { FilesService } from '../src/modules/files/files.service';
 import { KnowledgeChunkEntity } from '../src/modules/knowledge/entities/knowledge-chunk.entity';
 import { KnowledgeDocumentEntity } from '../src/modules/knowledge/entities/knowledge-document.entity';
@@ -40,7 +40,6 @@ import {
   resolveMinVectorScore,
 } from '../src/modules/knowledge/knowledge-search.service';
 import { KnowledgeService } from '../src/modules/knowledge/knowledge.service';
-import { RoleEntity } from '../src/modules/roles/role.entity';
 
 import 'dotenv/config';
 import 'reflect-metadata';
@@ -437,12 +436,10 @@ async function createContext() {
     entities: [
       AgentModelEntity,
       AgentModelProviderEntity,
-      DeptEntity,
       FileEntity,
       KnowledgeChunkEntity,
       KnowledgeDocumentEntity,
       KnowledgeIngestTaskEntity,
-      RoleEntity,
     ],
     host: process.env.DB_HOST ?? '127.0.0.1',
     password: process.env.DB_PASSWORD ?? 'vben123456',
@@ -462,17 +459,13 @@ async function createContext() {
     storage,
     configStub,
   );
-  const embedding = new KnowledgeEmbeddingService(
+  const modelResolver = new AgentModelResolverService(
     dataSource.getRepository(AgentModelEntity),
     dataSource.getRepository(AgentModelProviderEntity),
     config,
   );
-  const acl = new KnowledgeAclService(
-    new DataScopeService(
-      dataSource.getRepository(RoleEntity),
-      dataSource.getRepository(DeptEntity),
-    ),
-  );
+  const embedding = new KnowledgeEmbeddingService(modelResolver, config);
+  const acl = new KnowledgeAclService(new DataScopeService(dataSource));
   const search = new KnowledgeSearchService(dataSource, acl, embedding);
   const parser = new KnowledgeParserService(storage);
   const ingest = new KnowledgeIngestService(

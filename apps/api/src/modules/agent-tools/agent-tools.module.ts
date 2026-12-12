@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { AgentToolEntity } from '../agent-core/entities/agent-tool.entity';
-import { MetricDefinitionEntity } from '../agent-core/entities/metric-definition.entity';
+import { AgentEntitiesModule } from '../agent/agent-entities.module';
 import { AuditModule } from '../audit/audit.module';
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
@@ -11,7 +9,9 @@ import { MetricCatalogService } from './metric-catalog.service';
 import { MetricPreviewService } from './metric-preview.service';
 import { MetricValidationService } from './metric-validation.service';
 import { ReadonlyQueryService } from './readonly-query.service';
+import { ToolReferenceService } from './tool-reference.service';
 import { ToolRegistryService } from './tool-registry.service';
+import { ToolTrialService } from './tool-trial.service';
 import { ClarifyTool } from './tools/clarify.tool';
 import { DescribeMetricTool } from './tools/describe-metric.tool';
 import { QueryMetricTool } from './tools/query-metric.tool';
@@ -30,10 +30,12 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
     MetricPreviewService,
     MetricValidationService,
     ReadonlyQueryService,
+    ToolReferenceService,
     ToolRegistryService,
+    ToolTrialService,
   ],
   imports: [
-    TypeOrmModule.forFeature([AgentToolEntity, MetricDefinitionEntity]),
+    AgentEntitiesModule,
     AuditModule,
     DataScopeModule,
     KnowledgeModule,
@@ -50,7 +52,9 @@ import { SearchMetricsTool } from './tools/search-metrics.tool';
     RenderChartTool,
     SearchKnowledgeTool,
     SearchMetricsTool,
+    ToolReferenceService,
     ToolRegistryService,
+    ToolTrialService,
   ],
 })
 export class AgentToolsModule {}

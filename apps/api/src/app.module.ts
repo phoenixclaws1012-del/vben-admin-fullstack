@@ -3,7 +3,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { envValidationSchema } from './config/env.validation';
-import { AgentCoreModule } from './modules/agent-core/agent-core.module';
+import { AgentModule } from './modules/agent/agent.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CacheModule } from './modules/cache/cache.module';
 import { SystemConfigModule } from './modules/config/config.module';
@@ -81,7 +81,7 @@ import { SeedModule } from './seed/seed.module';
     JobModule,
     TransferModule,
     TransferWorkerModule,
-    AgentCoreModule,
+    AgentModule,
     KnowledgeModule,
   ],
 })
