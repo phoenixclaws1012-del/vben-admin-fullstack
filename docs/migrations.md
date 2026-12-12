@@ -47,6 +47,8 @@
 | `1796647000000-KnowledgeDocumentFile.ts` | 知识库文件关联 | `kb_document.file_id` 绑定 `sys_file`，避免上传文件被临时清理 |
 | `1796648000000-KnowledgeSearchTool.ts` | 知识检索工具 | 登记 `search_knowledge` 与 `Agent:Knowledge:Search`，追加统计 Agent 工具白名单和提示词 |
 | `1796649000000-KnowledgeMenu.ts` | 知识库菜单 | 新增 21805 菜单与上传/重建/删除/检索按钮，授权 admin/super |
+| `1796656000000-MetricScopePolicy.ts` | 指标范围策略收回代码 | 删除 `sys_metric_definition.scope_tag`，范围改由取数表策略决定；日志/任务表补 `user_id` / `operator_id` 索引 |
+| `1796657000000-MetricSemanticFields.ts` | 指标结构化语义 | 增加 `aggregation` / `measure` / `filters`；`COUNT(*)` 与 `COUNT(*) FILTER (WHERE status = 0)` 回填为结构化口径，其余保留 `custom` |
 | `1796640000000-PasswordUpdatedAt.ts` | 密码更新时间 | `sys_user` 增加 `password_updated_at`，默认当前时间；已有用户迁移时统一回填为迁移时间 |
 
 ## 2. 新库初始化

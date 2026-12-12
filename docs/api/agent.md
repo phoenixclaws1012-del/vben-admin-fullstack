@@ -90,9 +90,9 @@
 
 | 方法 | 路径 | 权限码 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/agent/tool/list` | Agent:Tool:List | 工具列表。条目含 `id`、`key`、`name`、`description`、`kind`（`read` / `write` / `interactive`）、`permissionCode`、`enabled`、`inputSchema`、`outputSchema`。 |
+| GET | `/agent/tool/list` | Agent:Tool:List | 工具列表。条目含 `id`、`key`、`name`、`description`、`kind`（`read` / `write` / `interactive`）、`permissionCode`、`enabled`、`inputSchema`、`outputSchema`、`referenceCount`（引用该工具的 Agent 版本数）、`publishedReferenceCount`（其中已发布版本数，用于停用影响面判断）。 |
 | GET | `/agent/tool/usage` | Agent:Tool:List | 工具运行概况（只读聚合 `sys_agent_span` 中 `type='tool'` 的节点）。查询参数 `days`（默认 7，限定 1–30）。返回 `{ windowDays, items }`，条目含 `key`、`calls`、`succeeded`、`failed`、`p95Ms`（窗口内无完结调用为 `null`）、`lastCalledAt`，按调用次数倒序。不额外埋点，停用或改说明不影响历史统计。 |
-| PUT | `/agent/tool/:id` | Agent:Tool:Edit | 更新工具登记信息。可改 `description`、`enabled`；工具实现留在代码侧，登记表只存元信息与权限码。 |
+| PUT | `/agent/tool/:id` | Agent:Tool:Edit | 更新工具登记信息。可改 `description`、`enabled`；工具实现留在代码侧，登记表只存元信息与权限码。停用仍被已发布 Agent 引用的工具时返回 409 并给出引用数；确认停用需带 `force: true`，变更照常落审计。 |
 | GET | `/agent/tool/:id/references` | Agent:Tool:List | 引用反查：哪些 Agent 版本（draft + published）引用了该工具。返回 `{ items }`。 |
 | POST | `/agent/tool/:id/trial` | Agent:Tool:List | 工具试运行（仅只读工具，干跑上下文）。请求体 `input`（工具入参 JSON 对象）。返回 `{ executed, durationMs, error, result? }`；非只读工具返回 400，并发冲突返回 409，超时（10 秒）返回稳定失败文案。 |
 
@@ -153,13 +153,15 @@
 
 ## 9. 指标
 
-控制器：`config.controller.ts`，前缀 `/api/agent`。指标定义由只读连接池试算，SQL 由指标定义拼出，接口不接收用户 SQL。
+控制器：`config.controller.ts`，前缀 `/api/agent`。指标定义由只读连接池试算，SQL 由指标定义编译，接口不接收用户 SQL。
+
+指标口径有两种形态：结构化口径（`aggregation` + `measure` + `filters`，表达式由服务端编译）和历史自定义表达式（`aggregation=custom`，直接使用 `expression`）。过滤值以参数占位执行，不拼进 SQL 文本；`expression` 在结构化口径下是编译结果缓存，仅用于展示与检索。
 
 | 方法 | 路径 | 权限码 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/agent/metric/list` | Agent:Metric:List | 指标列表，按 key 升序。条目含 `key`、`name`、`synonyms`、`expression`、`sourceTable`、`dimensions`、`timeField`、`unit`、`status`。数据范围不随条目返回：由 `sourceTable` 在代码里登记的策略决定。 |
-| POST | `/agent/metric` | Agent:Metric:Create | 新增指标。必填 `key`、`name`、`expression`、`sourceTable`、`timeField`；可选 `dimensions`、`synonyms`、`unit`、`status`（默认 1）。`sourceTable` 必须已登记数据范围策略。 |
-| PUT | `/agent/metric/:id` | Agent:Metric:Edit | 更新指标（按 key upsert）。字段同新增；不接受 `scopeTag` 一类范围配置。 |
+| GET | `/agent/metric/list` | Agent:Metric:List | 指标列表，按 key 升序。条目含 `key`、`name`、`synonyms`、`aggregation`、`measure`、`expression`、`filters`、`sourceTable`、`dimensions`、`timeField`、`unit`、`status`。数据范围不随条目返回：由 `sourceTable` 在代码里登记的策略决定。 |
+| POST | `/agent/metric` | Agent:Metric:Create | 新增指标。必填 `key`、`name`、`sourceTable`、`timeField`；结构化口径传 `aggregation`（`count` / `count_distinct` / `sum` / `avg` / `min` / `max`）与 `measure`（`count` 可为 `*`），可选 `filters`；自定义口径传 `aggregation=custom` 与 `expression`。`sourceTable` 必须已登记数据范围策略。 |
+| PUT | `/agent/metric/:id` | Agent:Metric:Edit | 更新指标（按 key upsert），字段同新增；不接受 `scopeTag` 一类范围配置。结构化口径的 `expression` 由服务端覆盖，传入值会被忽略。 |
 | DELETE | `/agent/metric/:id` | Agent:Metric:Delete | 删除指标。成功返回 `{ id }`。 |
 | POST | `/agent/metric/:id/test` | Agent:Metric:Edit | 指标试算：上线前用只读池跑一次。请求体 `from`、`to`（`YYYY-MM-DD`）、可选 `dimension`（须属于该指标 dimensions）、`timezone`（IANA 时区，非法或缺省回退 Asia/Shanghai）。返回 `{ columns, rows, rowCount, suppressedCount, note? }`：`rows` 最多 20 行，分组主体数少于 5 人的行已隐藏，`suppressedCount` 为隐藏分组数（含互补抑制），`note` 为披露说明。 |
 

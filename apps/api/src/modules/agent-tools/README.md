@@ -5,7 +5,7 @@ Agent 域工具体系：指标目录、SQL 守卫、只读查询池与各工具�
 ## 模块 / 目录
 
 - `AgentToolsModule`：注册工具与服务，导出目录 / 预览 / 校验 / 只读查询 / 注册服务。
-- `metric-catalog.service.ts`：指标目录检索与候选打分；`metric-validation.service.ts` / `metric-sql.guard.ts` / `data-scope-policy.ts` / `data-scope-sql.ts`：草稿校验、SQL 白名单守卫、表级数据范围策略与条件拼接；`metric-disclosure.ts`：按不同主体数做小样本抑制与互补抑制；`data-scope-fingerprint.ts`：范围短指纹。
+- `metric-catalog.service.ts`：指标目录检索与候选打分；`metric-validation.service.ts` / `metric-sql.guard.ts` / `data-scope-policy.ts` / `data-scope-sql.ts`：草稿校验、SQL 白名单守卫、表级数据范围策略与条件拼接；`metric-expression.ts`：结构化口径编译（聚合方式 + 度量列 + 参数化过滤条件）；`metric-disclosure.ts`：按不同主体数做小样本抑制与互补抑制；`data-scope-fingerprint.ts`：范围短指纹。
 - `readonly-query.service.ts`：独立只读连接池：事务只读、语句超时、外层 LIMIT。
 - `tool-registry.service.ts` / `tool-reference.service.ts` / `tool-trial.service.ts`：工具注册、定义反查、只读试运行；`tools/` 放六个工具实现（`clarify`、`describe_metric`、`query_metric`、`render_chart`、`search_metrics`、`search_knowledge`）。
 
@@ -22,6 +22,7 @@ Agent 域工具体系：指标目录、SQL 守卫、只读查询池与各工具�
 
 - 依赖 `DataScopeModule`（取数过滤）、`KnowledgeModule`（知识库检索工具）、`MenuModule`、`AuditModule`（权限与留痕）。
 - 模型只能传指标 key、时间与维度；表名与聚合表达式来自指标目录，守卫再做防御性校验，目录写脏也拼不出注入语句。
+- 指标口径优先用结构化字段：`aggregation` + `measure` + `filters`，表达式由 `metric-expression.ts` 编译；过滤值全部走参数占位，只有历史特殊写法才用 `aggregation=custom` 手写表达式。`expression` 在结构化口径下是编译缓存，不参与查询。
 - 数据范围跟表走（`data-scope-policy.ts`），指标上不再有范围开关：未登记策略的表直接拒绝取数，新增表必须改代码。
 - 日志 / 任务表按不可变主键（`user_id` / `operator_id`）关联 `sys_user`，并用 LEFT JOIN 保留主体已删除的历史行；不要改回按 `username` 关联。
 - 只读池会话级 `transaction_read_only` + `statement_timeout` + 外层 LIMIT，避免慢查询拖垮主库；数据范围条件拼在 SQL 里，模型看不到也删不掉。
