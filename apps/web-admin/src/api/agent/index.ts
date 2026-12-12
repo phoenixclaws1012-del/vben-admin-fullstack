@@ -7,6 +7,7 @@ export * from './attachment';
 export * from './audit';
 export * from './definition';
 export * from './eval';
+export * from './feedback';
 export * from './knowledge';
 export * from './metric';
 export * from './model';

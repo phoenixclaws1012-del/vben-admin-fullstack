@@ -47,6 +47,7 @@ import {
   shortId,
   toAgentOptions,
 } from './model';
+import FeedbackDrawer from './modules/feedback-drawer.vue';
 import TraceDrawer from './modules/trace-drawer.vue';
 
 /**
@@ -59,6 +60,7 @@ import TraceDrawer from './modules/trace-drawer.vue';
  */
 const rows = ref<AgentApi.Run[]>([]);
 const drawer = ref<InstanceType<typeof TraceDrawer>>();
+const feedbackDrawer = ref<InstanceType<typeof FeedbackDrawer>>();
 const summary = ref<AgentApi.RunSummary | null>(null);
 const agentOptions = ref<{ label: string; value: string }[]>([]);
 const filters = ref<RunFilters>({});
@@ -203,6 +205,7 @@ onMounted(loadDefinitionOptions);
 <template>
   <Page auto-content-height>
     <TraceDrawer ref="drawer" />
+    <FeedbackDrawer ref="feedbackDrawer" />
 
     <div class="mb-3 flex flex-wrap items-center gap-2">
       <Select
@@ -264,6 +267,13 @@ onMounted(loadDefinitionOptions);
 
     <Grid table-title="运行记录">
       <template #toolbar-tools>
+        <Button
+          v-access:code="'Agent:Run:List'"
+          class="mr-2"
+          @click="feedbackDrawer?.show()"
+        >
+          质量反馈
+        </Button>
         <TableToolbar>
           <template #icons>
             <VxeButton

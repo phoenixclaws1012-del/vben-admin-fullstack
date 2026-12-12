@@ -1,5 +1,9 @@
 <script lang="ts" setup>
-import type { AgentArtifact } from '@vben/contracts';
+import type {
+  AgentArtifact,
+  AgentFeedbackRating,
+  AgentFeedbackReason,
+} from '@vben/contracts';
 
 import type { AgentUIMessage } from '../types';
 import type { BlockOrGroup, TextSegmentText } from './model';
@@ -7,11 +11,12 @@ import type { BlockOrGroup, TextSegmentText } from './model';
 import { computed, onMounted, ref } from 'vue';
 
 import { VbenAvatar } from '@vben/common-ui';
-import { Check, Copy } from '@vben/icons';
+import { Check, Copy, ThumbsDown, ThumbsUp } from '@vben/icons';
 import { preferences } from '@vben/preferences';
 
-import { Alert, Tag } from 'antdv-next';
+import { Alert, Button, Popover, Tag, TextArea } from 'antdv-next';
 
+import { submitFeedback } from '#/api/agent';
 import { message as messageApi } from '#/utils/message';
 
 import { DEGRADED_META } from '../../shared/status';
@@ -102,6 +107,52 @@ async function copyText() {
 }
 
 type ChartSpec = Extract<AgentArtifact, { type: 'chart' }>;
+
+/** 负反馈原因，与后端枚举保持一致 */
+const FEEDBACK_REASONS: { label: string; value: AgentFeedbackReason }[] = [
+  { label: '答案不对', value: 'wrong_answer' },
+  { label: '用错工具', value: 'wrong_tool' },
+  { label: '数据缺失', value: 'missing_data' },
+  { label: '引用不准', value: 'bad_citation' },
+  { label: '响应太慢', value: 'too_slow' },
+  { label: '其他', value: 'other' },
+];
+
+const feedbackRating = ref<AgentFeedbackRating>();
+const feedbackReason = ref<AgentFeedbackReason>('wrong_answer');
+const feedbackComment = ref('');
+const feedbackOpen = ref(false);
+const feedbackSubmitting = ref(false);
+
+/** 只有已完成的助手消息才允许评价 */
+const feedbackEnabled = computed(
+  () =>
+    !isUser.value &&
+    !!props.message.metadata?.traceId &&
+    !blocks.value.some((block) => block.kind === 'text' && block.streaming),
+);
+
+/** 提交评分；向上评分直接提交，向下评分先展开原因 */
+async function submitRating(rating: AgentFeedbackRating) {
+  const runId = props.message.metadata?.traceId;
+  if (!runId || feedbackSubmitting.value) return;
+  feedbackSubmitting.value = true;
+  try {
+    await submitFeedback({
+      comment: rating === 'down' ? feedbackComment.value.trim() : undefined,
+      rating,
+      reasonCode: rating === 'down' ? feedbackReason.value : undefined,
+      runId,
+    });
+    feedbackRating.value = rating;
+    feedbackOpen.value = false;
+    messageApi.success(rating === 'up' ? '感谢认可' : '已记录，谢谢你指出问题');
+  } catch {
+    messageApi.error('反馈提交失败，请稍后重试');
+  } finally {
+    feedbackSubmitting.value = false;
+  }
+}
 </script>
 
 <template>
@@ -251,6 +302,71 @@ type ChartSpec = Extract<AgentArtifact, { type: 'chart' }>;
           <Copy v-else class="size-3" />
           {{ copied ? '已复制' : '复制' }}
         </button>
+
+        <template v-if="feedbackEnabled">
+          <span class="h-3 w-px bg-border"></span>
+          <button
+            class="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+            :class="feedbackRating === 'up' ? 'text-primary' : ''"
+            type="button"
+            aria-label="有帮助"
+            title="有帮助"
+            @click="submitRating('up')"
+          >
+            <ThumbsUp class="size-3" />
+          </button>
+          <Popover v-model:open="feedbackOpen" placement="top" trigger="click">
+            <button
+              class="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+              :class="feedbackRating === 'down' ? 'text-destructive' : ''"
+              type="button"
+              aria-label="没帮助"
+              title="没帮助"
+            >
+              <ThumbsDown class="size-3" />
+            </button>
+            <template #content>
+              <div class="w-64 space-y-2" @click.stop>
+                <div class="text-xs font-medium">哪里不好？</div>
+                <div class="grid grid-cols-2 gap-1">
+                  <button
+                    v-for="reason in FEEDBACK_REASONS"
+                    :key="reason.value"
+                    class="rounded-md border px-2 py-1 text-xs transition-colors"
+                    :class="
+                      feedbackReason === reason.value
+                        ? 'border-primary text-primary'
+                        : 'border-border hover:border-primary/60'
+                    "
+                    type="button"
+                    @click="feedbackReason = reason.value"
+                  >
+                    {{ reason.label }}
+                  </button>
+                </div>
+                <TextArea
+                  v-model:value="feedbackComment"
+                  :maxlength="2000"
+                  :rows="2"
+                  placeholder="补充说明（可选）"
+                />
+                <div class="flex justify-end gap-2">
+                  <Button size="small" @click="feedbackOpen = false">
+                    取消
+                  </Button>
+                  <Button
+                    :loading="feedbackSubmitting"
+                    size="small"
+                    type="primary"
+                    @click="submitRating('down')"
+                  >
+                    提交
+                  </Button>
+                </div>
+              </div>
+            </template>
+          </Popover>
+        </template>
       </div>
     </div>
 

@@ -187,6 +187,7 @@ export function useAgentChat() {
       activeSessionHolder.agentName = agent?.agentName;
       chat.messages.value = items.map((item) => ({
         id: item.id,
+        metadata: item.metadata,
         parts: item.parts,
         role: item.role,
         // 仅用于消息列表时间展示，不参与流式 / 审批逻辑

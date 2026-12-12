@@ -8,6 +8,11 @@ import type {
   AgentArtifact,
   AgentDefinition,
   AgentDefinitionDeleteResult,
+  AgentFeedback,
+  AgentFeedbackListQuery,
+  AgentFeedbackStatusInput,
+  AgentFeedbackSubmitInput,
+  AgentFeedbackSummary,
   AgentMessage,
   AgentModel,
   AgentModelProvider,
@@ -38,6 +43,11 @@ export namespace AgentApi {
   export type Session = AgentSession;
   export type Message = AgentMessage;
   export type Run = AgentRun;
+  export type Feedback = AgentFeedback;
+  export type FeedbackListParams = AgentFeedbackListQuery;
+  export type FeedbackStatusInput = AgentFeedbackStatusInput;
+  export type FeedbackSubmitInput = AgentFeedbackSubmitInput;
+  export type FeedbackSummary = AgentFeedbackSummary;
   export type RunListParams = AgentRunListQuery;
   export type RunSummary = AgentRunSummary;
   export type Span = AgentSpan;

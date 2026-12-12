@@ -87,6 +87,8 @@ export {
   SunMoon,
   SwatchBook,
   TextQuote,
+  ThumbsDown,
+  ThumbsUp,
   Underline,
   Undo2,
   Unlink2,
