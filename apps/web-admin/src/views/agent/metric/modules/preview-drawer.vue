@@ -41,6 +41,13 @@ const dimensionOptions = computed(() => [
   })),
 ]);
 
+/** 0 行时区分「确实没数据」和「有数据但都被披露策略隐藏」 */
+const emptyDescription = computed(() =>
+  result.value && result.value.suppressedCount > 0
+    ? '结果均因样本不足被隐藏'
+    : '该时间范围内没有数据',
+);
+
 const [Drawer, drawerApi] = useVbenDrawer<AgentApi.Metric>({
   onOpenChange(isOpen) {
     if (!isOpen) return;
@@ -133,10 +140,15 @@ defineExpose({ show });
       <Alert v-if="runError" type="error" show-icon :message="runError" />
 
       <template v-if="result">
-        <Empty
-          v-if="result.rowCount === 0"
-          description="该时间范围内没有数据"
+        <Alert
+          v-if="result.suppressedCount > 0"
+          type="info"
+          show-icon
+          :message="
+            result.note ?? `${result.suppressedCount} 个分组因样本不足未展示`
+          "
         />
+        <Empty v-if="result.rowCount === 0" :description="emptyDescription" />
         <div v-else class="overflow-auto rounded border border-border">
           <table class="w-full text-xs">
             <thead>
@@ -173,7 +185,9 @@ defineExpose({ show });
             {{ showRaw ? '隐藏原始结果' : '查看原始结果' }}
           </Button>
           <span class="text-xs text-muted-foreground">
-            共 {{ result.rowCount }} 行
+            共 {{ result.rowCount }} 行<template
+              v-if="result.suppressedCount > 0"
+              >，{{ result.suppressedCount }} 个分组因样本不足未展示</template>
           </span>
         </div>
         <AgentJsonViewer
