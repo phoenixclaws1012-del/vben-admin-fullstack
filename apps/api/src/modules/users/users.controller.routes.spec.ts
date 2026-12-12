@@ -6,6 +6,7 @@ import { UsersController } from './users.controller';
  * 回归保护：`@Get(':id')` 必须排在所有静态 GET 路由之后，
  * 否则 `/system/user/list` 会被当成 id 解析并返回 400。
  */
+// oxlint-disable-next-line vitest/prefer-lowercase-title -- Nest Jest 用例，命名与 controller 对齐
 describe('UsersController 路由顺序', () => {
   const proto = UsersController.prototype as unknown as Record<string, object>;
   const routes = Object.getOwnPropertyNames(proto)

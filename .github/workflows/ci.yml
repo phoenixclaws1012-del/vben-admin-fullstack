@@ -66,6 +66,8 @@ jobs:
         run: pnpm check:permissions
       - name: Data scope labels
         run: pnpm check:data-scope
+      - name: Page structure
+        run: pnpm check:structure
       - name: Typecheck API / web / request
         run: |
           pnpm -F @vben/api typecheck
