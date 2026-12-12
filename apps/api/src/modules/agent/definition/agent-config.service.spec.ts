@@ -10,7 +10,14 @@ describe('agentConfigService', () => {
   let tools: {
     find: jest.Mock;
     findOne: jest.Mock;
-    update: jest.Mock;
+    save: jest.Mock;
+  };
+  let toolRevisions: {
+    create: jest.Mock;
+    createQueryBuilder: jest.Mock;
+    find: jest.Mock;
+    findOne: jest.Mock;
+    save: jest.Mock;
   };
   let models: { findOne: jest.Mock; delete: jest.Mock };
   let providers: { find: jest.Mock; findOne: jest.Mock };
@@ -31,7 +38,25 @@ describe('agentConfigService', () => {
     tools = {
       find: jest.fn(async () => []),
       findOne: jest.fn(),
-      update: jest.fn(async () => undefined),
+      save: jest.fn(async (row: unknown) => row),
+    };
+    const revisionQueryBuilder: {
+      addSelect: jest.Mock;
+      groupBy: jest.Mock;
+      getRawMany: jest.Mock;
+      select: jest.Mock;
+    } = {
+      addSelect: jest.fn(() => revisionQueryBuilder),
+      groupBy: jest.fn(() => revisionQueryBuilder),
+      getRawMany: jest.fn(async () => []),
+      select: jest.fn(() => revisionQueryBuilder),
+    };
+    toolRevisions = {
+      create: jest.fn((row: unknown) => row),
+      createQueryBuilder: jest.fn(() => revisionQueryBuilder),
+      find: jest.fn(async () => []),
+      findOne: jest.fn(),
+      save: jest.fn(async (row: unknown) => row),
     };
     models = { findOne: jest.fn(), delete: jest.fn() };
     providers = { find: jest.fn(async () => []), findOne: jest.fn() };
@@ -58,6 +83,7 @@ describe('agentConfigService', () => {
     };
     service = new AgentConfigService(
       tools as never,
+      toolRevisions as never,
       models as never,
       providers as never,
       definitions as never,
@@ -251,6 +277,7 @@ describe('agentConfigService', () => {
   it('工具列表带引用总数与已发布引用数', async () => {
     tools.find.mockResolvedValue([
       {
+        deprecated: false,
         description: 'desc',
         enabled: true,
         id: 't1',
@@ -259,7 +286,12 @@ describe('agentConfigService', () => {
         kind: 'read',
         name: '查指标',
         outputSchema: {},
+        owner: null,
         permissionCode: null,
+        riskLevel: 'low',
+        updatedAt: new Date('2026-12-12T00:00:00.000Z'),
+        updatedByName: null,
+        version: 3,
       },
     ]);
     definitions.find.mockResolvedValue([
@@ -271,6 +303,8 @@ describe('agentConfigService', () => {
 
     expect(item.referenceCount).toBe(2);
     expect(item.publishedReferenceCount).toBe(1);
+    expect(item.version).toBe(3);
+    expect(item.revisionCount).toBe(0);
   });
 
   it('停用仍被已发布 Agent 引用的工具时拦截，要求显式 force', async () => {
@@ -287,7 +321,7 @@ describe('agentConfigService', () => {
 
     expect(err).toBeInstanceOf(ConflictException);
     expect((err as Error).message).toContain('2 个已发布 Agent');
-    expect(tools.update).not.toHaveBeenCalled();
+    expect(tools.save).not.toHaveBeenCalled();
   });
 
   it('传入 force 后允许停用并落库', async () => {
@@ -300,7 +334,12 @@ describe('agentConfigService', () => {
 
     await service.updateTool('t1', { enabled: false }, undefined, true);
 
-    expect(tools.update).toHaveBeenCalledWith('t1', { enabled: false });
+    expect(tools.save).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false, version: 2 }),
+    );
+    expect(toolRevisions.save).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'update', version: 2 }),
+    );
   });
 
   it('没有已发布引用时直接停用，不要求 force', async () => {
@@ -313,6 +352,73 @@ describe('agentConfigService', () => {
 
     await service.updateTool('t1', { enabled: false });
 
-    expect(tools.update).toHaveBeenCalledWith('t1', { enabled: false });
+    expect(tools.save).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
+  });
+
+  it('回滚生成新版本并记录来源版本', async () => {
+    tools.findOne.mockResolvedValue({
+      deprecated: false,
+      description: 'new',
+      enabled: true,
+      id: 't1',
+      key: 'query_metric',
+      owner: 'alice',
+      riskLevel: 'high',
+      version: 3,
+    });
+    toolRevisions.findOne.mockResolvedValue({
+      snapshot: {
+        deprecated: true,
+        description: 'old',
+        enabled: false,
+        owner: 'bob',
+        riskLevel: 'medium',
+      },
+      toolId: 't1',
+      version: 1,
+    });
+
+    await service.rollbackTool('t1', 1, undefined, true);
+
+    expect(tools.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deprecated: true,
+        description: 'old',
+        enabled: false,
+        owner: 'bob',
+        riskLevel: 'medium',
+        version: 4,
+      }),
+    );
+    expect(toolRevisions.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'rollback',
+        sourceVersion: 1,
+        version: 4,
+      }),
+    );
+  });
+
+  it('回滚到停用版本且仍有已发布引用时要求 force', async () => {
+    tools.findOne.mockResolvedValue({
+      enabled: true,
+      id: 't1',
+      key: 'query_metric',
+      version: 2,
+    });
+    toolRevisions.findOne.mockResolvedValue({
+      snapshot: { enabled: false },
+      toolId: 't1',
+      version: 1,
+    });
+    getCount.mockResolvedValue(3);
+
+    const err = await service.rollbackTool('t1', 1).catch((error) => error);
+
+    expect(err).toBeInstanceOf(ConflictException);
+    expect((err as Error).message).toContain('3 个已发布 Agent');
+    expect(tools.save).not.toHaveBeenCalled();
   });
 });

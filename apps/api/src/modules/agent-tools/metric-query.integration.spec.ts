@@ -62,10 +62,6 @@ describe('指标 SQL 本地库真实执行', () => {
     }
   });
 
-  afterAll(async () => {
-    await pool.end();
-  });
-
   it('log 分支未限定列名 status 不再歧义：子查询不暴露 status，真实执行通过', async () => {
     if (!dbAvailable) return;
 
@@ -261,4 +257,55 @@ describe('指标 SQL 本地库真实执行', () => {
 
     expect(Number(structured.rows[0].value)).toBe(Number(legacy.rows[0].value));
   });
+});
+
+describe('指标 SQL 时间序列真实执行', () => {
+  let dbAvailable = false;
+
+  beforeAll(async () => {
+    try {
+      await pool.query('SELECT 1');
+      dbAvailable = true;
+    } catch {
+      dbAvailable = false;
+    }
+  });
+
+  it('按月分桶的数值之和等于同窗口总量', async () => {
+    if (!dbAvailable) return;
+
+    const series = buildMetricSql({
+      from: '2000-01-01',
+      grain: 'month',
+      limit: 200,
+      metric: metric({ key: 'users', sourceTable: 'sys_user' }),
+      scope: allScope,
+      timeZone: 'Asia/Shanghai',
+      to: '2100-01-01',
+    });
+    const total = buildMetricSql({
+      from: '2000-01-01',
+      limit: 1,
+      metric: metric({ key: 'users', sourceTable: 'sys_user' }),
+      scope: allScope,
+      timeZone: 'Asia/Shanghai',
+      to: '2100-01-01',
+    });
+    const [seriesResult, totalResult] = await Promise.all([
+      pool.query(series.sql, series.params),
+      pool.query(total.sql, total.params),
+    ]);
+    const sum = seriesResult.rows.reduce(
+      (acc, row) => acc + Number(row.value),
+      0,
+    );
+    expect(sum).toBe(Number(totalResult.rows[0].value));
+    for (const row of seriesResult.rows) {
+      expect(String(row.bucket)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+});
+
+afterAll(async () => {
+  await pool.end();
 });

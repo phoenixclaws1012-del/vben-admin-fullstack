@@ -1,6 +1,9 @@
 import type {
   AgentMetricPreviewInput,
   AgentMetricPreviewResult,
+  MetricComparison,
+  MetricComparisonResult,
+  MetricGrain,
 } from '@vben/contracts';
 
 import type { AuthUser } from '../../common/current-user.decorator';
@@ -27,12 +30,20 @@ import { AgentAuditService } from '../audit/audit.service';
 import { DataScopeService } from '../data-scope/data-scope.service';
 import { scopeFingerprint } from './data-scope-fingerprint';
 import { policyFor } from './data-scope-policy';
-import { disclosureNote, suppressSmallCells } from './metric-disclosure';
+import {
+  disclosureNote,
+  shouldSuppressTotal,
+  suppressSmallCells,
+} from './metric-disclosure';
 import { buildMetricSql } from './metric-query.builder';
+import { compareValues, resolveComparisonWindow } from './metric-window';
 import { ReadonlyQueryService } from './readonly-query.service';
 
 /** 试算最多返回行数 */
 const PREVIEW_LIMIT = 20;
+
+/** 时间序列最多保留的桶数，避免按日查询被 20 行截断 */
+const SERIES_LIMIT = 90;
 
 /** 试算单次语句超时（毫秒） */
 const PREVIEW_TIMEOUT_MS = 3000;
@@ -42,6 +53,14 @@ const DEFAULT_TIME_ZONE = 'Asia/Shanghai';
 
 /** YYYY-MM-DD */
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** 合法的粒度与对比枚举 */
+const GRAINS = new Set<MetricGrain>(['day', 'month', 'week']);
+const COMPARISONS = new Set<MetricComparison>([
+  'none',
+  'previous_period',
+  'previous_year',
+]);
 
 /**
  * 指标上线前试算。
@@ -120,6 +139,23 @@ export class MetricPreviewService {
       throw new BadRequestException(`维度 ${dimension} 不属于该指标`);
     }
 
+    const grain = String(input.grain ?? '').trim() as '' | MetricGrain;
+    if (grain && !GRAINS.has(grain)) {
+      throw new BadRequestException(`不支持的时间粒度：${grain}`);
+    }
+    const comparison = String(
+      input.comparison ?? 'none',
+    ).trim() as MetricComparison;
+    if (!COMPARISONS.has(comparison)) {
+      throw new BadRequestException(`不支持的对比方式：${comparison}`);
+    }
+    if (grain && dimension) {
+      throw new BadRequestException('时间粒度与分组维度不能同时使用');
+    }
+    if (comparison !== 'none' && (dimension || grain)) {
+      throw new BadRequestException('周期对比只支持不分组的总量查询');
+    }
+
     const scope = await this.dataScope.resolve(user);
 
     const timeZone = resolveTimeZone(input.timezone);
@@ -129,7 +165,8 @@ export class MetricPreviewService {
       built = buildMetricSql({
         dimension: dimension || undefined,
         from,
-        limit: PREVIEW_LIMIT,
+        grain: grain || undefined,
+        limit: grain ? SERIES_LIMIT : PREVIEW_LIMIT,
         metric,
         scope,
         timeZone,
@@ -177,10 +214,28 @@ export class MetricPreviewService {
       return visible;
     });
     const rowCount = rows.length;
+
+    // 周期对比：只对不分组总量计算，且对比窗口同样走披露抑制
+    const comparisonResult =
+      comparison === 'none'
+        ? undefined
+        : await this.buildComparison(
+            metric,
+            from,
+            to,
+            comparison,
+            rows,
+            scope,
+            timeZone,
+            minCellSize,
+          );
+
     await this.audit?.record({
       action: AUDIT_ACTION.MetricTest,
       after: {
+        comparison,
         dimension: dimension || null,
+        grain: grain || null,
         rowCount,
         scopeKey: scopeFingerprint(scope),
         suppressedCount,
@@ -192,12 +247,68 @@ export class MetricPreviewService {
     });
     return {
       columns: result.columns.filter((column) => column !== '__subjects'),
+      ...(comparisonResult ? { comparison: comparisonResult } : {}),
       ...(suppressedCount > 0
         ? { note: disclosureNote(suppressedCount, minCellSize) }
         : {}),
+      ...(grain ? { grain } : {}),
       rows,
       rowCount,
       suppressedCount,
+    };
+  }
+
+  /**
+   * 查询对比窗口并计算差值。
+   *
+   * @param metric 指标
+   * @param from 当前起始日
+   * @param to 当前结束日
+   * @param comparison 对比方式
+   * @param currentRows 当前窗口的可见结果
+   * @param scope 数据范围
+   * @param timeZone 时区
+   * @param minCellSize 披露阈值
+   */
+  private async buildComparison(
+    metric: MetricDefinitionEntity,
+    from: string,
+    to: string,
+    comparison: MetricComparison,
+    currentRows: Record<string, unknown>[],
+    scope: Awaited<ReturnType<DataScopeService['resolve']>>,
+    timeZone: string,
+    minCellSize: number,
+  ): Promise<MetricComparisonResult | undefined> {
+    const window = resolveComparisonWindow(from, to, comparison);
+    if (!window) return undefined;
+    const built = buildMetricSql({
+      from: window.from,
+      limit: 1,
+      metric,
+      scope,
+      timeZone,
+      to: window.to,
+    });
+    const previous = await this.readonlyQuery.query<{
+      __subjects: number | string;
+      value: number | string;
+    }>(built.sql, built.params);
+    const previousSubjects = Number(previous[0]?.__subjects ?? 0);
+    const previousRaw = Number(previous[0]?.value ?? 0);
+    const empty = previousSubjects === 0 && previousRaw === 0;
+    const suppressed =
+      !empty && shouldSuppressTotal(previousSubjects, minCellSize);
+    const previousValue = suppressed ? null : previousRaw;
+    const currentValue =
+      currentRows.length === 1 ? Number(currentRows[0]?.value ?? 0) : null;
+    return {
+      ...compareValues(currentValue, previousValue),
+      from: window.from,
+      label: window.label,
+      previousValue,
+      suppressed,
+      to: window.to,
     };
   }
 }

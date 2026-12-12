@@ -27,6 +27,8 @@ export const AUDIT_ACTION = {
 
   /** 更新工具 */
   ToolUpdate: 'agent.tool.update',
+  /** 回滚工具配置版本 */
+  ToolRollback: 'agent.tool.rollback',
 
   /** 新增模型 */
   ModelCreate: 'agent.model.create',

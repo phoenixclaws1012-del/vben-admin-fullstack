@@ -4,6 +4,8 @@ import type {
   AgentModelReference,
   AgentStatus,
   AgentToolItem,
+  AgentToolRevision,
+  AgentToolRisk,
 } from '@vben/contracts';
 
 import type { AuditContext } from '../../audit/audit-context';
@@ -25,6 +27,7 @@ import { encryptSecret } from '../../config/config-crypto.util';
 import { AgentDefinitionEntity } from '../entities/agent-definition.entity';
 import { AgentModelProviderEntity } from '../entities/agent-model-provider.entity';
 import { AgentModelEntity } from '../entities/agent-model.entity';
+import { AgentToolRevisionEntity } from '../entities/agent-tool-revision.entity';
 import { AgentToolEntity } from '../entities/agent-tool.entity';
 
 /** 模型名转内部 key：`zai-org/GLM-5.3-Flash` → `zai-org-glm-5.3-flash` */
@@ -55,6 +58,8 @@ export class AgentConfigService {
   constructor(
     @InjectRepository(AgentToolEntity)
     private readonly tools: Repository<AgentToolEntity>,
+    @InjectRepository(AgentToolRevisionEntity)
+    private readonly toolRevisions: Repository<AgentToolRevisionEntity>,
     @InjectRepository(AgentModelEntity)
     private readonly models: Repository<AgentModelEntity>,
     @InjectRepository(AgentModelProviderEntity)
@@ -283,11 +288,38 @@ export class AgentConfigService {
     return this.listModelReferences(model.key);
   }
 
+  /**
+   * 工具配置的历史版本，按版本倒序。
+   *
+   * @param id 工具主键
+   */
+  async listToolRevisions(id: string): Promise<AgentToolRevision[]> {
+    const tool = await this.tools.findOne({ where: { id } });
+    if (!tool) throw new NotFoundException('工具不存在');
+    const rows = await this.toolRevisions.find({
+      order: { version: 'DESC' },
+      where: { toolId: id },
+    });
+    return rows.map((row) => ({
+      action: row.action,
+      changeNote: row.changeNote,
+      createdAt: row.createdAt.toISOString(),
+      id: row.id,
+      operatorName: row.operatorName,
+      sourceVersion: row.sourceVersion,
+      version: row.version,
+    }));
+  }
+
   /** 工具列表 */
   async listTools(): Promise<AgentToolItem[]> {
     const rows = await this.tools.find({ order: { key: 'ASC' } });
-    const references = await this.countToolReferences();
+    const [references, revisionCounts] = await Promise.all([
+      this.countToolReferences(),
+      this.countToolRevisions(),
+    ]);
     return rows.map((row) => ({
+      deprecated: row.deprecated ?? false,
       description: row.description,
       enabled: row.enabled,
       id: row.id,
@@ -296,10 +328,88 @@ export class AgentConfigService {
       kind: row.kind,
       name: row.name,
       outputSchema: row.outputSchema,
+      owner: row.owner ?? null,
       permissionCode: row.permissionCode,
       publishedReferenceCount: references.get(row.key)?.published ?? 0,
       referenceCount: references.get(row.key)?.total ?? 0,
+      revisionCount: revisionCounts.get(row.id) ?? 0,
+      riskLevel: row.riskLevel ?? 'low',
+      updatedAt: row.updatedAt?.toISOString() ?? new Date(0).toISOString(),
+      updatedByName: row.updatedByName ?? null,
+      version: row.version ?? 1,
     }));
+  }
+
+  /**
+   * 回滚到指定配置版本。
+   *
+   * 回滚会生成一个新版本，而不是改写历史；如果目标快照是停用状态且仍被
+   * 已发布 Agent 引用，必须显式 `force` 才能落库。
+   *
+   * @param id 工具主键
+   * @param version 目标版本
+   * @param auditContext 审计上下文
+   * @param force 是否确认停用影响
+   * @param changeNote 回滚说明
+   */
+  async rollbackTool(
+    id: string,
+    version: number,
+    auditContext?: AuditContext,
+    force = false,
+    changeNote?: string,
+  ): Promise<void> {
+    const existing = await this.tools.findOne({ where: { id } });
+    if (!existing) throw new NotFoundException('工具不存在');
+    const revision = await this.toolRevisions.findOne({
+      where: { toolId: id, version },
+    });
+    if (!revision) throw new NotFoundException('工具版本不存在');
+
+    const snapshot = revision.snapshot ?? {};
+    const nextEnabled = Boolean(snapshot.enabled);
+    if (existing.enabled && !nextEnabled) {
+      const published = await this.countPublishedReferences(existing.key);
+      if (published > 0 && !force) {
+        throw new ConflictException(
+          `回滚后该工具将停用，但仍有 ${published} 个已发布 Agent 引用；确认回滚请传入 force=true`,
+        );
+      }
+    }
+
+    const before = toolConfigSnapshot(existing);
+    Object.assign(existing, {
+      deprecated: Boolean(snapshot.deprecated),
+      description: snapshotString(snapshot.description),
+      enabled: nextEnabled,
+      owner: snapshotNullableString(snapshot.owner),
+      riskLevel: normalizeRisk(snapshot.riskLevel),
+      updatedBy: auditContext?.actorId ?? null,
+      updatedByName: auditContext?.actorName ?? null,
+      version: (existing.version ?? 1) + 1,
+    });
+    await this.tools.save(existing);
+    await this.toolRevisions.save(
+      this.toolRevisions.create({
+        action: 'rollback',
+        changeNote: changeNote?.trim() || `回滚到版本 v${version}`,
+        operatorId: auditContext?.actorId ?? null,
+        operatorName: auditContext?.actorName ?? null,
+        snapshot: toolConfigSnapshot(existing),
+        sourceVersion: version,
+        toolId: id,
+        version: existing.version,
+      }),
+    );
+    await this.audit?.record({
+      action: AUDIT_ACTION.ToolRollback,
+      after: toolConfigSnapshot(existing),
+      before,
+      context: auditContext ?? EMPTY_AUDIT_CONTEXT,
+      resourceId: existing.id,
+      resourceKey: existing.key,
+      resourceType: AUDIT_RESOURCE.Tool,
+    });
   }
 
   /**
@@ -393,44 +503,100 @@ export class AgentConfigService {
   }
 
   /**
-   * 更新工具的可编辑字段。
+   * 更新工具的可编辑字段，并追加一条不可变版本快照。
    *
    * @param id 主键
    * @param patch 补丁
    */
   async updateTool(
     id: string,
-    patch: { description?: string; enabled?: boolean },
+    patch: {
+      changeNote?: string;
+      deprecated?: boolean;
+      description?: string;
+      enabled?: boolean;
+      owner?: null | string;
+      riskLevel?: AgentToolRisk;
+    },
     auditContext?: AuditContext,
     force = false,
   ): Promise<void> {
     const existing = await this.tools.findOne({ where: { id } });
-    if (!existing) return;
+    if (!existing) throw new NotFoundException('工具不存在');
     if (existing.enabled && patch.enabled === false) {
       // 停用会直接影响线上 Agent：先算出已发布引用数，要求显式确认再落库
-      const published = await this.definitions
-        .createQueryBuilder('definition')
-        .where('definition.tool_keys @> CAST(:json AS jsonb)', {
-          json: JSON.stringify([existing.key]),
-        })
-        .andWhere('definition.status = :status', { status: 'published' })
-        .getCount();
+      const published = await this.countPublishedReferences(existing.key);
       if (published > 0 && !force) {
         throw new ConflictException(
           `该工具仍被 ${published} 个已发布 Agent 引用，停用会导致这些 Agent 运行失败；确认停用请传入 force=true`,
         );
       }
     }
-    await this.tools.update(id, patch);
+    const before = toolConfigSnapshot(existing);
+    const changed =
+      (patch.description !== undefined &&
+        patch.description.trim() !== existing.description) ||
+      (patch.enabled !== undefined && patch.enabled !== existing.enabled) ||
+      (patch.owner !== undefined &&
+        (patch.owner?.trim() || null) !== (existing.owner ?? null)) ||
+      (patch.riskLevel !== undefined &&
+        normalizeRisk(patch.riskLevel) !== (existing.riskLevel ?? 'low')) ||
+      (patch.deprecated !== undefined &&
+        patch.deprecated !== (existing.deprecated ?? false));
+    // 只改说明文字以外没有实际变化时不制造空版本
+    if (!changed) return;
+    const next = {
+      ...existing,
+      ...(patch.description === undefined
+        ? {}
+        : { description: patch.description.trim() }),
+      ...(patch.enabled === undefined ? {} : { enabled: patch.enabled }),
+      ...(patch.owner === undefined
+        ? {}
+        : { owner: patch.owner?.trim() || null }),
+      ...(patch.riskLevel === undefined
+        ? {}
+        : { riskLevel: normalizeRisk(patch.riskLevel) }),
+      ...(patch.deprecated === undefined
+        ? {}
+        : { deprecated: patch.deprecated }),
+      updatedBy: auditContext?.actorId ?? null,
+      updatedByName: auditContext?.actorName ?? null,
+      version: (existing.version ?? 1) + 1,
+    };
+    Object.assign(existing, next);
+    await this.tools.save(existing);
+    await this.toolRevisions.save(
+      this.toolRevisions.create({
+        action: 'update',
+        changeNote: patch.changeNote?.trim() || '更新工具配置',
+        operatorId: auditContext?.actorId ?? null,
+        operatorName: auditContext?.actorName ?? null,
+        snapshot: toolConfigSnapshot(existing),
+        toolId: id,
+        version: existing.version,
+      }),
+    );
     await this.audit?.record({
       action: AUDIT_ACTION.ToolUpdate,
-      before: toolSnapshot(existing),
-      after: toolSnapshot({ ...existing, ...patch }),
+      after: toolConfigSnapshot(existing),
+      before,
       context: auditContext ?? EMPTY_AUDIT_CONTEXT,
       resourceId: existing.id,
       resourceKey: existing.key,
       resourceType: AUDIT_RESOURCE.Tool,
     });
+  }
+
+  /** 统计某工具被已发布 Agent 引用的数量 */
+  private async countPublishedReferences(toolKey: string): Promise<number> {
+    return this.definitions
+      .createQueryBuilder('definition')
+      .where('definition.tool_keys @> CAST(:json AS jsonb)', {
+        json: JSON.stringify([toolKey]),
+      })
+      .andWhere('definition.status = :status', { status: 'published' })
+      .getCount();
   }
 
   /**
@@ -457,6 +623,17 @@ export class AgentConfigService {
       }
     }
     return counts;
+  }
+
+  /** 每个工具的历史版本数 */
+  private async countToolRevisions(): Promise<Map<string, number>> {
+    const rows = await this.toolRevisions
+      .createQueryBuilder('revision')
+      .select('revision.tool_id', 'toolId')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('revision.tool_id')
+      .getRawMany<{ count: string; toolId: string }>();
+    return new Map(rows.map((row) => [row.toolId, Number(row.count)]));
   }
 }
 
@@ -490,12 +667,28 @@ function providerSnapshot(
   };
 }
 
-/** 工具快照：供审计 before/after 记录使用 */
-function toolSnapshot(row: AgentToolEntity): Record<string, unknown> {
+/** 工具可运营配置快照：审计与版本回滚共用，不含代码契约字段 */
+function toolConfigSnapshot(row: AgentToolEntity): Record<string, unknown> {
   return {
+    deprecated: row.deprecated ?? false,
     description: row.description,
     enabled: row.enabled,
-    key: row.key,
-    name: row.name,
+    owner: row.owner ?? null,
+    riskLevel: row.riskLevel ?? 'low',
   };
+}
+
+/** 从 JSON 快照安全读取字符串，脏数据不转成 [object Object] */
+function snapshotString(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** 从 JSON 快照安全读取可空字符串 */
+function snapshotNullableString(value: unknown): null | string {
+  return typeof value === 'string' && value ? value : null;
+}
+
+/** 风险等级兜底，避免脏数据进入实体联合类型 */
+function normalizeRisk(value: unknown): AgentToolRisk {
+  return value === 'high' || value === 'medium' ? value : 'low';
 }

@@ -1,3 +1,5 @@
+import type { MetricGrain } from '@vben/contracts';
+
 import type { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
 import type { ResolvedDataScope } from '../data-scope/data-scope.service';
 
@@ -28,6 +30,8 @@ export interface MetricSqlInput {
   to: string;
   /** 维度，可空 */
   dimension?: string;
+  /** 时间粒度；与 dimension 互斥 */
+  grain?: MetricGrain;
   /** 用户时区 */
   timeZone: string;
   /** 数据范围 */
@@ -75,9 +79,20 @@ export function buildMetricSql(input: MetricSqlInput): MetricSql {
 
   const timeFilter = `(t."${metric.timeField}" AT TIME ZONE $3)::date BETWEEN $1::date AND $2::date`;
 
+  if (input.grain && input.dimension) {
+    throw new Error('时间粒度与分组维度不能同时使用');
+  }
   let dimensionSelect = '';
   let groupBy = '';
-  if (input.dimension) {
+  let orderBy = 'ORDER BY value DESC';
+  if (input.grain) {
+    // 粒度来自固定枚举，直接内联；时间字段已通过 assertSafeColumn
+    const bucket = `to_char(date_trunc('${input.grain}', (t."${metric.timeField}" AT TIME ZONE $3)), 'YYYY-MM-DD')`;
+    dimensionSelect = `, ${bucket} AS bucket`;
+    // 投影顺序：1=value、2=__subjects、3=bucket
+    groupBy = 'GROUP BY 3';
+    orderBy = 'ORDER BY bucket ASC';
+  } else if (input.dimension) {
     const column = resolveDimensionColumn(policy, input.dimension);
     if (input.dimension === 'dept_id') {
       // 部门维度需要把 dept_id 翻译成可读部门名：用相关标量子查询取部门名，
@@ -106,6 +121,6 @@ export function buildMetricSql(input: MetricSqlInput): MetricSql {
   const limit = Math.max(1, Math.trunc(input.limit));
   return {
     params,
-    sql: `SELECT * FROM (${inner}) AS q ORDER BY value DESC LIMIT ${limit}`,
+    sql: `SELECT * FROM (${inner}) AS q ${orderBy} LIMIT ${limit}`,
   };
 }

@@ -177,8 +177,20 @@ export class CreateAgentDefinitionDto {
   tools?: string[];
 }
 
-/** 更新工具 */
+/** 更新工具配置 */
 export class UpdateAgentToolDto {
+  /** 变更说明，写入不可变版本记录 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  changeNote?: string;
+
+  /** 是否弃用 */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  deprecated?: boolean;
+
   /** 工具说明 */
   @ApiPropertyOptional()
   @IsOptional()
@@ -196,6 +208,39 @@ export class UpdateAgentToolDto {
   @IsBoolean()
   @IsOptional()
   force?: boolean;
+
+  /** 配置负责人 */
+  @ApiPropertyOptional({ nullable: true })
+  @IsOptional()
+  @IsString()
+  owner?: null | string;
+
+  /** 风险等级 */
+  @ApiPropertyOptional({ enum: ['high', 'low', 'medium'] })
+  @IsIn(['high', 'low', 'medium'])
+  @IsOptional()
+  riskLevel?: 'high' | 'low' | 'medium';
+}
+
+/** 回滚工具配置 */
+export class RollbackAgentToolDto {
+  /** 变更说明 */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  changeNote?: string;
+
+  /** 已发布 Agent 仍引用且回滚后停用时，显式确认 */
+  @ApiPropertyOptional()
+  @IsBoolean()
+  @IsOptional()
+  force?: boolean;
+
+  /** 目标版本 */
+  @ApiProperty({ minimum: 1 })
+  @IsInt()
+  @Min(1)
+  version!: number;
 }
 
 /** 指标过滤条件 */

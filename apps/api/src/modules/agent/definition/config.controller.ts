@@ -31,6 +31,7 @@ import {
   CreateAgentDefinitionDto,
   CreateAgentModelDto,
   CreateAgentModelProviderDto,
+  RollbackAgentToolDto,
   UpdateAgentDefinitionDto,
   UpdateAgentModelDto,
   UpdateAgentModelProviderDto,
@@ -172,6 +173,15 @@ export class AgentConfigController {
     return this.configService.listProviders();
   }
 
+  /** 工具配置历史版本 */
+  @ApiOperation({ summary: '工具配置历史版本' })
+  @Get('tool/:id/revisions')
+  @GlobalList()
+  @Permissions('Agent:Tool:List')
+  async listToolRevisions(@Param('id') id: string) {
+    return this.configService.listToolRevisions(id);
+  }
+
   /** 工具列表 */
   @ApiOperation({ summary: '工具列表' })
   @Get('tool/list')
@@ -246,6 +256,25 @@ export class AgentConfigController {
   @Permissions('Agent:Model:Delete')
   async removeModel(@Param('id') id: string, @Req() request: Request) {
     await this.configService.deleteModel(id, buildAuditContext(request));
+    return { id };
+  }
+
+  /** 回滚工具配置版本 */
+  @ApiOperation({ summary: '回滚工具配置版本' })
+  @Permissions('Agent:Tool:Edit')
+  @Post('tool/:id/rollback')
+  async rollbackTool(
+    @Param('id') id: string,
+    @Body() body: RollbackAgentToolDto,
+    @Req() request: Request,
+  ) {
+    await this.configService.rollbackTool(
+      id,
+      body.version,
+      buildAuditContext(request),
+      body.force ?? false,
+      body.changeNote,
+    );
     return { id };
   }
 

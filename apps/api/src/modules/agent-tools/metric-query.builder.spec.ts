@@ -205,3 +205,30 @@ describe('指标 SQL 组装：结构化语义', () => {
     expect(built.sql).toContain('COUNT(DISTINCT t."id") AS value');
   });
 });
+
+describe('指标 SQL 组装：时间序列', () => {
+  it('按周分桶，桶按升序返回，披露主体数与总量一致', () => {
+    const { sql } = buildMetricSql({
+      ...common,
+      grain: 'week',
+      metric: metric(),
+    });
+    expect(sql).toContain(
+      `to_char(date_trunc('week', (t."create_time" AT TIME ZONE $3)), 'YYYY-MM-DD') AS bucket`,
+    );
+    expect(sql).toContain('GROUP BY 3');
+    expect(sql).toContain('ORDER BY bucket ASC');
+    expect(sql).toContain('COUNT(DISTINCT t."id")::int AS __subjects');
+  });
+
+  it('粒度和维度同时出现直接拒绝', () => {
+    expect(() =>
+      buildMetricSql({
+        ...common,
+        dimension: 'dept_id',
+        grain: 'day',
+        metric: metric(),
+      }),
+    ).toThrow(/时间粒度与分组维度不能同时使用/);
+  });
+});

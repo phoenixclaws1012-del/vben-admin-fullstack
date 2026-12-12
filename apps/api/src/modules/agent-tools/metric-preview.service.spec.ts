@@ -279,6 +279,105 @@ describe('metricPreviewService 指标试算', () => {
     expect(result.suppressedCount).toBe(2);
   });
 
+  it('按周拆时间序列时返回 bucket 列与 grain', async () => {
+    const { repo, readonlyQuery, service } = createPreviewService();
+    repo.findOne.mockResolvedValue(metric());
+    readonlyQuery.queryWithColumns.mockResolvedValue({
+      columns: ['value', 'bucket', '__subjects'],
+      rows: [
+        { __subjects: 10, bucket: '2026-11-30', value: 3 },
+        { __subjects: 12, bucket: '2026-12-07', value: 4 },
+      ],
+    });
+
+    const result = await service.preview('m1', user, {
+      from: '2026-12-01',
+      grain: 'week',
+      to: '2026-12-07',
+    });
+
+    expect(result.grain).toBe('week');
+    expect(result.rows).toHaveLength(2);
+    const [sql = ''] = readonlyQuery.queryWithColumns.mock.calls[0];
+    expect(sql).toContain("date_trunc('week'");
+    expect(sql).toContain('ORDER BY bucket ASC');
+  });
+
+  it('总量与上一周期对比返回差值与百分比', async () => {
+    const { repo, readonlyQuery, service } = createPreviewService();
+    repo.findOne.mockResolvedValue(metric());
+    readonlyQuery.queryWithColumns.mockResolvedValue({
+      columns: ['value', '__subjects'],
+      rows: [{ __subjects: 10, value: 12 }],
+    });
+    readonlyQuery.query.mockResolvedValue([{ __subjects: 10, value: 10 }]);
+
+    const result = await service.preview('m1', user, {
+      comparison: 'previous_period',
+      from: '2026-12-08',
+      to: '2026-12-14',
+    });
+
+    expect(result.comparison).toEqual(
+      expect.objectContaining({
+        delta: 2,
+        deltaPct: 20,
+        label: '上一周期',
+        previousValue: 10,
+        suppressed: false,
+      }),
+    );
+    expect(readonlyQuery.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('对比窗口样本不足时只返回 suppressed，不返回可反推的值', async () => {
+    const { repo, readonlyQuery, service } = createPreviewService();
+    repo.findOne.mockResolvedValue(metric());
+    readonlyQuery.queryWithColumns.mockResolvedValue({
+      columns: ['value', '__subjects'],
+      rows: [{ __subjects: 10, value: 12 }],
+    });
+    readonlyQuery.query.mockResolvedValue([{ __subjects: 3, value: 2 }]);
+
+    const result = await service.preview('m1', user, {
+      comparison: 'previous_period',
+      from: '2026-12-08',
+      to: '2026-12-14',
+    });
+
+    expect(result.comparison).toEqual(
+      expect.objectContaining({
+        delta: null,
+        deltaPct: null,
+        previousValue: null,
+        suppressed: true,
+      }),
+    );
+  });
+
+  it('粒度与维度、对比与分组互斥时返回 400', async () => {
+    const { repo, service } = createPreviewService();
+    repo.findOne.mockResolvedValue(metric());
+
+    await expect(
+      service.preview('m1', user, {
+        dimension: 'dept_id',
+        from: '2026-12-01',
+        grain: 'day',
+        to: '2026-12-07',
+      }),
+    ).rejects.toThrow('时间粒度与分组维度不能同时使用');
+
+    await expect(
+      service.preview('m1', user, {
+        comparison: 'previous_period',
+        dimension: 'dept_id',
+        from: '2026-12-01',
+        to: '2026-12-07',
+      }),
+    ).rejects.toThrow('周期对比只支持不分组的总量查询');
+  });
+
   describe('pg 错误码映射', () => {
     const { service } = createPreviewService();
 

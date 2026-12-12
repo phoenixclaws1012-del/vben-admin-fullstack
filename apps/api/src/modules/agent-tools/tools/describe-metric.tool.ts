@@ -29,9 +29,11 @@ export class DescribeMetricTool implements ToolImplementation {
         const minCellSize = policyFor(metric.sourceTable).minCellSize;
         return {
           aggregation: metric.aggregation,
+          comparisons: ['none', 'previous_period', 'previous_year'],
           dimensions: metric.dimensions,
           expression: metric.expression,
           filters: metric.filters,
+          grains: ['day', 'week', 'month'],
           key: metric.key,
           measure: metric.measure,
           minCellSize,

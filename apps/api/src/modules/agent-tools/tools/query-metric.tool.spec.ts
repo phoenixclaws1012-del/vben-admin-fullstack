@@ -197,3 +197,119 @@ describe('query_metric 披露控制', () => {
     expect(payload?.after.totalSuppressed).toBe(false);
   });
 });
+
+describe('query_metric 时间序列与对比', () => {
+  it('按日分桶，逐桶披露后落 artifact', async () => {
+    const { readonlyQuery, tool } = createTool();
+    readonlyQuery.query.mockResolvedValue([
+      { __subjects: 10, bucket: '2026-12-01', value: 3 },
+      { __subjects: 12, bucket: '2026-12-02', value: 4 },
+    ]);
+    const { context, typed } = createContext();
+
+    const result = await run(tool, typed, {
+      from: '2026-12-01',
+      grain: 'day',
+      key: 'new_users',
+      to: '2026-12-02',
+    });
+
+    expect(result).toMatchObject({
+      grain: 'day',
+      rowCount: 2,
+      suppressed: false,
+    });
+    expect(context.saveArtifact).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          columns: ['bucket', 'value'],
+          rows: [
+            { bucket: '2026-12-01', value: 3 },
+            { bucket: '2026-12-02', value: 4 },
+          ],
+        }),
+      }),
+    );
+    expect(readonlyQuery.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('上一周期对比返回差值与百分比，并写审计字段', async () => {
+    const { audit, readonlyQuery, tool } = createTool();
+    readonlyQuery.query
+      .mockResolvedValueOnce([{ __subjects: 10, value: 12 }])
+      .mockResolvedValueOnce([{ __subjects: 10, value: 10 }]);
+    const { typed } = createContext();
+
+    const result = await run(tool, typed, {
+      comparison: 'previous_period',
+      from: '2026-12-08',
+      key: 'new_users',
+      to: '2026-12-14',
+    });
+
+    expect(result).toMatchObject({
+      comparison: {
+        delta: 2,
+        deltaPct: 20,
+        label: '上一周期',
+        previousValue: 10,
+        suppressed: false,
+      },
+      value: 12,
+    });
+    const payload = audit.record.mock.calls[0]?.[0] as
+      | undefined
+      | { after: Record<string, unknown> };
+    expect(payload?.after.comparison).toBe('previous_period');
+    expect(payload?.after.grain).toBeNull();
+  });
+
+  it('对比窗口样本不足时不返回差值，避免反推', async () => {
+    const { readonlyQuery, tool } = createTool();
+    readonlyQuery.query
+      .mockResolvedValueOnce([{ __subjects: 10, value: 12 }])
+      .mockResolvedValueOnce([{ __subjects: 3, value: 2 }]);
+    const { typed } = createContext();
+
+    const result = await run(tool, typed, {
+      comparison: 'previous_period',
+      from: '2026-12-08',
+      key: 'new_users',
+      to: '2026-12-14',
+    });
+
+    expect(result).toMatchObject({
+      comparison: {
+        delta: null,
+        deltaPct: null,
+        previousValue: null,
+        suppressed: true,
+      },
+    });
+  });
+
+  it('粒度与维度、对比与分组互斥时直接返回错误', async () => {
+    const { tool } = createTool();
+    const { typed } = createContext();
+
+    await expect(
+      run(tool, typed, {
+        dimension: 'dept_id',
+        from: '2026-12-01',
+        grain: 'day',
+        key: 'new_users',
+        to: '2026-12-07',
+      }),
+    ).resolves.toEqual({ error: '时间粒度与分组维度不能同时使用' });
+
+    await expect(
+      run(tool, typed, {
+        comparison: 'previous_period',
+        dimension: 'dept_id',
+        from: '2026-12-01',
+        key: 'new_users',
+        to: '2026-12-07',
+      }),
+    ).resolves.toEqual({ error: '周期对比只支持不分组的总量查询' });
+  });
+});
