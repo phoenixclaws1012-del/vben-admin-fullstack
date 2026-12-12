@@ -750,9 +750,9 @@ importers:
       '@vben-core/menu-ui':
         specifier: workspace:*
         version: link:../../packages/@core/ui-kit/menu-ui
-      '@vben-core/shadcn-ui':
+      '@vben-core/tabs-ui':
         specifier: workspace:*
-        version: link:../../packages/@core/ui-kit/shadcn-ui
+        version: link:../../packages/@core/ui-kit/tabs-ui
       '@vben-core/typings':
         specifier: workspace:*
         version: link:../../packages/@core/base/typings

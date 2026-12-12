@@ -30,7 +30,7 @@
     "@tanstack/vue-query": "catalog:",
     "@vben-core/design": "workspace:*",
     "@vben-core/menu-ui": "workspace:*",
-    "@vben-core/shadcn-ui": "workspace:*",
+    "@vben-core/tabs-ui": "workspace:*",
     "@vben-core/typings": "workspace:*",
     "@vben/access": "workspace:*",
     "@vben/common-ui": "workspace:*",
