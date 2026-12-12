@@ -32,7 +32,7 @@
   "captcha": {
     "title": "Please complete the security verification",
     "sliderSuccessText": "Passed",
-    "sliderDefaultText": "Slider and drag",
+    "sliderDefaultText": "Drag the slider to the right edge",
     "alt": "Supports img tag src attribute value",
     "sliderRotateDefaultTip": "Click picture to refresh",
     "sliderTranslateDefaultTip": "Click picture to refresh",

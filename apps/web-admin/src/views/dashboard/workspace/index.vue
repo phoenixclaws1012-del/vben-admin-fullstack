@@ -149,7 +149,7 @@ onMounted(load);
       </template>
     </WorkbenchHeader>
 
-    <div class="mt-5 grid gap-4 lg:grid-cols-3">
+    <div class="mt-5 grid items-start gap-4 lg:grid-cols-3">
       <Card class="lg:col-span-2" title="最近登录">
         <Empty v-if="!data?.recentLogins.length" description="暂无记录" />
         <ul v-else class="w-full" role="list">

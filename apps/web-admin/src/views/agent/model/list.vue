@@ -234,7 +234,10 @@ function onProvidersChanged() {
         :testing="Boolean(testingId)"
       />
     </TestResultModal>
-    <Grid table-title="模型配置">
+    <Grid
+      table-title="模型配置"
+      table-title-help="单价按「元 / 百万 tokens」计价，成本由 token 用量折算"
+    >
       <template #toolbar-tools>
         <TableToolbar>
           <template #buttons>

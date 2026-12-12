@@ -25,15 +25,23 @@ export function useDefinitionColumns(): VxeTableGridColumns {
       title: '草稿',
       width: 100,
     },
-    { field: 'model', minWidth: 140, title: '主模型' },
-    { field: 'fallbackModel', minWidth: 140, title: '兜底模型' },
-    { field: 'updateTime', minWidth: 160, title: '更新时间' },
+    { field: 'model', minWidth: 130, title: '主模型' },
+    { field: 'fallbackModel', minWidth: 130, title: '兜底模型' },
+    {
+      field: 'updateTime',
+      formatter: ({ cellValue }) =>
+        cellValue
+          ? new Date(cellValue).toLocaleString('zh-CN', { hour12: false })
+          : '—',
+      minWidth: 150,
+      title: '更新时间',
+    },
     {
       field: 'action',
       fixed: 'right',
       slots: { default: 'action' },
       title: '操作',
-      width: 240,
+      width: 180,
     },
   ];
 }
