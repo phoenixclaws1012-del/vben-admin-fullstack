@@ -311,3 +311,23 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
   - 详情抽屉生成 3 条评测用例；被引用后删除返回 409 并提示引用数；
   - 清理评测用例与测试指标后，指标列表恢复 5 条，生产库无 `metric_access_smoke` 残留。
 - **回滚点**：`/opt/vben/releases/vben-2c2g-20261212-agent-feedback`；无数据库迁移，回滚代码即可。
+
+### 9.12 2026-12-13 Agent 指标治理二期上线记录
+
+- **最终发布包**：`vben-2c2g-20261213-agent-governance-r2.tar.gz`，46 MB；压缩包与包内 `SHA256SUMS` 均校验通过。
+- **迁移**：`MetricGovernance1796660000000`，执行 1 个迁移；新增 `sys_metric_definition.version`、`updated_at`、`updated_by`、`updated_by_name` 与 `sys_metric_definition_revision`，并为 5 条存量指标回填 v1 `seed` 快照。
+- **迁移前备份**：`/opt/vben/backups/pre-metric-governance-20261213-003814.dump`（`pg_dump -Fc`，175 KB）。
+- **内容**：
+  - 指标版本历史：新增、更新、YAML 导入、回滚都追加不可变快照；详情抽屉展示 `vN`、动作、操作人、变更字段，支持回滚生成新版本，不覆盖历史；
+  - YAML 导入导出：全量导出不含范围策略；导入默认 dry-run，逐条校验表/列/敏感字段，全部通过后单事务写入；同名指标需显式覆盖；
+  - 调用看板：新增第三个页签，展示窗口内取数、活跃指标、零调用指标、日均取数、每日趋势、Top 指标与零调用清单，支持 7 / 14 / 30 天；
+  - 指标详情补齐 `diffFromCurrent`，回滚确认只提示相对当前口径真正变化的字段。
+- **验证**：
+  - `vben-api / nginx` active，`/api/health` 200，当前软链指向 `vben-2c2g-20261213-agent-governance-r2`；
+  - 生产指标列表 5 条、状态均启用；版本历史显示 5 条 v1 初始快照；
+  - 新建 `version_smoke` 草稿并试算，编辑生成 v2，回滚生成 v3，确认版本递增、快照不覆盖；测试指标已删除，版本快照级联清理；
+  - 导入 `yaml_smoke` 成功，新增 v1 `import` 快照；同名未覆盖时导入被拒绝并返回问题；测试指标已删除；
+  - 调用看板 7 / 30 天切换正常，空窗口显示 5 条零调用指标，图表 canvas 正常渲染；
+  - 生产库最终 `sys_metric_definition=5`、`sys_metric_definition_revision=5`，无 `version_smoke` / `yaml_smoke` 残留；
+  - 测试：API 84 suites / 664 用例、指标前端 14 用例、`pnpm check` 41 任务通过。
+- **回滚点**：`/opt/vben/releases/vben-2c2g-20261213-agent-data-access-r3`。迁移只做向前兼容变更；如必须回滚迁移，先在构建机连接备份库执行 down，再切回旧 release。

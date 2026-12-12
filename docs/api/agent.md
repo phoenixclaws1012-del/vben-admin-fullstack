@@ -170,18 +170,23 @@
 
 控制器：`config.controller.ts`，前缀 `/api/agent`。指标定义由只读连接池试算，SQL 由指标定义编译，接口不接收用户 SQL。
 
-前端「Agent 配置 → 数据接入」分两个页签：指标口径负责新增/编辑/试算，数据表只读展示已登记表与字段。新增指标走三步向导：业务定义 → 数据口径 → 保存草稿并试算 → 启用并生成评测；技术字段收在详情抽屉，不铺在主列表。详情抽屉可对已有指标补生成评测用例；生成后该指标受删除保护。
+前端「Agent 配置 → 数据接入」分三个页签：指标口径负责新增/编辑/试算，数据表只读展示已登记表与字段，调用看板展示审计聚合。新增指标走三步向导：业务定义 → 数据口径 → 保存草稿并试算 → 启用并生成评测；技术字段收在详情抽屉，不铺在主列表。详情抽屉可对已有指标补生成评测用例，并查看版本历史、回滚到任一历史版本；生成评测后该指标受删除保护。
 
 指标口径有两种形态：结构化口径（`aggregation` + `measure` + `filters`，表达式由服务端编译）和历史自定义表达式（`aggregation=custom`，直接使用 `expression`）。过滤值以参数占位执行，不拼进 SQL 文本；`expression` 在结构化口径下是编译结果缓存，仅用于展示与检索。
 
 | 方法 | 路径 | 权限码 | 说明 |
 | --- | --- | --- | --- |
-| GET | `/agent/metric/list` | Agent:Metric:List | 指标列表，按 key 升序。条目含 `key`、`name`、`synonyms`、`aggregation`、`measure`、`expression`、`filters`、`sourceTable`、`dimensions`、`timeField`、`unit`、`status`、`evalCaseCount`。数据范围不随条目返回：由 `sourceTable` 在代码里登记的策略决定。 |
+| GET | `/agent/metric/list` | Agent:Metric:List | 指标列表，按 key 升序。条目含 `key`、`name`、`synonyms`、`aggregation`、`measure`、`expression`、`filters`、`sourceTable`、`dimensions`、`timeField`、`unit`、`status`、`version`、`updatedAt`、`evalCaseCount`。数据范围不随条目返回：由 `sourceTable` 在代码里登记的策略决定。 |
 | GET | `/agent/metric/tables` | Agent:Metric:List | 已登记取数表：返回 `table`、`label`、`scope`、`minCellSize`、`dimensions`、`columns`、`metricCount`、`enabledMetricCount`。只读，只暴露 `data-scope-policy.ts` 白名单表；`columns` 已过滤密码、手机号、邮箱、Token 等敏感字段；新表仍需代码评审。 |
 | GET | `/agent/metric/usage` | Agent:Metric:List | 指标近 7 天对话取数次数：返回 `{ since, items: [{ key, count }] }`，按次数倒序。取数来自审计 `agent.metric.query`，不返回用户明细。 |
+| GET | `/agent/metric/usage/dashboard` | Agent:Metric:List | 调用看板：`days` 只接受 7 / 14 / 30，其它值回退 7。返回 `{ totalQueries, activeMetrics, enabledMetrics, zeroUsageMetrics, daily, top, zeroUsage }`。`daily` 按 Asia/Shanghai 补齐零值日期；`top` 最多 5 条；`zeroUsage` 最多 20 条启用但零调用的指标。只做审计聚合，不返回用户明细。 |
 | POST | `/agent/metric` | Agent:Metric:Create | 新增指标。必填 `key`、`name`、`sourceTable`、`timeField`；结构化口径传 `aggregation`（`count` / `count_distinct` / `sum` / `avg` / `min` / `max`）与 `measure`（`count` 可为 `*`），可选 `filters`；自定义口径传 `aggregation=custom` 与 `expression`。`sourceTable` 必须已登记数据范围策略。 |
 | PUT | `/agent/metric/:id` | Agent:Metric:Edit | 按 id 局部更新，未传字段沿用旧值；`status` 可单独传用于启停。`key` 创建后不可修改，传不同值返回 400；不接受 `scopeTag` 一类范围配置。结构化口径的 `expression` 由服务端覆盖，传入值会被忽略。 |
-| DELETE | `/agent/metric/:id` | Agent:Metric:Delete | 删除指标。成功返回 `{ id }`。被评测用例引用时返回 409，必须先停用指标或调整用例，避免评测集出现悬空指标。 |
+| DELETE | `/agent/metric/:id` | Agent:Metric:Delete | 删除指标。成功返回 `{ id }`。被评测用例引用时返回 409，必须先停用指标或调整用例，避免评测集出现悬空指标。删除时级联删除版本快照。 |
+| GET | `/agent/metric/:id/revisions` | Agent:Metric:List | 指标版本历史，按版本倒序。返回 `version`、`action`（create / update / import / rollback / seed）、`changeNote`、`changedFields`（相对上一版）、`diffFromCurrent`（相对当前口径，回滚前提示用）、`sourceVersion`、`operatorName`、`createdAt`。 |
+| POST | `/agent/metric/:id/rollback` | Agent:Metric:Edit | 回滚到指定版本。请求体 `{ version, changeNote? }`；复制历史快照生成新版本，不覆盖历史，也不接受前端直接提交口径。目标版本的 `status` 会一并恢复。 |
+| GET | `/agent/metric/export/yaml` | Agent:Metric:List | 导出全部指标 YAML，返回 `{ filename, content, count }`。文件不含范围策略，`expression` 仅作展示；导入时会按结构化口径重新编译。 |
+| POST | `/agent/metric/import` | Agent:Metric:Edit | 导入 YAML。请求体 `{ content, dryRun?, overwrite? }`；`dryRun` 默认 true，只有显式传 false 才写入；同名指标需 `overwrite=true`。导入前逐条走白名单、表/列存在性与敏感字段校验，全部通过后单事务写入，任一条失败整体回滚。 |
 | POST | `/agent/metric/:id/eval-cases` | Agent:Definition:Edit | 按指标生成评测用例。请求体 `agentKey`；生成总量、分组、趋势三条，已存在同输入且期望该指标时跳过。返回 `{ created, skipped, items }`。 |
 | POST | `/agent/metric/:id/test` | Agent:Metric:Edit | 指标试算：上线前用只读池跑一次。请求体 `from`、`to`（`YYYY-MM-DD`）、可选 `dimension`（须属于该指标 dimensions）、`grain`（`day` / `week` / `month`）、`comparison`（`previous_period` / `previous_year`）、`timezone`（IANA 时区，非法或缺省回退 Asia/Shanghai）。`grain` 与 `dimension` 互斥；`comparison` 只支持不分组的总量。返回 `{ columns, rows, rowCount, grain?, comparison?, suppressedCount, note? }`：分组最多 20 行、时间序列最多 90 行，分组主体数少于 5 人的行已隐藏，`suppressedCount` 为隐藏分组数（含互补抑制），`comparison` 的对比窗口同样走抑制。 |
 
