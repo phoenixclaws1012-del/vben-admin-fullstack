@@ -1,6 +1,6 @@
 # Agent 后台接口
 
-> 本文是 Agent 工作台与配置后台的接口清单，覆盖方法、路径、权限码、用途、关键参数与返回。字段不求穷尽，仅列关键字段；口径以 `apps/api/src/modules/agent-core/**`、`apps/api/src/modules/knowledge/knowledge.controller.ts` 的真实实现为准。系统管理接口见 [`./system.md`](./system.md)，权限码定义见 [`../permissions.md`](../permissions.md)。
+> 本文是 Agent 工作台与配置后台的接口清单，覆盖方法、路径、权限码、用途、关键参数与返回。字段不求穷尽，仅列关键字段；口径以 `apps/api/src/modules/agent/**`、`apps/api/src/modules/knowledge/knowledge.controller.ts` 的真实实现为准。系统管理接口见 [`./system.md`](./system.md)，权限码定义见 [`../permissions.md`](../permissions.md)。
 
 ## 通用约定
 

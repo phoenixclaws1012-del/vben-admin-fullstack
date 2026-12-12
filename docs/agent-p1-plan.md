@@ -6,7 +6,7 @@
 
 ## 0. 结论
 
-P1 交付「一个 runtime + 一个统计 Agent」：`modules/agent-core` 提供会话、上下文、工具循环、路由、预算、降级与 trace；`modules/agents/statistics` 只是一个配置目录（`agent.config.ts` / `prompt.ts` / `tools.ts` / `eval/*.jsonl`），不是 Nest 模块；`modules/agent-tools` 提供 5 个只读工具（P1 当时的数量；后续新增 interactive 工具 `clarify`，当前共 6 个）。
+P1 交付「一个 runtime + 一个统计 Agent」：`modules/agent` 提供会话、上下文、工具循环、路由、预算、降级与 trace；`modules/agents/statistics` 只是一个配置目录（`agent.config.ts` / `prompt.ts` / `tools.ts` / `eval/*.jsonl`），不是 Nest 模块；`modules/agent-tools` 提供 5 个只读工具（P1 当时的数量；后续新增 interactive 工具 `clarify`，当前共 6 个）。
 
 对话链路：浏览器 `useChat` → `POST /api/agent/chat`（UIMessageStream）→ runtime 组装 brief → 工具读库（只读账号、SQL 层注入 data-scope）→ `data-stage` / `data-artifact` 回传 → run/span 落库。
 
@@ -80,8 +80,8 @@ export type AgentDataParts = {
 ### 3.2 后端（新增约 30 个文件）
 
 ```
-apps/api/src/modules/agent-core/
-  agent-core.module.ts
+apps/api/src/modules/agent/
+  agent.module.ts
   entities/agent-definition.entity.ts        （11 张表各一个实体）
   entities/agent-tool.entity.ts
   entities/agent-session.entity.ts
@@ -136,7 +136,7 @@ apps/api/src/modules/agents/statistics/
 ### 3.3 后端（修改）
 
 ```
-apps/api/src/app.module.ts                  注册 AgentCoreModule / AgentToolsModule
+apps/api/src/app.module.ts                  注册 AgentModule / AgentToolsModule
 apps/api/src/config/env.validation.ts        新增只读库、并发、超时相关变量
 apps/api/src/seed/seed-data.ts              菜单 217/218/219 与按钮、admin 授权、演示定义/工具/模型/指标
 apps/api/src/redis/redis.service.ts         增量方法：setIfAbsent、rpush、lrange、ltrim、eval（不改旧方法）
@@ -325,7 +325,7 @@ admin 默认给 `217`、`21701`、`218*`、`219` 与 List/Edit；发布与删除
 | 2 | `feat(api): 新增 Agent 运行数据表迁移` | 迁移 1：session/message/artifact/run/span + 演示数据 | `pnpm --filter @vben/api migration:run`，`migration:revert` 回滚一次 |
 | 3 | `feat(api): 新增 Agent 配置与指标目录迁移` | 迁移 2：definition/tool/provider/model/metric + 演示配置 | 同上 + `seed-data.spec` |
 | 4 | `feat(api): 新增 Agent 记忆、评测表与菜单权限` | 迁移 3/4 + `seed-data.ts` + 权限 | `node scripts/check-permissions.mjs` |
-| 5 | `feat(api): Agent 会话状态双写（Redis + PG）` | session service、锁、state/recent、RedisService 增量方法 | `jest agent-core` |
+| 5 | `feat(api): Agent 会话状态双写（Redis + PG）` | session service、锁、state/recent、RedisService 增量方法 | `jest agent` |
 | 6 | `feat(api): Agent 上下文预算与滚动摘要` | token 估算、context builder、summarizer | 单测：8k 分配、12 轮/6k 触发 |
 | 7 | `feat(api): Agent runtime 工具循环与降级` | runtime、model factory、error mapper、numeric provenance、trace | 单测 + 假 provider 跑通 3 步循环 |
 | 8 | `feat(api): 指标只读工具与数据范围注入` | agent-tools 5 个工具、只读池、SQL guard | 单测：注入断言、LIMIT/超时、越权 0 行 |

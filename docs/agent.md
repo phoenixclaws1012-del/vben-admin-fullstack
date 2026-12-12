@@ -7,7 +7,7 @@
 
 ```
 apps/api/src/modules/
-├── agent-core/          # 平台层：不认识任何具体 Agent
+├── agent/          # 平台层：不认识任何具体 Agent
 │   ├── session/         # Redis 热态 + PG 真相
 │   ├── context/         # 8k 预算组装、摘要
 │   ├── runtime/         # tool loop、超时、预算、降级、数值溯源
@@ -21,14 +21,14 @@ apps/api/src/modules/
 - **Agent 是配置记录**（`sys_agent_definition`），不是 Nest 模块；新增 Agent 只在 21801 加一条定义，发布后自动进入统一工作台的路由候选，不需要新菜单或新会话入口。
 - 已发布版本不可原地改：编辑时派生下一个 `draft` 版本，发布后才生效；会话创建时锁定 `agent_key + agent_version`，后续消息不再重新路由。
 - 规则路由关键词存 `routing_keywords`，runtime 不出现具体 Agent 名；新会话才路由，老会话按锁定版本继续。
-- `agent-core` 与 `agent-tools` 的源码里不出现 `statistics` 之类的具体名字；统计相关字面量只存在于 `modules/agents/statistics`。
+- `agent` 与 `agent-tools` 的源码里不出现 `statistics` 之类的具体名字；统计相关字面量只存在于 `modules/agents/statistics`。
 - 子 Agent 只能以 **agent-as-tool** 的形式暴露给父 Agent，**最多一层委派**，不做多级编排。
 - 不引入 LangChain；知识库按规范以 `search_knowledge` 工具接入；不做 Supervisor 自主规划。
 
 ## 2. 一次对话的时序
 
 1. `POST /api/agent/chat`：鉴权 → 新会话路由 / 老会话按锁定版本取定义 → 落库用户消息 → 读 Redis `state / recent`。
-2. 路由只发生在新建会话：`agent-core/router` 按 `routing_keywords` 打分，唯一最高分直接命中；无命中或并列才调小模型（1200ms 超时），失败退回规则第一名并标记 `degraded`。老会话的 route span 记 `matchedBy=session`。
+2. 路由只发生在新建会话：`agent/router` 按 `routing_keywords` 打分，唯一最高分直接命中；无命中或并列才调小模型（1200ms 超时），失败退回规则第一名并标记 `degraded`。老会话的 route span 记 `matchedBy=session`。
 3. 查询改写：老会话拿到 `state.facts / summary / lastConclusion / 最近 4 条历史` 后，把追问改写成自包含问题；优先 `AGENT_ROUTER_MODEL`，不可用退回当前 Agent 主模型；1000ms 超时、空输出或非法输出一律沿用原文，并写 `rewrite` span。
 4. 上下文：system + 工具目录 + 指标目录 + 长期记忆 + 摘要 + 槽位 + 最近 N 轮，按 8k 预算组装，超预算丢最老轮次。
 5. 运行时：`streamText` + `stopWhen: stepCountIs(maxSteps)`，期间写 `data-stage`、`data-artifact`，工具结果强制过数值溯源。

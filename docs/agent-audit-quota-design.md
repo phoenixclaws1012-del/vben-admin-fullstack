@@ -1,7 +1,7 @@
 # Agent 操作审计与配额设计
 
 > **落地状态（2026-12-11）**：阶段 1（Agent 操作审计）与阶段 3（配额与限流）**已实现**，下文字段、键、权限码、默认值均与代码对齐；阶段 2 权限矩阵见 [`agent-permission-matrix.md`](./agent-permission-matrix.md)，阶段 4 引用一致性与巡检见 [`agent-admin-operations.md`](./agent-admin-operations.md) §六。
-> 基线复核日期：2026-12-11；代码口径以 `apps/api/src/modules/agent-core/**`、`apps/api/src/modules/agent-tools/**`、`apps/api/src/modules/knowledge/**` 为准。
+> 基线复核日期：2026-12-11；代码口径以 `apps/api/src/modules/agent/**`、`apps/api/src/modules/agent-tools/**`、`apps/api/src/modules/knowledge/**` 为准。
 
 ## 1. 基线复核结论（阶段 0 历史快照）
 
