@@ -94,7 +94,7 @@ const [Grid, gridApi] = useVbenVxeGrid<AgentApi.Metric, MetricFilterValues>({
         },
       },
     },
-    rowConfig: { keyField: 'id' },
+    rowConfig: { height: 64, keyField: 'id' },
     toolbarConfig: {
       custom: true,
       export: false,
