@@ -50,6 +50,8 @@ export const AUDIT_ACTION = {
   MetricDelete: 'agent.metric.delete',
   /** 指标试算 */
   MetricTest: 'agent.metric.test',
+  /** 对话内指标取数：每次读取受数据范围约束的分析结果都留痕 */
+  MetricQuery: 'agent.metric.query',
 
   /** 上传知识库文档 */
   KnowledgeUpload: 'agent.knowledge.upload',

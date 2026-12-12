@@ -2,6 +2,8 @@ import type { Tool } from 'ai';
 
 import type { AgentArtifact } from '@vben/contracts';
 
+import type { MetricDefinitionEntity } from '../../agent/entities/metric-definition.entity';
+import type { AuditContext } from '../../audit/audit-context';
 import type { ToolRunContext } from '../tool-context';
 import type { ToolImplementation } from './search-metrics.tool';
 
@@ -9,6 +11,8 @@ import { Injectable } from '@nestjs/common';
 import { tool } from 'ai';
 import { z } from 'zod';
 
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../../audit/audit-actions';
+import { AgentAuditService } from '../../audit/audit.service';
 import { MetricCatalogService } from '../metric-catalog.service';
 import { buildMetricSql } from '../metric-query.builder';
 import { ReadonlyQueryService } from '../readonly-query.service';
@@ -32,6 +36,7 @@ export class QueryMetricTool implements ToolImplementation {
   constructor(
     private readonly catalog: MetricCatalogService,
     private readonly readonlyQuery: ReadonlyQueryService,
+    private readonly audit?: AgentAuditService,
   ) {}
 
   build(context: ToolRunContext, description: string): Tool {
@@ -42,6 +47,7 @@ export class QueryMetricTool implements ToolImplementation {
           return { error: '起始日期不能晚于结束日期' };
         }
         context.emitStage('正在查询数据', this.key);
+        const startedAt = Date.now();
         const metric = await this.catalog.findByKey(key);
         const total = await this.readonlyQuery.query<{
           value: number | string;
@@ -50,6 +56,13 @@ export class QueryMetricTool implements ToolImplementation {
         context.recordNumbers([value]);
 
         if (!dimension) {
+          await this.auditQuery(context, metric, {
+            dimension: null,
+            durationMs: Date.now() - startedAt,
+            from,
+            rowCount: 1,
+            to,
+          });
           return {
             from,
             key: metric.key,
@@ -91,6 +104,14 @@ export class QueryMetricTool implements ToolImplementation {
         };
         context.emitArtifact(artifact);
 
+        await this.auditQuery(context, metric, {
+          dimension,
+          durationMs: Date.now() - startedAt,
+          from,
+          rowCount: rows.length,
+          to,
+        });
+
         return {
           artifactId,
           dimension,
@@ -113,6 +134,54 @@ export class QueryMetricTool implements ToolImplementation {
         key: z.string().min(1).describe('指标 key'),
         to: z.string().describe('结束日期，格式 YYYY-MM-DD'),
       }),
+    });
+  }
+
+  /**
+   * 记录一次取数：操作人、数据范围、指标、时间窗与行数。
+   *
+   * 读取受数据范围约束的分析结果属于需要留痕的行为；审计失败只记 warn，
+   * 不影响本次查询结果。
+   *
+   * @param context 运行上下文
+   * @param metric 指标
+   * @param input 本次取数的窗口与结果概况
+   */
+  private async auditQuery(
+    context: ToolRunContext,
+    metric: MetricDefinitionEntity,
+    input: {
+      dimension: null | string;
+      durationMs: number;
+      from: string;
+      rowCount: number;
+      to: string;
+    },
+  ): Promise<void> {
+    const auditContext: AuditContext = {
+      actorId: context.user.id ?? null,
+      actorName: context.user.name || context.user.username || null,
+      ip: null,
+      requestId: context.traceId,
+    };
+    await this.audit?.record({
+      action: AUDIT_ACTION.MetricQuery,
+      after: {
+        dimension: input.dimension,
+        durationMs: input.durationMs,
+        from: input.from,
+        rowCount: input.rowCount,
+        scope: {
+          all: context.scope.all,
+          deptIds: context.scope.deptIds,
+          selfOnly: context.scope.selfOnly,
+        },
+        to: input.to,
+      },
+      context: auditContext,
+      resourceId: metric.id,
+      resourceKey: metric.key,
+      resourceType: AUDIT_RESOURCE.Metric,
     });
   }
 
