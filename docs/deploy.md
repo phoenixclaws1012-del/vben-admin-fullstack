@@ -296,3 +296,18 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
   - 冒烟反馈已从生产库删除，反馈表当前为空；
   - 首页 200，静态资源命中新构建 `index-index-AzSP1yH5.js`。
 - **回滚点**：`/opt/vben/releases/vben-2c2g-20261212-agent-action-fix`；本次迁移为向前兼容变更，回滚代码时可保留新表，不做数据库回滚。
+
+### 9.11 2026-12-13 Agent 数据接入上线记录
+
+- **发布包**：`vben-2c2g-20261213-agent-data-access-r3.tar.gz`，45 MB；压缩包与包内 `SHA256SUMS` 均校验通过。
+- **迁移**：无。沿用 `sys_metric_definition`、`sys_agent_eval_case` 现有结构。
+- **内容**：指标管理改为「数据接入」，拆「指标口径 / 数据表」两个页签；新增指标改为三步向导（业务定义 → 数据口径 → 保存草稿并试算 → 启用并生成评测）；指标列表改业务视角，展示近 7 天调用与评测引用；新增数据表只读元数据与字段抽屉；指标更新支持按 id 局部合并，`key` 创建后不可修改，启停可只传 `status`；删除指标增加评测引用保护；详情抽屉支持对已有指标补生成总量/分组/趋势三条评测用例。
+- **验证**：
+  - `vben-api / nginx` 均 active，`/api/health` 返回 200；
+  - 生产菜单显示「数据接入」，两个页签正常；指标列表 5 条，状态均启用；
+  - 数据表页签显示登录日志、操作日志、传输任务、用户 4 张表；用户表字段 13 个，不含 password / phone / email 等敏感列；
+  - 向导默认 Agent 为 `statistics`；创建草稿 `metric_access_smoke` 并试算成功，0 行且 1 个分组因样本不足隐藏；
+  - 列表开关以 `PUT /api/agent/metric/:id` 仅传 `status` 启停成功，验证局部更新；
+  - 详情抽屉生成 3 条评测用例；被引用后删除返回 409 并提示引用数；
+  - 清理评测用例与测试指标后，指标列表恢复 5 条，生产库无 `metric_access_smoke` 残留。
+- **回滚点**：`/opt/vben/releases/vben-2c2g-20261212-agent-feedback`；无数据库迁移，回滚代码即可。
