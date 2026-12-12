@@ -19,7 +19,7 @@ const buttonClass = computed(() =>
   cn(
     // 与 table-action.vue 一致：垂直方向不加内边距，避免按钮总高度
     // 超过 small 档表格 40px 的单元格行高导致视觉不对齐 (#8461)
-    'gap-1 px-2 py-0',
+    'shrink-0 gap-1 px-2 py-0 whitespace-nowrap',
     props.action.danger && 'text-destructive hover:text-destructive',
     props.action.class,
   ),

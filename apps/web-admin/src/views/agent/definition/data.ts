@@ -41,7 +41,7 @@ export function useDefinitionColumns(): VxeTableGridColumns {
       fixed: 'right',
       slots: { default: 'action' },
       title: '操作',
-      width: 180,
+      width: 260,
     },
   ];
 }
