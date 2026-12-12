@@ -1,5 +1,5 @@
 import type { CsvCell } from '../csv/csv-core';
-import type { TransferTaskEntity } from './transfer-task.entity';
+import type { TransferTaskEntity } from './entities/transfer-task.entity';
 
 import { readFile, writeFile } from 'node:fs/promises';
 
@@ -41,6 +41,11 @@ export class TransferWorkerService
 
   private readonly logger = new Logger(TransferWorkerService.name);
 
+  /** 正在执行的一轮调度，关闭时用它等在途任务收尾 */
+  private runningTick: null | Promise<void> = null;
+
+  private shuttingDown = false;
+
   private timer?: NodeJS.Timeout;
 
   constructor(
@@ -61,35 +66,32 @@ export class TransferWorkerService
     void this.tick();
   }
 
-  /** 应用关闭时停止轮询 */
-  onModuleDestroy() {
-    if (this.timer) clearInterval(this.timer);
+  /** 应用关闭时停止轮询，并等在途调度收尾 */
+  async onModuleDestroy() {
+    this.shuttingDown = true;
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = undefined;
+    }
+    // 应用关闭时数据库 / Redis 连接会随各自模块的 destroy 一起断开：若此时还有一轮
+    // 调度在跑，它会落在那条已关闭的连接上。先等它结束，关闭期间的失败按预期处理，
+    // 不再记为 error（否则优雅停机会打出一条误导性的调度失败日志）。
+    await this.runningTick?.catch(() => {});
   }
 
   /** 一轮调度：抢主锁、恢复僵死任务、认领并处理一个任务 */
-  async tick() {
-    if (this.busy) return;
-    const lock = await this.locks.acquire('transfer', 'worker');
-    if (!lock) return;
-    this.busy = true;
-    const stopRenewal = this.locks.startRenewal(lock);
-    try {
-      await this.transfers.recoverStale();
-      const task = await this.transfers.claimNext(this.locks.workerId);
-      if (task) await this.process(task);
-      if (Date.now() - this.lastCleanup > CLEANUP_INTERVAL_MS) {
-        this.lastCleanup = Date.now();
-        await this.transfers.cleanupExpired();
-      }
-    } catch (error) {
-      this.logger.error(
-        `导入导出调度失败：${error instanceof Error ? error.message : String(error)}`,
-      );
-    } finally {
-      stopRenewal();
-      await this.locks.release(lock);
-      this.busy = false;
+  tick(): Promise<void> {
+    if (this.shuttingDown) return Promise.resolve();
+    const running = this.runTick();
+    if (!this.runningTick) {
+      this.runningTick = running;
     }
+    const settle = () => {
+      if (this.runningTick === running) this.runningTick = null;
+    };
+    // 用 then 的两个回调收尾，避免 finally 派生出一个可能无人接管的新 Promise
+    void running.then(settle, settle);
+    return running;
   }
 
   /**
@@ -202,6 +204,42 @@ export class TransferWorkerService
       rows.push(...batch);
     }
     return serializeCsvAsync(rows);
+  }
+
+  /** 执行一轮调度的实际内容 */
+  private async runTick() {
+    if (this.busy) return;
+    const lock = await this.locks.acquire('transfer', 'worker');
+    if (!lock) return;
+    this.busy = true;
+    const stopRenewal = this.locks.startRenewal(lock);
+    let releaseError: unknown;
+    try {
+      await this.transfers.recoverStale();
+      const task = await this.transfers.claimNext(this.locks.workerId);
+      if (task) await this.process(task);
+      if (Date.now() - this.lastCleanup > CLEANUP_INTERVAL_MS) {
+        this.lastCleanup = Date.now();
+        await this.transfers.cleanupExpired();
+      }
+    } catch (error) {
+      if (!this.shuttingDown) {
+        this.logger.error(
+          `导入导出调度失败：${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    } finally {
+      stopRenewal();
+      try {
+        await this.locks.release(lock);
+      } catch (error) {
+        // 不在 finally 里直接抛（no-unsafe-finally）：先记下，出块后再按语义处理
+        releaseError = error;
+      }
+      this.busy = false;
+    }
+    // 释放锁失败时仍按原语义抛给调用方；关闭期连接已断，按预期忽略
+    if (releaseError && !this.shuttingDown) throw releaseError;
   }
 
   /**
