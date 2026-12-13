@@ -18,6 +18,8 @@ import { CurrentUser } from '../../common/current-user.decorator';
 import { GlobalList, Permissions, Public } from '../../common/decorators';
 import { DataScopeGuard } from '../data-scope/data-scope.guard';
 import { RequireGlobalScope } from '../data-scope/require-global-scope.decorator';
+import { ConfigAdminService } from './config-admin.service';
+import { ConfigLogService } from './config-log.service';
 import { SystemConfigService } from './config.service';
 import { ConfigListQueryDto } from './dto/config-list-query.dto';
 import { CreateConfigDto } from './dto/create-config.dto';
@@ -30,7 +32,11 @@ import { UpdateConfigDto } from './dto/update-config.dto';
 @ApiTags('系统-参数')
 @Controller('system/config')
 export class SystemConfigController {
-  constructor(private readonly configs: SystemConfigService) {}
+  constructor(
+    private readonly configs: SystemConfigService,
+    private readonly admin: ConfigAdminService,
+    private readonly logService: ConfigLogService,
+  ) {}
 
   /** 创建参数 */
   @ApiOperation({ summary: '创建参数' })
@@ -43,18 +49,18 @@ export class SystemConfigController {
     @CurrentUser() user: AuthUser,
     @Req() request: { ip?: string },
   ) {
-    return this.configs.create(body, user, request.ip);
+    return this.admin.create(body, user, request.ip);
   }
 
   /** 分页查询参数 */
   @ApiOperation({ summary: '分页查询参数' })
-  @GlobalList()
   @Get('list')
+  @GlobalList()
   @Permissions('System:Config:List')
   @RequireGlobalScope()
   @UseGuards(DataScopeGuard)
   async list(@Query() query: ConfigListQueryDto) {
-    return this.configs.list(query);
+    return this.admin.list(query);
   }
 
   /** 参数变更记录 */
@@ -68,7 +74,7 @@ export class SystemConfigController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
   ) {
-    return this.configs.logList(id, Number(page), Number(pageSize));
+    return this.logService.list(id, Number(page), Number(pageSize));
   }
 
   /** 密码策略与初始密码模式，供用户表单使用；不返回任何密码明文 */
@@ -102,7 +108,7 @@ export class SystemConfigController {
     @CurrentUser() user: AuthUser,
     @Req() request: { ip?: string },
   ) {
-    return this.configs.remove(id, user, request.ip);
+    return this.admin.remove(id, user, request.ip);
   }
 
   /** 查看敏感参数明文，仅超管可用 */
@@ -112,7 +118,7 @@ export class SystemConfigController {
   @RequireGlobalScope()
   @UseGuards(DataScopeGuard)
   async secret(@Param('id') id: string) {
-    return this.configs.revealSecret(id);
+    return this.admin.revealSecret(id);
   }
 
   /** 更新参数 */
@@ -127,6 +133,6 @@ export class SystemConfigController {
     @CurrentUser() user: AuthUser,
     @Req() request: { ip?: string },
   ) {
-    return this.configs.update(id, body, user, request.ip);
+    return this.admin.update(id, body, user, request.ip);
   }
 }
