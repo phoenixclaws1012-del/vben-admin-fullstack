@@ -78,19 +78,22 @@ export const statusOptions = [
 export function useMetricColumns(): VxeTableGridColumns {
   return [
     {
+      align: 'left',
       field: 'name',
       minWidth: 270,
       slots: { default: 'name' },
       title: '指标',
     },
-    { field: 'key', minWidth: 110, title: 'Key' },
+    { align: 'left', field: 'key', minWidth: 110, title: 'Key' },
     {
+      align: 'left',
       field: 'expression',
       minWidth: 220,
       slots: { default: 'summary' },
       title: '业务口径',
     },
     {
+      align: 'left',
       field: 'dimensions',
       minWidth: 175,
       slots: { default: 'dimensions' },

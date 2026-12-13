@@ -220,16 +220,17 @@ function onExport() {
 <template>
   <Page
     auto-content-height
+    content-class="bg-card"
     description="统计 Agent 的取数口径、数据表与调用情况"
     title="数据接入"
   >
-    <Tabs v-model:active-key="activeTab" class="mb-2">
+    <Tabs v-model:active-key="activeTab" class="mb-3" size="large">
       <TabPane key="metrics" tab="指标口径" />
       <TabPane key="tables" tab="数据表" />
       <TabPane key="usage" tab="调用看板" />
     </Tabs>
 
-    <Grid v-if="activeTab === 'metrics'" table-title="指标口径">
+    <Grid v-if="activeTab === 'metrics'" table-title="指标列表">
       <template #toolbar-tools>
         <TableToolbar>
           <template #buttons>
