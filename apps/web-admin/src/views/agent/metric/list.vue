@@ -218,125 +218,142 @@ function onExport() {
 </script>
 
 <template>
-  <Page auto-content-height content-class="bg-card flex flex-col p-4 pt-5">
-    <Tabs v-model:active-key="activeTab" class="mb-4 shrink-0" size="large">
-      <TabPane key="metrics" tab="指标口径" />
-      <TabPane key="tables" tab="数据表" />
-      <TabPane key="usage" tab="调用看板" />
-    </Tabs>
+  <Page auto-content-height>
+    <div
+      class="flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-border/60 bg-card"
+    >
+      <div class="shrink-0 border-b border-border/60 px-4 pt-3">
+        <Tabs
+          v-model:active-key="activeTab"
+          class="data-access-tabs"
+          size="large"
+        >
+          <TabPane key="metrics" tab="指标口径" />
+          <TabPane key="tables" tab="数据表" />
+          <TabPane key="usage" tab="调用看板" />
+        </Tabs>
+      </div>
 
-    <div v-if="activeTab === 'metrics'" class="min-h-0 flex-1 overflow-hidden">
-      <Grid table-title="指标列表">
-        <template #toolbar-tools>
-          <TableToolbar>
-            <template #buttons>
+      <div class="min-h-0 flex-1 p-3">
+        <div
+          v-if="activeTab === 'metrics'"
+          class="h-full min-h-0 overflow-hidden"
+        >
+          <Grid table-title="指标列表">
+            <template #toolbar-tools>
+              <TableToolbar>
+                <template #buttons>
+                  <Button
+                    v-access:code="'Agent:Metric:Create'"
+                    type="primary"
+                    @click="onCreate"
+                  >
+                    <Plus class="size-5" />
+                    新增指标
+                  </Button>
+                </template>
+                <template #icons>
+                  <VxeButton
+                    circle
+                    icon="vxe-icon-upload"
+                    title="导入 YAML"
+                    @click="onImportYaml"
+                  />
+                  <VxeButton
+                    circle
+                    icon="vxe-icon-download"
+                    title="导出 YAML"
+                    @click="onExportYaml"
+                  />
+                  <VxeButton
+                    circle
+                    icon="vxe-icon-download"
+                    title="导出 CSV"
+                    @click="onExport"
+                  />
+                </template>
+              </TableToolbar>
+            </template>
+            <template #name="{ row }">
+              <div class="min-w-0">
+                <div class="truncate font-medium">{{ row.name }}</div>
+                <div
+                  v-if="row.synonyms?.length"
+                  class="truncate text-xs text-muted-foreground"
+                >
+                  别名：{{ row.synonyms.join('、') }}
+                </div>
+              </div>
+            </template>
+            <template #summary="{ row }">
+              <span class="line-clamp-2 text-xs text-muted-foreground">
+                {{ metricBusinessLabel(row) }}
+              </span>
+            </template>
+            <template #dimensions="{ row }">
+              <Tag v-for="item in row.dimensions" :key="item" class="mr-1">
+                {{ item }}
+              </Tag>
+            </template>
+            <template #usage="{ row }">
+              <span class="text-sm">{{ usageByKey.get(row.key) ?? 0 }}</span>
+            </template>
+            <template #evalCases="{ row }">
+              <Tag v-if="(row.evalCaseCount ?? 0) > 0" color="blue">
+                {{ row.evalCaseCount }}
+              </Tag>
+              <span v-else class="text-xs text-muted-foreground">0</span>
+            </template>
+            <template #status="{ row }">
+              <Switch
+                v-if="canEdit"
+                :checked="row.status === 1"
+                :disabled="toggling.has(row.id)"
+                :loading="toggling.has(row.id)"
+                @change="(checked) => onToggle(row, checked ? 1 : 0)"
+              />
+              <Tag v-else :color="enabledMeta(row.status).tag">
+                {{ enabledMeta(row.status).label }}
+              </Tag>
+            </template>
+            <template #action="{ row }">
+              <Button size="small" type="link" @click="onDetail(row)">
+详情
+</Button>
               <Button
-                v-access:code="'Agent:Metric:Create'"
-                type="primary"
-                @click="onCreate"
+                v-access:code="'Agent:Metric:Edit'"
+                size="small"
+                type="link"
+                @click="onPreview(row)"
               >
-                <Plus class="size-5" />
-                新增指标
+                试算
+              </Button>
+              <Button
+                v-access:code="'Agent:Metric:Edit'"
+                size="small"
+                type="link"
+                @click="onEdit(row)"
+              >
+                编辑
+              </Button>
+              <Button
+                v-access:code="'Agent:Metric:Delete'"
+                danger
+                size="small"
+                type="link"
+                @click="onDelete(row)"
+              >
+                删除
               </Button>
             </template>
-            <template #icons>
-              <VxeButton
-                circle
-                icon="vxe-icon-upload"
-                title="导入 YAML"
-                @click="onImportYaml"
-              />
-              <VxeButton
-                circle
-                icon="vxe-icon-download"
-                title="导出 YAML"
-                @click="onExportYaml"
-              />
-              <VxeButton
-                circle
-                icon="vxe-icon-download"
-                title="导出 CSV"
-                @click="onExport"
-              />
-            </template>
-          </TableToolbar>
-        </template>
-        <template #name="{ row }">
-          <div class="min-w-0">
-            <div class="truncate font-medium">{{ row.name }}</div>
-            <div
-              v-if="row.synonyms?.length"
-              class="truncate text-xs text-muted-foreground"
-            >
-              别名：{{ row.synonyms.join('、') }}
-            </div>
-          </div>
-        </template>
-        <template #summary="{ row }">
-          <span class="line-clamp-2 text-xs text-muted-foreground">
-            {{ metricBusinessLabel(row) }}
-          </span>
-        </template>
-        <template #dimensions="{ row }">
-          <Tag v-for="item in row.dimensions" :key="item" class="mr-1">
-            {{ item }}
-          </Tag>
-        </template>
-        <template #usage="{ row }">
-          <span class="text-sm">{{ usageByKey.get(row.key) ?? 0 }}</span>
-        </template>
-        <template #evalCases="{ row }">
-          <Tag v-if="(row.evalCaseCount ?? 0) > 0" color="blue">
-            {{ row.evalCaseCount }}
-          </Tag>
-          <span v-else class="text-xs text-muted-foreground">0</span>
-        </template>
-        <template #status="{ row }">
-          <Switch
-            v-if="canEdit"
-            :checked="row.status === 1"
-            :disabled="toggling.has(row.id)"
-            :loading="toggling.has(row.id)"
-            @change="(checked) => onToggle(row, checked ? 1 : 0)"
-          />
-          <Tag v-else :color="enabledMeta(row.status).tag">
-            {{ enabledMeta(row.status).label }}
-          </Tag>
-        </template>
-        <template #action="{ row }">
-          <Button size="small" type="link" @click="onDetail(row)">详情</Button>
-          <Button
-            v-access:code="'Agent:Metric:Edit'"
-            size="small"
-            type="link"
-            @click="onPreview(row)"
-          >
-            试算
-          </Button>
-          <Button
-            v-access:code="'Agent:Metric:Edit'"
-            size="small"
-            type="link"
-            @click="onEdit(row)"
-          >
-            编辑
-          </Button>
-          <Button
-            v-access:code="'Agent:Metric:Delete'"
-            danger
-            size="small"
-            type="link"
-            @click="onDelete(row)"
-          >
-            删除
-          </Button>
-        </template>
-      </Grid>
-    </div>
+          </Grid>
+        </div>
 
-    <div v-else class="min-h-0 flex-1 overflow-y-auto">
-      <MetricTablePanel v-if="activeTab === 'tables'" />
-      <MetricUsagePanel v-else />
+        <div v-else class="h-full overflow-y-auto">
+          <MetricTablePanel v-if="activeTab === 'tables'" />
+          <MetricUsagePanel v-else />
+        </div>
+      </div>
     </div>
 
     <MetricFormModal @success="gridApi.query()" />
@@ -367,3 +384,9 @@ function onExport() {
     </DeleteModal>
   </Page>
 </template>
+
+<style scoped>
+.data-access-tabs :deep(.ant-tabs-nav) {
+  margin-bottom: 0;
+}
+</style>

@@ -80,11 +80,11 @@ export function useMetricColumns(): VxeTableGridColumns {
     {
       align: 'left',
       field: 'name',
-      minWidth: 270,
+      minWidth: 260,
       slots: { default: 'name' },
       title: '指标',
     },
-    { align: 'left', field: 'key', minWidth: 110, title: 'Key' },
+    { align: 'left', field: 'key', minWidth: 105, title: 'Key' },
     {
       align: 'left',
       field: 'expression',
@@ -95,7 +95,7 @@ export function useMetricColumns(): VxeTableGridColumns {
     {
       align: 'left',
       field: 'dimensions',
-      minWidth: 175,
+      minWidth: 165,
       slots: { default: 'dimensions' },
       title: '维度',
     },
@@ -123,7 +123,7 @@ export function useMetricColumns(): VxeTableGridColumns {
       fixed: 'right',
       slots: { default: 'action' },
       title: '操作',
-      width: 230,
+      width: 220,
     },
   ];
 }
