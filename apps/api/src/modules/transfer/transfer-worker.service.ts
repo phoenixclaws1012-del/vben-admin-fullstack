@@ -16,7 +16,8 @@ import { DictService } from '../dict/dict.service';
 import { JobLockService } from '../job/job-lock.service';
 import { LogService } from '../log/log.service';
 import { LoginLogService } from '../log/login-log.service';
-import { UsersService } from '../users/users.service';
+import { UsersExportService } from '../users/users-export.service';
+import { UsersImportService } from '../users/users-import.service';
 import { TransferService } from './transfer.service';
 
 /** 轮询间隔：3 秒 */
@@ -51,7 +52,8 @@ export class TransferWorkerService
   constructor(
     private readonly transfers: TransferService,
     private readonly locks: JobLockService,
-    private readonly users: UsersService,
+    private readonly userExports: UsersExportService,
+    private readonly userImports: UsersImportService,
     private readonly logs: LogService,
     private readonly loginLogs: LoginLogService,
     private readonly dict: DictService,
@@ -122,7 +124,7 @@ export class TransferWorkerService
         return;
       }
       case 'user': {
-        yield* this.users.exportBatches(query, operator);
+        yield* this.userExports.exportBatches(query, operator);
         return;
       }
       default: {
@@ -166,8 +168,8 @@ export class TransferWorkerService
       const isCsv = task.fileName.toLowerCase().endsWith('.csv');
       if (task.module === 'user') {
         const result = isCsv
-          ? await this.users.importCsvFile(task.filePath, operator)
-          : await this.users.importFile(
+          ? await this.userImports.importCsvFile(task.filePath, operator)
+          : await this.userImports.importFile(
               await readFile(task.filePath),
               task.fileName,
               operator,

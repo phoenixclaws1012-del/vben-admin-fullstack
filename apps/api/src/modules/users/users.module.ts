@@ -10,6 +10,10 @@ import { PostEntity } from '../posts/entities/post.entity';
 import { RoleEntity } from '../roles/entities/role.entity';
 import { TransferModule } from '../transfer/transfer.module';
 import { UserEntity } from './entities/user.entity';
+import { UsersBatchService } from './users-batch.service';
+import { UsersExportService } from './users-export.service';
+import { UsersImportService } from './users-import.service';
+import { UsersQueryService } from './users-query.service';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
@@ -23,8 +27,14 @@ import { UsersService } from './users.service';
     TransferModule,
   ],
   controllers: [UsersController],
-  providers: [UsersService],
-  exports: [UsersService],
+  providers: [
+    UsersBatchService,
+    UsersExportService,
+    UsersImportService,
+    UsersQueryService,
+    UsersService,
+  ],
+  exports: [UsersExportService, UsersImportService, UsersService],
 })
 /** 用户模块：注册用户、部门与角色实体，供列表回填名称。 */
 export class UsersModule {}

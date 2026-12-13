@@ -38,7 +38,12 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserListQueryDto } from './dto/user-list-query.dto';
+import { UsersBatchService } from './users-batch.service';
+import { UsersImportService } from './users-import.service';
+import { UsersQueryService } from './users-query.service';
 import { UsersService } from './users.service';
+
+/* eslint-disable perfectionist/sort-classes -- 路由按声明顺序注册，静态路由必须排在 :id 之前 */
 
 /**
  * 用户管理接口。
@@ -49,6 +54,9 @@ import { UsersService } from './users.service';
 export class UsersController {
   constructor(
     private readonly users: UsersService,
+    private readonly batch: UsersBatchService,
+    private readonly imports: UsersImportService,
+    private readonly query: UsersQueryService,
     private readonly menus: MenuService,
     private readonly dataScope: DataScopeService,
     private readonly logs: LogService,
@@ -63,7 +71,7 @@ export class UsersController {
     @Body() body: BatchUserDeleteDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.users.batchRemove(body.ids, user);
+    return this.batch.batchRemove(body.ids, user);
   }
 
   /** 批量调整用户部门 */
@@ -75,7 +83,7 @@ export class UsersController {
     @Body() body: BatchUserDeptDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.users.batchUpdateDept(body.ids, body.deptId, user);
+    return this.batch.batchUpdateDept(body.ids, body.deptId, user);
   }
 
   /** 批量设置用户岗位 */
@@ -86,7 +94,7 @@ export class UsersController {
     @Body() body: BatchUserPostsDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.users.batchUpdatePosts(body.ids, body.postIds, user);
+    return this.batch.batchUpdatePosts(body.ids, body.postIds, user);
   }
 
   /** 批量修改用户状态 */
@@ -97,7 +105,7 @@ export class UsersController {
     @Body() body: BatchUserStatusDto,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.users.batchUpdateStatus(body.ids, body.status, user);
+    return this.batch.batchUpdateStatus(body.ids, body.status, user);
   }
 
   /** 创建用户 */
@@ -199,7 +207,7 @@ export class UsersController {
   @Permissions('System:User:List')
   @SkipWrap()
   importTemplate() {
-    return this.users.importTemplate();
+    return this.imports.importTemplate();
   }
 
   /** 下载 XLSX 用户导入模板 */
@@ -216,7 +224,7 @@ export class UsersController {
   @Permissions('System:User:List')
   @SkipWrap()
   importTemplateXlsx() {
-    return this.users.importTemplateXlsx();
+    return this.imports.importTemplateXlsx();
   }
 
   /** 批量查询用户负责的部门，用于批量停用/删除前的影响提示 */
@@ -244,7 +252,7 @@ export class UsersController {
   @Permissions('System:User:List')
   @ScopedList()
   async list(@Query() query: UserListQueryDto, @CurrentUser() user: AuthUser) {
-    const { items, total } = await this.users.list(query, user);
+    const { items, total } = await this.query.list(query, user);
     return {
       code: 0,
       data: { items, total },
@@ -265,7 +273,7 @@ export class UsersController {
     @Query('keyword') keyword: string | undefined,
     @CurrentUser() user: AuthUser,
   ) {
-    return this.users.options(keyword, user);
+    return this.query.options(keyword, user);
   }
 
   /**
