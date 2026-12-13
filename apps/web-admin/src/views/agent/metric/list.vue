@@ -218,127 +218,126 @@ function onExport() {
 </script>
 
 <template>
-  <Page
-    auto-content-height
-    content-class="bg-card"
-    description="统计 Agent 的取数口径、数据表与调用情况"
-    title="数据接入"
-  >
-    <Tabs v-model:active-key="activeTab" class="mb-3" size="large">
+  <Page auto-content-height content-class="bg-card flex flex-col">
+    <Tabs v-model:active-key="activeTab" class="mb-3 shrink-0" size="large">
       <TabPane key="metrics" tab="指标口径" />
       <TabPane key="tables" tab="数据表" />
       <TabPane key="usage" tab="调用看板" />
     </Tabs>
 
-    <Grid v-if="activeTab === 'metrics'" table-title="指标列表">
-      <template #toolbar-tools>
-        <TableToolbar>
-          <template #buttons>
-            <Button
-              v-access:code="'Agent:Metric:Create'"
-              type="primary"
-              @click="onCreate"
+    <div v-if="activeTab === 'metrics'" class="min-h-0 flex-1">
+      <Grid table-title="指标列表">
+        <template #toolbar-tools>
+          <TableToolbar>
+            <template #buttons>
+              <Button
+                v-access:code="'Agent:Metric:Create'"
+                type="primary"
+                @click="onCreate"
+              >
+                <Plus class="size-5" />
+                新增指标
+              </Button>
+            </template>
+            <template #icons>
+              <VxeButton
+                circle
+                icon="vxe-icon-upload"
+                title="导入 YAML"
+                @click="onImportYaml"
+              />
+              <VxeButton
+                circle
+                icon="vxe-icon-download"
+                title="导出 YAML"
+                @click="onExportYaml"
+              />
+              <VxeButton
+                circle
+                icon="vxe-icon-download"
+                title="导出 CSV"
+                @click="onExport"
+              />
+            </template>
+          </TableToolbar>
+        </template>
+        <template #name="{ row }">
+          <div class="min-w-0">
+            <div class="truncate font-medium">{{ row.name }}</div>
+            <div
+              v-if="row.synonyms?.length"
+              class="truncate text-xs text-muted-foreground"
             >
-              <Plus class="size-5" />
-              新增指标
-            </Button>
-          </template>
-          <template #icons>
-            <VxeButton
-              circle
-              icon="vxe-icon-upload"
-              title="导入 YAML"
-              @click="onImportYaml"
-            />
-            <VxeButton
-              circle
-              icon="vxe-icon-download"
-              title="导出 YAML"
-              @click="onExportYaml"
-            />
-            <VxeButton
-              circle
-              icon="vxe-icon-download"
-              title="导出 CSV"
-              @click="onExport"
-            />
-          </template>
-        </TableToolbar>
-      </template>
-      <template #name="{ row }">
-        <div class="min-w-0">
-          <div class="truncate font-medium">{{ row.name }}</div>
-          <div
-            v-if="row.synonyms?.length"
-            class="truncate text-xs text-muted-foreground"
-          >
-            别名：{{ row.synonyms.join('、') }}
+              别名：{{ row.synonyms.join('、') }}
+            </div>
           </div>
-        </div>
-      </template>
-      <template #summary="{ row }">
-        <span class="line-clamp-2 text-xs text-muted-foreground">
-          {{ metricBusinessLabel(row) }}
-        </span>
-      </template>
-      <template #dimensions="{ row }">
-        <Tag v-for="item in row.dimensions" :key="item" class="mr-1">
-          {{ item }}
-        </Tag>
-      </template>
-      <template #usage="{ row }">
-        <span class="text-sm">{{ usageByKey.get(row.key) ?? 0 }}</span>
-      </template>
-      <template #evalCases="{ row }">
-        <Tag v-if="(row.evalCaseCount ?? 0) > 0" color="blue">
-          {{ row.evalCaseCount }}
-        </Tag>
-        <span v-else class="text-xs text-muted-foreground">0</span>
-      </template>
-      <template #status="{ row }">
-        <Switch
-          v-if="canEdit"
-          :checked="row.status === 1"
-          :disabled="toggling.has(row.id)"
-          :loading="toggling.has(row.id)"
-          @change="(checked) => onToggle(row, checked ? 1 : 0)"
-        />
-        <Tag v-else :color="enabledMeta(row.status).tag">
-          {{ enabledMeta(row.status).label }}
-        </Tag>
-      </template>
-      <template #action="{ row }">
-        <Button size="small" type="link" @click="onDetail(row)">详情</Button>
-        <Button
-          v-access:code="'Agent:Metric:Edit'"
-          size="small"
-          type="link"
-          @click="onPreview(row)"
-        >
-          试算
-        </Button>
-        <Button
-          v-access:code="'Agent:Metric:Edit'"
-          size="small"
-          type="link"
-          @click="onEdit(row)"
-        >
-          编辑
-        </Button>
-        <Button
-          v-access:code="'Agent:Metric:Delete'"
-          danger
-          size="small"
-          type="link"
-          @click="onDelete(row)"
-        >
-          删除
-        </Button>
-      </template>
-    </Grid>
+        </template>
+        <template #summary="{ row }">
+          <span class="line-clamp-2 text-xs text-muted-foreground">
+            {{ metricBusinessLabel(row) }}
+          </span>
+        </template>
+        <template #dimensions="{ row }">
+          <Tag v-for="item in row.dimensions" :key="item" class="mr-1">
+            {{ item }}
+          </Tag>
+        </template>
+        <template #usage="{ row }">
+          <span class="text-sm">{{ usageByKey.get(row.key) ?? 0 }}</span>
+        </template>
+        <template #evalCases="{ row }">
+          <Tag v-if="(row.evalCaseCount ?? 0) > 0" color="blue">
+            {{ row.evalCaseCount }}
+          </Tag>
+          <span v-else class="text-xs text-muted-foreground">0</span>
+        </template>
+        <template #status="{ row }">
+          <Switch
+            v-if="canEdit"
+            :checked="row.status === 1"
+            :disabled="toggling.has(row.id)"
+            :loading="toggling.has(row.id)"
+            @change="(checked) => onToggle(row, checked ? 1 : 0)"
+          />
+          <Tag v-else :color="enabledMeta(row.status).tag">
+            {{ enabledMeta(row.status).label }}
+          </Tag>
+        </template>
+        <template #action="{ row }">
+          <Button size="small" type="link" @click="onDetail(row)">详情</Button>
+          <Button
+            v-access:code="'Agent:Metric:Edit'"
+            size="small"
+            type="link"
+            @click="onPreview(row)"
+          >
+            试算
+          </Button>
+          <Button
+            v-access:code="'Agent:Metric:Edit'"
+            size="small"
+            type="link"
+            @click="onEdit(row)"
+          >
+            编辑
+          </Button>
+          <Button
+            v-access:code="'Agent:Metric:Delete'"
+            danger
+            size="small"
+            type="link"
+            @click="onDelete(row)"
+          >
+            删除
+          </Button>
+        </template>
+      </Grid>
+    </div>
 
-    <MetricTablePanel v-else-if="activeTab === 'tables'" />
-    <MetricUsagePanel v-else />
+    <div v-else class="min-h-0 flex-1 overflow-y-auto">
+      <MetricTablePanel v-if="activeTab === 'tables'" />
+      <MetricUsagePanel v-else />
+    </div>
 
     <MetricFormModal @success="gridApi.query()" />
     <WizardModal @success="gridApi.query()" />
