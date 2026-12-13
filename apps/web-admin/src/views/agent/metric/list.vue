@@ -218,14 +218,14 @@ function onExport() {
 </script>
 
 <template>
-  <Page auto-content-height content-class="bg-card flex flex-col">
-    <Tabs v-model:active-key="activeTab" class="mb-3 shrink-0" size="large">
+  <Page auto-content-height content-class="bg-card flex flex-col p-4 pt-5">
+    <Tabs v-model:active-key="activeTab" class="mb-4 shrink-0" size="large">
       <TabPane key="metrics" tab="指标口径" />
       <TabPane key="tables" tab="数据表" />
       <TabPane key="usage" tab="调用看板" />
     </Tabs>
 
-    <div v-if="activeTab === 'metrics'" class="min-h-0 flex-1">
+    <div v-if="activeTab === 'metrics'" class="min-h-0 flex-1 overflow-hidden">
       <Grid table-title="指标列表">
         <template #toolbar-tools>
           <TableToolbar>
