@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import type { TabDefinition } from '@vben-core/typings';
-
 import type { MetricFilterValues } from './model';
 
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
@@ -12,9 +10,7 @@ import { useAccess } from '@vben/access';
 import { Page, useVbenModal } from '@vben/common-ui';
 import { Plus } from '@vben/icons';
 
-import { TabsView } from '@vben-core/tabs-ui';
-
-import { Button, Switch, Tag } from 'antdv-next';
+import { Button, Switch, TabPane, Tabs, Tag } from 'antdv-next';
 import { VxeButton } from 'vxe-pc-ui';
 
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
@@ -60,35 +56,7 @@ import PreviewDrawer from './modules/preview-drawer.vue';
 type ActiveTab = 'metrics' | 'tables' | 'usage';
 
 const activeTab = ref<ActiveTab>('metrics');
-const pageTabs = [
-  {
-    key: 'metrics',
-    name: 'metrics',
-    path: '/agent/metric',
-    fullPath: '/agent/metric',
-    meta: { tabClosable: false, title: '指标口径' },
-  },
-  {
-    key: 'tables',
-    name: 'tables',
-    path: '/agent/metric',
-    fullPath: '/agent/metric',
-    meta: { tabClosable: false, title: '数据表' },
-  },
-  {
-    key: 'usage',
-    name: 'usage',
-    path: '/agent/metric',
-    fullPath: '/agent/metric',
-    meta: { tabClosable: false, title: '调用看板' },
-  },
-] as unknown as TabDefinition[];
 
-function onTabChange(key: string | undefined) {
-  if (key === 'metrics' || key === 'tables' || key === 'usage') {
-    activeTab.value = key;
-  }
-}
 const rows = ref<AgentApi.Metric[]>([]);
 const usageByKey = ref<Map<string, number>>(new Map());
 const deleteTarget = ref<AgentApi.Metric | null>(null);
@@ -255,19 +223,11 @@ function onExport() {
     description="统计 Agent 的取数口径、数据表与调用情况"
     title="数据接入"
   >
-    <template #extra>
-      <div class="h-9 w-[340px]">
-        <TabsView
-          :active="activeTab"
-          :draggable="false"
-          :show-icon="false"
-          :tabs="pageTabs"
-          :wheelable="false"
-          style-type="brisk"
-          @update:active="onTabChange"
-        />
-      </div>
-    </template>
+    <Tabs v-model:active-key="activeTab" class="mb-2">
+      <TabPane key="metrics" tab="指标口径" />
+      <TabPane key="tables" tab="数据表" />
+      <TabPane key="usage" tab="调用看板" />
+    </Tabs>
 
     <Grid v-if="activeTab === 'metrics'" table-title="指标口径">
       <template #toolbar-tools>
