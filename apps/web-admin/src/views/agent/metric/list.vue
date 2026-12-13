@@ -226,7 +226,7 @@ function onExport() {
         <Tabs
           v-model:active-key="activeTab"
           class="data-access-tabs"
-          size="large"
+          size="medium"
         >
           <TabPane key="metrics" tab="指标口径" />
           <TabPane key="tables" tab="数据表" />
@@ -318,8 +318,8 @@ function onExport() {
             </template>
             <template #action="{ row }">
               <Button size="small" type="link" @click="onDetail(row)">
-详情
-</Button>
+                详情
+              </Button>
               <Button
                 v-access:code="'Agent:Metric:Edit'"
                 size="small"
