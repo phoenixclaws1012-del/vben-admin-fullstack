@@ -154,12 +154,12 @@
 | --- | --- |
 | 迁移（表 + 索引） | `apps/api/src/database/migrations/1796653000000-AgentAuditLog.ts` |
 | 迁移（菜单 + 权限） | `apps/api/src/database/migrations/1796654000000-AgentAuditMenu.ts` |
-| 实体 | `apps/api/src/modules/audit/audit.entity.ts` |
+| 实体 | `apps/api/src/modules/audit/entities/audit.entity.ts` |
 | 服务（record / list / 脱敏 diff） | `apps/api/src/modules/audit/audit.service.ts` |
 | 上下文（actor / ip / requestId 提取） | `apps/api/src/modules/audit/audit-context.ts` |
 | 查询接口 | `apps/api/src/modules/audit/audit.controller.ts` |
 | 模块 | `apps/api/src/modules/audit/audit.module.ts` |
 | 前端页面 | `apps/web-admin/src/views/agent/audit/list.vue` |
-| 前端 API 客户端 | `apps/web-admin/src/api/agent.ts` 追加审计类型与请求函数 |
+| 前端 API 客户端 | `apps/web-admin/src/api/agent/audit.ts` 追加审计类型与请求函数 |
 
 请求上下文复用既有口径：操作人取自 `request.user`（`@CurrentUser()`），IP 与 `x-request-id` 与 `log.interceptor` / 全局异常过滤器一致，不另造一套请求上下文。

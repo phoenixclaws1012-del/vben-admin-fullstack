@@ -272,7 +272,7 @@ LLM 改写这条路目前不划算，代码保留在 `KnowledgeQueryExpandServic
 
 #### 检索压测（2026-12-10）
 
-`scripts/knowledge-load-test.ts` 按并发梯度打 `POST /api/agent/knowledge/search`，问题池取自 golden set 的 27 条正例轮转，避免同一问句重复命中同一向量。档与档之间留 20s 间隔，否则上一档会把外部 embedding 的配额打空，下一档测到的是限流后的延迟。
+`apps/api/scripts/knowledge-load-test.ts` 按并发梯度打 `POST /api/agent/knowledge/search`，问题池取自 golden set 的 27 条正例轮转，避免同一问句重复命中同一向量。档与档之间留 20s 间隔，否则上一档会把外部 embedding 的配额打空，下一档测到的是限流后的延迟。
 
 | 并发 | 吞吐 req/s | P50      | P95      | P99      | 错误 |
 | ---- | ---------- | -------- | -------- | -------- | ---- |
@@ -308,7 +308,7 @@ P95 ≤ 800ms 的门槛在 50 并发下仍有余量，远高于内网单人使�
 
 #### 端到端工具选对率（2026-12-10）
 
-之前只有检索召回率，没有「模型在真实对话里有没有选对工具」的数据。补了 `scripts/agent-tool-choice-eval.ts`：27 条问题（查数 10、查资料 10、反问 4、混合边界 3）逐条走真实 `POST /api/agent/chat` SSE，每条单独开会话，只解析首个 `tool-input-start`。报告在 `docs/reports/agent-tool-choice-eval.md|.json`。
+之前只有检索召回率，没有「模型在真实对话里有没有选对工具」的数据。补了 `apps/api/scripts/agent-tool-choice-eval.ts`：27 条问题（查数 10、查资料 10、反问 4、混合边界 3）逐条走真实 `POST /api/agent/chat` SSE，每条单独开会话，只解析首个 `tool-input-start`。报告在 `docs/reports/agent-tool-choice-eval.md|.json`。
 
 | 指标                          | 数值                              |
 | ----------------------------- | --------------------------------- |
@@ -336,7 +336,7 @@ P95 ≤ 800ms 的门槛在 50 并发下仍有余量，远高于内网单人使�
 
 瓶颈一直在外部 embedding，不在 pgvector。`KnowledgeEmbeddingService` 新增 `embedQuery()`：按归一化问题文本（NFKC、合并空白、英文小写）缓存查询向量，进程内 LRU 500 条、TTL 30 分钟；文档摄取成功（含 reindex）后调用 `invalidateQueryCache()`，旧切片不会继续命中旧向量。文档切片的批量向量化不进缓存。
 
-验证：`scripts/knowledge-query-cache-check.ts`（`pnpm -F @vben/api knowledge:query-cache`）冷请求 155.6ms，连续 10 次同问句 P50 14.9ms、P95 20.3ms，满足 P95 < 50ms。外部调用次数由单测断言：同一问句 10 种写法只触发 1 次 `fetch`，清空缓存后重新调用。
+验证：`apps/api/scripts/knowledge-query-cache-check.ts`（`pnpm -F @vben/api knowledge:query-cache`）冷请求 155.6ms，连续 10 次同问句 P50 14.9ms、P95 20.3ms，满足 P95 < 50ms。外部调用次数由单测断言：同一问句 10 种写法只触发 1 次 `fetch`，清空缓存后重新调用。
 
 #### 公告富文本图片上传（2026-12-10）
 

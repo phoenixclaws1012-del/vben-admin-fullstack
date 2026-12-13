@@ -115,16 +115,16 @@ apps/api/src/modules/agent/
 
 apps/api/src/modules/agent-tools/
   agent-tools.module.ts
-  tool-registry.service.ts                   读 sys_agent_tool，按角色过滤可用工具
-  metric-catalog.service.ts                  指标目录读写
+  metric/metric-catalog.service.ts           指标目录读写
+  metric/metric-sql.guard.ts                 expression 白名单校验（拒绝分号/注释/子查询）
+  metric/metric-scope-sql.ts                 按 scope_tag 生成 WHERE 片段 + 参数
+  tool/registry.service.ts                   读 sys_agent_tool，按角色过滤可用工具
+  tool/implementations/search-metrics.tool.ts
+  tool/implementations/describe-metric.tool.ts
+  tool/implementations/query-metric.tool.ts
+  tool/implementations/render-chart.tool.ts
+  tool/implementations/clarify.tool.ts
   readonly-query.service.ts                  独立 pg.Pool（只读账号、statement_timeout、LIMIT）
-  metric-sql.guard.ts                        expression 白名单校验（拒绝分号/注释/子查询）
-  data-scope-sql.ts                          按 scope_tag 生成 WHERE 片段 + 参数
-  tools/search-metrics.tool.ts
-  tools/describe-metric.tool.ts
-  tools/query-metric.tool.ts
-  tools/render-chart.tool.ts
-  tools/clarify.tool.ts
 
 apps/api/src/modules/agents/statistics/
   agent.config.ts                            key/name/model/tools/budget/scope/routingKeywords
