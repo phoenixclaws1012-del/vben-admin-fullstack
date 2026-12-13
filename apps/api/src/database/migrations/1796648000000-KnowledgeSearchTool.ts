@@ -4,7 +4,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * P2.3 知识检索工具。
  *
  * 只登记工具和提示词，不建表；`search_knowledge` 的实现由
- * `modules/agent-tools/tools/search-knowledge.tool.ts` 提供。
+ * `modules/agent-tools/tool/implementations/search-knowledge.tool.ts` 提供。
  */
 export class KnowledgeSearchTool1796648000000 implements MigrationInterface {
   name = 'KnowledgeSearchTool1796648000000';

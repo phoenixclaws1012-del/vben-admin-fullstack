@@ -7,29 +7,32 @@ import type {
   MetricGrain,
 } from '@vben/contracts';
 
-import type { MetricDefinitionEntity } from '../../agent/entities/metric-definition.entity';
-import type { AuditContext } from '../../audit/audit-context';
-import type { ToolRunContext } from '../tool-context';
+import type { MetricDefinitionEntity } from '../../../agent/entities/metric-definition.entity';
+import type { AuditContext } from '../../../audit/audit-context';
+import type { ToolRunContext } from '../context';
 import type { ToolImplementation } from './search-metrics.tool';
 
 import { Injectable } from '@nestjs/common';
 import { tool } from 'ai';
 import { z } from 'zod';
 
-import { AUDIT_ACTION, AUDIT_RESOURCE } from '../../audit/audit-actions';
-import { AgentAuditService } from '../../audit/audit.service';
-import { scopeFingerprint } from '../data-scope-fingerprint';
-import { policyFor } from '../data-scope-policy';
-import { MetricCatalogService } from '../metric-catalog.service';
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../../../audit/audit-actions';
+import { AgentAuditService } from '../../../audit/audit.service';
+import { MetricCatalogService } from '../../metric/metric-catalog.service';
 import {
   disclosureNote,
   shouldSuppressTotal,
   suppressSmallCells,
   totalDisclosureNote,
-} from '../metric-disclosure';
-import { buildMetricSql } from '../metric-query.builder';
-import { compareValues, resolveComparisonWindow } from '../metric-window';
-import { ReadonlyQueryService } from '../readonly-query.service';
+} from '../../metric/metric-disclosure';
+import { buildMetricSql } from '../../metric/metric-query.builder';
+import { scopeFingerprint } from '../../metric/metric-scope-fingerprint';
+import { policyFor } from '../../metric/metric-scope-policy';
+import {
+  compareValues,
+  resolveComparisonWindow,
+} from '../../metric/metric-window';
+import { ReadonlyQueryService } from '../../readonly-query.service';
 
 /** 单次查询最多返回的维度行数 */
 const MAX_ROWS = 200;

@@ -5,7 +5,7 @@ import type {
 } from '@vben/contracts';
 
 import type { AuthUser } from '../../../common/current-user.decorator';
-import type { ToolRunContext } from '../../agent-tools/tool-context';
+import type { ToolRunContext } from '../../agent-tools/tool/context';
 import type { ResolvedDataScope } from '../../data-scope/data-scope.service';
 import type { ContextTurn } from '../context/context-builder';
 import type { AgentDefinitionEntity } from '../entities/agent-definition.entity';
@@ -15,7 +15,7 @@ import type { TokenUsage } from '../trace/trace.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { stepCountIs, streamText, UIMessage, UIMessageStreamWriter } from 'ai';
 
-import { ToolRegistryService } from '../../agent-tools/tool-registry.service';
+import { ToolRegistryService } from '../../agent-tools/tool/registry.service';
 import { AgentArtifactService } from '../artifact/artifact.service';
 import { AgentStreamHub } from '../chat/stream-hub';
 import { buildContext } from '../context/context-builder';

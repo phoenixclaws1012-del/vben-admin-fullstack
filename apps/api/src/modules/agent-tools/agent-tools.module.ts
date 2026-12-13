@@ -5,21 +5,21 @@ import { AuditModule } from '../audit/audit.module';
 import { DataScopeModule } from '../data-scope/data-scope.module';
 import { KnowledgeModule } from '../knowledge/knowledge.module';
 import { MenuModule } from '../menu/menu.module';
-import { MetricCatalogService } from './metric-catalog.service';
-import { MetricInsightsService } from './metric-insights.service';
-import { MetricPreviewService } from './metric-preview.service';
-import { MetricValidationService } from './metric-validation.service';
-import { MetricYamlService } from './metric-yaml.service';
+import { MetricCatalogService } from './metric/metric-catalog.service';
+import { MetricInsightsService } from './metric/metric-insights.service';
+import { MetricPreviewService } from './metric/metric-preview.service';
+import { MetricValidationService } from './metric/metric-validation.service';
+import { MetricYamlService } from './metric/metric-yaml.service';
 import { ReadonlyQueryService } from './readonly-query.service';
-import { ToolReferenceService } from './tool-reference.service';
-import { ToolRegistryService } from './tool-registry.service';
-import { ToolTrialService } from './tool-trial.service';
-import { ClarifyTool } from './tools/clarify.tool';
-import { DescribeMetricTool } from './tools/describe-metric.tool';
-import { QueryMetricTool } from './tools/query-metric.tool';
-import { RenderChartTool } from './tools/render-chart.tool';
-import { SearchKnowledgeTool } from './tools/search-knowledge.tool';
-import { SearchMetricsTool } from './tools/search-metrics.tool';
+import { ClarifyTool } from './tool/implementations/clarify.tool';
+import { DescribeMetricTool } from './tool/implementations/describe-metric.tool';
+import { QueryMetricTool } from './tool/implementations/query-metric.tool';
+import { RenderChartTool } from './tool/implementations/render-chart.tool';
+import { SearchKnowledgeTool } from './tool/implementations/search-knowledge.tool';
+import { SearchMetricsTool } from './tool/implementations/search-metrics.tool';
+import { ToolReferenceService } from './tool/reference.service';
+import { ToolRegistryService } from './tool/registry.service';
+import { ToolTrialService } from './tool/trial.service';
 
 /**
  * 工具模块：指标目录、只读查询与工具实现。

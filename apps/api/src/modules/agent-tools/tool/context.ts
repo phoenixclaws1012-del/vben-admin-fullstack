@@ -1,7 +1,7 @@
 import type { AgentArtifact } from '@vben/contracts';
 
-import type { AuthUser } from '../../common/current-user.decorator';
-import type { ResolvedDataScope } from '../data-scope/data-scope.service';
+import type { AuthUser } from '../../../common/current-user.decorator';
+import type { ResolvedDataScope } from '../../data-scope/data-scope.service';
 
 /** 单次工具调用能看到的运行上下文，由 runtime 注入，模型改不了 */
 export interface ToolRunContext {

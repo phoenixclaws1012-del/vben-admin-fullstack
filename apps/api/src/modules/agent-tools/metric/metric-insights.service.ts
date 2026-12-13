@@ -9,11 +9,11 @@ import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
-import { AgentAuditService } from '../audit/audit.service';
-import { policyFor, policyTables } from './data-scope-policy';
+import { MetricDefinitionEntity } from '../../agent/entities/metric-definition.entity';
+import { AgentAuditService } from '../../audit/audit.service';
+import { ReadonlyQueryService } from '../readonly-query.service';
+import { policyFor, policyTables } from './metric-scope-policy';
 import { isSensitiveColumn } from './metric-sql.guard';
-import { ReadonlyQueryService } from './readonly-query.service';
 
 /** 已登记表的业务名；新增表时在这里补一行 */
 const TABLE_LABELS: Record<string, string> = {
@@ -38,7 +38,7 @@ interface ColumnRow extends Record<string, unknown> {
  * 指标页的只读洞察：取数表元数据与近 7 天调用量。
  *
  * 只暴露已登记范围策略的表；字段来自 information_schema，不返回样例数据。
- * 新表仍需在 `data-scope-policy.ts` 登记并通过代码评审。
+ * 新表仍需在 `metric-scope-policy.ts` 登记并通过代码评审。
  */
 @Injectable()
 export class MetricInsightsService {

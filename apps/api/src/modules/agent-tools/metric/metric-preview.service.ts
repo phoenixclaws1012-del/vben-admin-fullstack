@@ -6,8 +6,8 @@ import type {
   MetricGrain,
 } from '@vben/contracts';
 
-import type { AuthUser } from '../../common/current-user.decorator';
-import type { AuditContext } from '../audit/audit-context';
+import type { AuthUser } from '../../../common/current-user.decorator';
+import type { AuditContext } from '../../audit/audit-context';
 
 import {
   BadRequestException,
@@ -23,21 +23,21 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
-import { AUDIT_ACTION, AUDIT_RESOURCE } from '../audit/audit-actions';
-import { EMPTY_AUDIT_CONTEXT } from '../audit/audit-context';
-import { AgentAuditService } from '../audit/audit.service';
-import { DataScopeService } from '../data-scope/data-scope.service';
-import { scopeFingerprint } from './data-scope-fingerprint';
-import { policyFor } from './data-scope-policy';
+import { MetricDefinitionEntity } from '../../agent/entities/metric-definition.entity';
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../../audit/audit-actions';
+import { EMPTY_AUDIT_CONTEXT } from '../../audit/audit-context';
+import { AgentAuditService } from '../../audit/audit.service';
+import { DataScopeService } from '../../data-scope/data-scope.service';
+import { ReadonlyQueryService } from '../readonly-query.service';
 import {
   disclosureNote,
   shouldSuppressTotal,
   suppressSmallCells,
 } from './metric-disclosure';
 import { buildMetricSql } from './metric-query.builder';
+import { scopeFingerprint } from './metric-scope-fingerprint';
+import { policyFor } from './metric-scope-policy';
 import { compareValues, resolveComparisonWindow } from './metric-window';
-import { ReadonlyQueryService } from './readonly-query.service';
 
 /** 试算最多返回行数 */
 const PREVIEW_LIMIT = 20;

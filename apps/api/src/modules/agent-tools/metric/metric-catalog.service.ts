@@ -1,16 +1,16 @@
 import type { AgentMetricRevision } from '@vben/contracts';
 
-import type { AuditContext } from '../audit/audit-context';
+import type { AuditContext } from '../../audit/audit-context';
 
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { MetricDefinitionRevisionEntity } from '../agent/entities/metric-definition-revision.entity';
-import { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
-import { AUDIT_ACTION, AUDIT_RESOURCE } from '../audit/audit-actions';
-import { EMPTY_AUDIT_CONTEXT } from '../audit/audit-context';
-import { AgentAuditService } from '../audit/audit.service';
+import { MetricDefinitionRevisionEntity } from '../../agent/entities/metric-definition-revision.entity';
+import { MetricDefinitionEntity } from '../../agent/entities/metric-definition.entity';
+import { AUDIT_ACTION, AUDIT_RESOURCE } from '../../audit/audit-actions';
+import { EMPTY_AUDIT_CONTEXT } from '../../audit/audit-context';
+import { AgentAuditService } from '../../audit/audit.service';
 import { compileMetricExpression } from './metric-expression';
 import { MetricValidationService } from './metric-validation.service';
 

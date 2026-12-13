@@ -13,8 +13,8 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../../common/current-user.decorator';
 import { GlobalList, Permissions } from '../../../common/decorators';
-import { ToolReferenceService } from '../../agent-tools/tool-reference.service';
-import { ToolTrialService } from '../../agent-tools/tool-trial.service';
+import { ToolReferenceService } from '../../agent-tools/tool/reference.service';
+import { ToolTrialService } from '../../agent-tools/tool/trial.service';
 import { DataScopeGuard } from '../../data-scope/data-scope.guard';
 import { AgentToolUsageService } from './tool-usage.service';
 

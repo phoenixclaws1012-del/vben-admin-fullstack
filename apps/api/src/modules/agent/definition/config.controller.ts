@@ -34,10 +34,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUser } from '../../../common/current-user.decorator';
 import { GlobalList, Permissions } from '../../../common/decorators';
-import { MetricCatalogService } from '../../agent-tools/metric-catalog.service';
-import { MetricInsightsService } from '../../agent-tools/metric-insights.service';
-import { MetricPreviewService } from '../../agent-tools/metric-preview.service';
-import { MetricYamlService } from '../../agent-tools/metric-yaml.service';
+import { MetricCatalogService } from '../../agent-tools/metric/metric-catalog.service';
+import { MetricInsightsService } from '../../agent-tools/metric/metric-insights.service';
+import { MetricPreviewService } from '../../agent-tools/metric/metric-preview.service';
+import { MetricYamlService } from '../../agent-tools/metric/metric-yaml.service';
 import { buildAuditContext } from '../../audit/audit-context';
 import { DataScopeGuard } from '../../data-scope/data-scope.guard';
 import {

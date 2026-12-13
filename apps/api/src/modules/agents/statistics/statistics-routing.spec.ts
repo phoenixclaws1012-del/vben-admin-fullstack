@@ -3,7 +3,7 @@ import type { MetricDefinitionEntity } from '../../agent/entities/metric-definit
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { scoreMetric } from '../../agent-tools/metric-catalog.service';
+import { scoreMetric } from '../../agent-tools/metric/metric-catalog.service';
 
 /** 评测集与指标目录同源于迁移里的演示数据 */
 interface GoldenCase {

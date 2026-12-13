@@ -4,7 +4,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * 数据范围策略从指标配置收回到代码。
  *
  * - `sys_metric_definition.scope_tag`：删除。指标不再自己声明范围类型，
- *   由取数表的策略决定（见 `agent-tools/data-scope-policy.ts`），
+ *   由取数表的策略决定（见 `agent-tools/metric/metric-scope-policy.ts`），
  *   后台也就不存在「改成 none 绕过范围」的入口。
  * - 日志 / 任务表补主体列索引：关联键从 username 换成不可变主键后，
  *   按 user_id / operator_id 关联与过滤需要索引支撑。

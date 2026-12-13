@@ -1,13 +1,13 @@
 import type { Tool } from 'ai';
 
-import type { ToolRunContext } from '../tool-context';
+import type { ToolRunContext } from '../context';
 import type { ToolImplementation } from './search-metrics.tool';
 
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { tool } from 'ai';
 import { z } from 'zod';
 
-import { KnowledgeSearchService } from '../../knowledge/knowledge-search.service';
+import { KnowledgeSearchService } from '../../../knowledge/knowledge-search.service';
 
 /**
  * 知识库检索工具。

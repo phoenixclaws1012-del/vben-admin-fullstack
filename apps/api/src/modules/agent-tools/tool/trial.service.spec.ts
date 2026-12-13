@@ -1,5 +1,5 @@
-import type { AuthUser } from '../../common/current-user.decorator';
-import type { ToolRunContext } from './tool-context';
+import type { AuthUser } from '../../../common/current-user.decorator';
+import type { ToolRunContext } from './context';
 
 import {
   BadRequestException,
@@ -8,8 +8,8 @@ import {
 } from '@nestjs/common';
 import { z } from 'zod';
 
-import { ToolReferenceService } from './tool-reference.service';
-import { ToolTrialService } from './tool-trial.service';
+import { ToolReferenceService } from './reference.service';
+import { ToolTrialService } from './trial.service';
 
 // `ai` 包是 ESM，Jest 不转译；工具本身只用到 tool() 的透传能力
 jest.mock('ai', () => ({ tool: (definition: unknown) => definition }));

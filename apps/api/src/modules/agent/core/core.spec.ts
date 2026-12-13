@@ -1,12 +1,12 @@
 import type { MetricDefinitionEntity } from '../entities/metric-definition.entity';
 
-import { policyFor } from '../../agent-tools/data-scope-policy';
-import { buildScopeFragment } from '../../agent-tools/data-scope-sql';
-import { buildMetricSql } from '../../agent-tools/metric-query.builder';
+import { buildMetricSql } from '../../agent-tools/metric/metric-query.builder';
+import { policyFor } from '../../agent-tools/metric/metric-scope-policy';
+import { buildScopeFragment } from '../../agent-tools/metric/metric-scope-sql';
 import {
   assertSafeExpression,
   assertSafeTable,
-} from '../../agent-tools/metric-sql.guard';
+} from '../../agent-tools/metric/metric-sql.guard';
 import { buildContext } from '../context/context-builder';
 import { estimateTokens } from '../context/token-estimate';
 import { verifyNumericProvenance } from '../runtime/numeric-provenance';

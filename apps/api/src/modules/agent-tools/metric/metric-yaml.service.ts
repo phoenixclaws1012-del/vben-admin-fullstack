@@ -6,7 +6,7 @@ import type {
   MetricFilter,
 } from '@vben/contracts';
 
-import type { AuditContext } from '../audit/audit-context';
+import type { AuditContext } from '../../audit/audit-context';
 import type { MetricUpsertInput } from './metric-catalog.service';
 
 import {
@@ -46,7 +46,7 @@ type YamlMetric = Record<string, unknown>;
  * 指标 YAML 导入导出。
  *
  * 导入先做结构校验与指标口径校验，全部通过后才在一个事务里写入；
- * 只要有一条不合法就整体不落库。范围策略仍由 `data-scope-policy.ts`
+ * 只要有一条不合法就整体不落库。范围策略仍由 `metric-scope-policy.ts`
  * 决定，YAML 里不接受 scope 字段。
  */
 @Injectable()
@@ -63,7 +63,7 @@ export class MetricYamlService {
     const rows = await this.catalog.listAll();
     const content = [
       '# Agent 指标口径导出',
-      '# 范围策略不在此文件内：由服务端 data-scope-policy.ts 按表决定。',
+      '# 范围策略不在此文件内：由服务端 metric-scope-policy.ts 按表决定。',
       '# 结构化口径的 expression 仅作展示，导入时会按聚合方式重新编译。',
       stringify(
         {

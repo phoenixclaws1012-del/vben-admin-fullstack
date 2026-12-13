@@ -14,7 +14,7 @@ import { Repository } from 'typeorm';
 import {
   MetricCatalogService,
   scoreMetric,
-} from '../../agent-tools/metric-catalog.service';
+} from '../../agent-tools/metric/metric-catalog.service';
 import { AUDIT_ACTION, AUDIT_RESOURCE } from '../../audit/audit-actions';
 import { EMPTY_AUDIT_CONTEXT } from '../../audit/audit-context';
 import { AgentAuditService } from '../../audit/audit.service';

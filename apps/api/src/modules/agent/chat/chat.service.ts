@@ -22,8 +22,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createUIMessageStream } from 'ai';
 import { Repository } from 'typeorm';
 
-import { MetricCatalogService } from '../../agent-tools/metric-catalog.service';
-import { ToolRegistryService } from '../../agent-tools/tool-registry.service';
+import { MetricCatalogService } from '../../agent-tools/metric/metric-catalog.service';
+import { ToolRegistryService } from '../../agent-tools/tool/registry.service';
 import { DataScopeService } from '../../data-scope/data-scope.service';
 import { AgentArtifactService } from '../artifact/artifact.service';
 import { AgentQueryRewriterService } from '../context/query-rewriter.service';

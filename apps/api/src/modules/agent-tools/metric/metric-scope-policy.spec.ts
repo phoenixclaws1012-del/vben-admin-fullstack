@@ -1,12 +1,12 @@
-import type { ResolvedDataScope } from '../data-scope/data-scope.service';
+import type { ResolvedDataScope } from '../../data-scope/data-scope.service';
 
-import { policyFor, policyTables } from './data-scope-policy';
+import { policyFor, policyTables } from './metric-scope-policy';
 import {
   buildScopeFragment,
   buildUserJoin,
   resolveDeptColumn,
   resolveDimensionColumn,
-} from './data-scope-sql';
+} from './metric-scope-sql';
 import { assertSafeTable } from './metric-sql.guard';
 
 const selfScope: ResolvedDataScope = {

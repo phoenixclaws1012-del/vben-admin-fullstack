@@ -1,4 +1,4 @@
-import { scopeFingerprint } from './data-scope-fingerprint';
+import { scopeFingerprint } from './metric-scope-fingerprint';
 
 const base = { all: false, deptIds: ['d1', 'd2'], selfOnly: false };
 

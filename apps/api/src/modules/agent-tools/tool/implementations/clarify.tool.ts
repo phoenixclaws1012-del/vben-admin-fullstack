@@ -1,6 +1,6 @@
 import type { Tool } from 'ai';
 
-import type { ToolRunContext } from '../tool-context';
+import type { ToolRunContext } from '../context';
 import type { ToolImplementation } from './search-metrics.tool';
 
 import { Injectable } from '@nestjs/common';

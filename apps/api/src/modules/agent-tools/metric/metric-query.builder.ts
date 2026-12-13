@@ -1,19 +1,19 @@
 import type { MetricGrain } from '@vben/contracts';
 
-import type { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
-import type { ResolvedDataScope } from '../data-scope/data-scope.service';
+import type { MetricDefinitionEntity } from '../../agent/entities/metric-definition.entity';
+import type { ResolvedDataScope } from '../../data-scope/data-scope.service';
 
-import { policyFor, subjectColumnOf } from './data-scope-policy';
+import {
+  compileMetricExpression,
+  compileMetricFilters,
+} from './metric-expression';
+import { policyFor, subjectColumnOf } from './metric-scope-policy';
 import {
   buildScopeFragment,
   buildUserJoin,
   resolveDeptColumn,
   resolveDimensionColumn,
-} from './data-scope-sql';
-import {
-  compileMetricExpression,
-  compileMetricFilters,
-} from './metric-expression';
+} from './metric-scope-sql';
 import {
   assertSafeColumn,
   assertSafeExpression,

@@ -1,4 +1,4 @@
-import type { ToolRunContext } from '../tool-context';
+import type { ToolRunContext } from '../context';
 
 import { ServiceUnavailableException } from '@nestjs/common';
 

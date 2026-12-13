@@ -1,5 +1,5 @@
-import type { ResolvedDataScope } from '../data-scope/data-scope.service';
-import type { TableScopePolicy } from './data-scope-policy';
+import type { ResolvedDataScope } from '../../data-scope/data-scope.service';
+import type { TableScopePolicy } from './metric-scope-policy';
 
 /** 数据范围片段 */
 export interface ScopeFragment {

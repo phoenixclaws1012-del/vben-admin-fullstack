@@ -1,8 +1,8 @@
 import type { AgentToolTrialResult } from '@vben/contracts';
 
-import type { AuthUser } from '../../common/current-user.decorator';
-import type { ResolvedDataScope } from '../data-scope/data-scope.service';
-import type { ToolRunContext } from './tool-context';
+import type { AuthUser } from '../../../common/current-user.decorator';
+import type { ResolvedDataScope } from '../../data-scope/data-scope.service';
+import type { ToolRunContext } from './context';
 
 import { randomUUID } from 'node:crypto';
 
@@ -16,9 +16,9 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { AgentToolEntity } from '../agent/entities/agent-tool.entity';
-import { DataScopeService } from '../data-scope/data-scope.service';
-import { ToolRegistryService } from './tool-registry.service';
+import { AgentToolEntity } from '../../agent/entities/agent-tool.entity';
+import { DataScopeService } from '../../data-scope/data-scope.service';
+import { ToolRegistryService } from './registry.service';
 
 /** 试运行超时兜底（毫秒） */
 const TRIAL_TIMEOUT_MS = 10_000;

@@ -1,5 +1,5 @@
-import type { MetricDefinitionEntity } from '../agent/entities/metric-definition.entity';
-import type { TableScopePolicy } from './data-scope-policy';
+import type { MetricDefinitionEntity } from '../../agent/entities/metric-definition.entity';
+import type { TableScopePolicy } from './metric-scope-policy';
 
 import {
   Injectable,
@@ -7,19 +7,19 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 
-import { policyFor } from './data-scope-policy';
-import { resolveDimensionColumn } from './data-scope-sql';
+import { ReadonlyQueryService } from '../readonly-query.service';
 import {
   compileMetricExpression,
   compileMetricFilters,
   STRUCTURED_AGGREGATIONS,
 } from './metric-expression';
+import { policyFor } from './metric-scope-policy';
+import { resolveDimensionColumn } from './metric-scope-sql';
 import {
   assertAnalyzableColumn,
   assertSafeExpression,
   assertSafeTable,
 } from './metric-sql.guard';
-import { ReadonlyQueryService } from './readonly-query.service';
 
 /** 指标草稿（新增 / 更新入参） */
 type MetricDraft = Partial<MetricDefinitionEntity> & { key: string };

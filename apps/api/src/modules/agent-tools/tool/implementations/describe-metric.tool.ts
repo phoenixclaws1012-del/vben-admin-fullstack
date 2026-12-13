@@ -1,14 +1,14 @@
 import type { Tool } from 'ai';
 
-import type { ToolRunContext } from '../tool-context';
+import type { ToolRunContext } from '../context';
 import type { ToolImplementation } from './search-metrics.tool';
 
 import { Injectable } from '@nestjs/common';
 import { tool } from 'ai';
 import { z } from 'zod';
 
-import { policyFor } from '../data-scope-policy';
-import { MetricCatalogService } from '../metric-catalog.service';
+import { MetricCatalogService } from '../../metric/metric-catalog.service';
+import { policyFor } from '../../metric/metric-scope-policy';
 
 /**
  * 查看指标口径。

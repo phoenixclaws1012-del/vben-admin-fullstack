@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 
-import { ToolReferenceService } from './tool-reference.service';
+import { ToolReferenceService } from './reference.service';
 
 describe('toolReferenceService', () => {
   let tools: { findOne: jest.Mock };
