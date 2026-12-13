@@ -29,9 +29,9 @@
 | 发布门槛、golden set 回归 | `apps/api/src/modules/agent/eval/agent-evaluation.service.ts` |
 | 模型 / 供应商配置 | `apps/api/src/modules/agent/definition/agent-config.service.ts`、`model/`（`model-test.controller.ts`、`model-test.service.ts`） |
 | 模型端点解析（密钥 / baseUrl / modelId，知识库复用） | `apps/api/src/modules/agent/model/model-resolver.service.ts`（`AgentModelResolverService`，经 `AgentModelModule` 导出） |
-| 工具注册、试运行、引用反查 | `apps/api/src/modules/agent-tools/`（`tool-registry.service.ts`、`tool-trial.service.ts`） |
-| 指标目录、同义词打分 | `apps/api/src/modules/agent-tools/metric-catalog.service.ts` |
-| 指标 SQL 构造与守卫 | `apps/api/src/modules/agent-tools/metric-query.builder.ts`、`metric-sql.guard.ts`、`data-scope-sql.ts` |
+| 工具注册、试运行、引用反查 | `apps/api/src/modules/agent-tools/tool/`（`registry.service.ts`、`trial.service.ts`） |
+| 指标目录、同义词打分 | `apps/api/src/modules/agent-tools/metric/metric-catalog.service.ts` |
+| 指标 SQL 构造与守卫 | `apps/api/src/modules/agent-tools/metric/`（`metric-query.builder.ts`、`metric-sql.guard.ts`、`metric-scope-sql.ts`） |
 | 配额与限流 | `apps/api/src/modules/agent/quota/` |
 | 配置变更审计 | `apps/api/src/modules/audit/` |
 | 运行重放 | `apps/api/src/modules/agent/replay/` |

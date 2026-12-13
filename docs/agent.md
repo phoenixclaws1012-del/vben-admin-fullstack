@@ -126,7 +126,7 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 | 发布前跑 golden set | `eval/agent-evaluation.service.ts` + `agent-definition.service.ts` 的 `publish` 门槛；低于 85% 拒绝发布 |
 | 数值 100% 来自工具 | `runtime/numeric-provenance.ts` + 图表数据只取工具结果 |
 | 单次上下文 6–8k | `context/context-builder.ts` 预算裁剪，run 记 `estimated_tokens` |
-| 越权用例 0 通过 | `agent-tools/data-scope-sql.ts` + 只读账号；越权查询返回空 |
+| 越权用例 0 通过 | `agent-tools/metric/metric-scope-sql.ts` + 只读账号；越权查询返回空 |
 | 失败不外泄原始错误 | `runtime/error-mapper.ts` 三码映射 |
 | 每个请求有 traceId | `chat.service.ts` 生成并写入响应头、run、span、日志 |
 

@@ -177,7 +177,7 @@
 | 方法 | 路径 | 权限码 | 说明 |
 | --- | --- | --- | --- |
 | GET | `/agent/metric/list` | Agent:Metric:List | 指标列表，按 key 升序。条目含 `key`、`name`、`synonyms`、`aggregation`、`measure`、`expression`、`filters`、`sourceTable`、`dimensions`、`timeField`、`unit`、`status`、`version`、`updatedAt`、`evalCaseCount`。数据范围不随条目返回：由 `sourceTable` 在代码里登记的策略决定。 |
-| GET | `/agent/metric/tables` | Agent:Metric:List | 已登记取数表：返回 `table`、`label`、`scope`、`minCellSize`、`dimensions`、`columns`、`metricCount`、`enabledMetricCount`。只读，只暴露 `data-scope-policy.ts` 白名单表；`columns` 已过滤密码、手机号、邮箱、Token 等敏感字段；新表仍需代码评审。 |
+| GET | `/agent/metric/tables` | Agent:Metric:List | 已登记取数表：返回 `table`、`label`、`scope`、`minCellSize`、`dimensions`、`columns`、`metricCount`、`enabledMetricCount`。只读，只暴露 `metric/metric-scope-policy.ts` 白名单表；`columns` 已过滤密码、手机号、邮箱、Token 等敏感字段；新表仍需代码评审。 |
 | GET | `/agent/metric/usage` | Agent:Metric:List | 指标近 7 天对话取数次数：返回 `{ since, items: [{ key, count }] }`，按次数倒序。取数来自审计 `agent.metric.query`，不返回用户明细。 |
 | GET | `/agent/metric/usage/dashboard` | Agent:Metric:List | 调用看板：`days` 只接受 7 / 14 / 30，其它值回退 7。返回 `{ totalQueries, activeMetrics, enabledMetrics, zeroUsageMetrics, daily, top, zeroUsage }`。`daily` 按 Asia/Shanghai 补齐零值日期；`top` 最多 5 条；`zeroUsage` 最多 20 条启用但零调用的指标。只做审计聚合，不返回用户明细。 |
 | POST | `/agent/metric` | Agent:Metric:Create | 新增指标。必填 `key`、`name`、`sourceTable`、`timeField`；结构化口径传 `aggregation`（`count` / `count_distinct` / `sum` / `avg` / `min` / `max`）与 `measure`（`count` 可为 `*`），可选 `filters`；自定义口径传 `aggregation=custom` 与 `expression`。`sourceTable` 必须已登记数据范围策略。 |
