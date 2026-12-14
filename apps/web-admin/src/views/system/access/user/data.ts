@@ -300,9 +300,12 @@ export function useColumns(
       align: 'center',
       field: 'operation',
       fixed: 'right',
+      // 操作列内容（详情 + 修改 + 更多）比 150px 宽，开启全局 showOverflow
+      // 会把整格纯文本拼成 “详情修改” 弹成 tooltip，这里关闭并留足宽度
+      showOverflow: false,
       slots: { default: 'action' },
       title: $t('system.user.operation'),
-      width: 150,
+      width: 190,
     },
   ];
 }

@@ -140,7 +140,7 @@ export function useColumns(
       fixed: 'right',
       showOverflow: false,
       title: $t('system.file.operation'),
-      width: 150,
+      width: 175,
     },
   ];
 }

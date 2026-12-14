@@ -180,7 +180,7 @@ export function useTypeColumns(
       fixed: 'right',
       showOverflow: false,
       title: $t('system.dict.operation'),
-      width: 180,
+      width: 205,
     },
   ];
 }

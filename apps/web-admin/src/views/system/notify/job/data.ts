@@ -80,9 +80,10 @@ export function useJobColumns(): VxeTableGridColumns<SystemJobApi.JobItem> {
       align: 'center',
       field: 'operation',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'action' },
       title: $t('system.job.operation'),
-      width: 140,
+      width: 215,
     },
   ];
 }

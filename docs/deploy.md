@@ -331,3 +331,12 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
   - 生产库最终 `sys_metric_definition=5`、`sys_metric_definition_revision=5`，无 `version_smoke` / `yaml_smoke` 残留；
   - 测试：API 84 suites / 664 用例、指标前端 14 用例、`pnpm check` 41 任务通过。
 - **回滚点**：`/opt/vben/releases/vben-2c2g-20261213-agent-governance-r19`；更早稳定版 `vben-2c2g-20261213-agent-data-access-r3`。迁移只做向前兼容变更；如必须回滚迁移，先在构建机连接备份库执行 down，再切回旧 release。
+
+### 9.13 2026-12-14 操作列溢出提示修复上线记录
+
+- **问题**：表格全局 `showOverflow: true`，操作列内容比列宽宽几个像素时，vxe-table 会把整格纯文本拼成提示，悬停“更多”按钮弹出“详情修改”“立即执行修改”这类粘连文案。
+- **发布包**：`vben-2c2g-20261214-action-column-fix.tar.gz`，46 MB；压缩包与包内 `SHA256SUMS` 均校验通过。
+- **改动**：用户管理（175→190）、定时任务（140→215）、在线会话（140→165）、参数配置（190→215）、字典管理（180→205）、文件管理（150→175）六个操作列加 `showOverflow: false` 并放宽列宽，实测内容不再溢出。
+- **本次只发前端**：`api` 目录软链到 `vben-2c2g-20261213-agent-governance-r20/api`（新包里的 `api` 改名 `api-head-notdeployed` 保留，因为含未验证的 service 拆分提交），`vben-api` 未重启。
+- **验证**：`nginx / vben-api` active，`/api/health` 200，当前软链指向 `vben-2c2g-20261214-action-column-fix`，前端入口 `index-index-CoL9BPAi.js`；生产包内 `data` 相关 chunk 已包含 `showOverflow:!1` 与新列宽；本地 5777 逐页测量 20 个列表页操作列，溢出量全部归零。
+- **回滚点**：`/opt/vben/releases/vben-2c2g-20261213-agent-governance-r20`。

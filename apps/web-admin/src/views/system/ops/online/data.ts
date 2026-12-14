@@ -85,9 +85,10 @@ export function useOnlineColumns(): VxeTableGridColumns<SystemOnlineApi.OnlineSe
       align: 'center',
       field: 'operation',
       fixed: 'right',
+      showOverflow: false,
       slots: { default: 'action' },
       title: $t('system.online.operation'),
-      width: 140,
+      width: 165,
     },
   ];
 }
