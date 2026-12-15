@@ -1,3 +1,5 @@
+import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { ChatOpenAI } from '@langchain/openai';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -9,11 +11,6 @@ const EXPAND_TIMEOUT_MS = 2500;
 const EXPAND_MIN_CHARS = 8;
 /** 扩展结果最大长度 */
 const EXPAND_MAX_CHARS = 60;
-
-interface ChatResponse {
-  choices?: Array<{ message?: { content?: string } }>;
-  error?: { message?: string };
-}
 
 /**
  * 检索查询扩展。
@@ -54,45 +51,30 @@ export class KnowledgeQueryExpandService {
     try {
       const endpoint = await this.resolver.resolveChatEndpoint();
       if (!endpoint) return [];
-      const response = await fetch(
-        `${endpoint.baseUrl.replace(/\/+$/, '')}/chat/completions`,
-        {
-          body: JSON.stringify({
-            max_tokens: 48,
-            messages: [
-              {
-                content:
-                  '你是检索查询改写器。把用户问题改写成一句更适合知识库关键词检索的查询：' +
-                  '把口语说法换成文档里的书面说法（例如「赔多少」→「违约金 赔偿标准」），' +
-                  '保留原意，不新增原文没有的事实、数字、专有名词、地名。' +
-                  '只输出改写结果，不超过 40 字，不要解释，不要标点结尾。',
-                role: 'system',
-              },
-              { content: original, role: 'user' },
-            ],
-            model: endpoint.modelId,
-            temperature: 0,
-          }),
-          headers: {
-            Authorization: `Bearer ${endpoint.apiKey}`,
-            'Content-Type': 'application/json',
-          },
-          method: 'POST',
-          signal: AbortSignal.timeout(EXPAND_TIMEOUT_MS),
+      const model = new ChatOpenAI({
+        apiKey: endpoint.apiKey,
+        configuration: {
+          baseURL: endpoint.baseUrl.replace(/\/+$/, ''),
+          maxRetries: endpoint.maxRetries,
         },
+        maxTokens: 48,
+        model: endpoint.modelId,
+        temperature: 0,
+        timeout: EXPAND_TIMEOUT_MS,
+      });
+      const result = await model.invoke(
+        [
+          new SystemMessage(
+            '你是检索查询改写器。把用户问题改写成一句更适合知识库关键词检索的查询：' +
+              '把口语说法换成文档里的书面说法（例如「赔多少」→「违约金 赔偿标准」），' +
+              '保留原意，不新增原文没有的事实、数字、专有名词、地名。' +
+              '只输出改写结果，不超过 40 字，不要解释，不要标点结尾。',
+          ),
+          new HumanMessage(original),
+        ],
+        { signal: AbortSignal.timeout(EXPAND_TIMEOUT_MS) },
       );
-      if (!response.ok) {
-        const body = await response.text();
-        this.logger.debug(
-          `查询扩展返回 HTTP ${response.status}：${body.slice(0, 120)}`,
-        );
-        return [];
-      }
-      const body = (await response.json()) as ChatResponse;
-      const variant = sanitizeExpand(
-        body.choices?.[0]?.message?.content ?? '',
-        original,
-      );
+      const variant = sanitizeExpand(textOfContent(result.content), original);
       if (!variant) return [];
       this.logger.debug(`查询扩展：${original} -> ${variant}`);
       return [variant];
@@ -145,4 +127,24 @@ function countChars(value: string): number {
  */
 function normalize(value: string): string {
   return value.replaceAll(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+}
+
+/**
+ * 取消息正文，数组形态时只拼文本块。
+ *
+ * @param content 消息内容
+ */
+function textOfContent(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      if (part && typeof part === 'object' && 'text' in part) {
+        const text = (part as { text?: unknown }).text;
+        return typeof text === 'string' ? text : '';
+      }
+      return '';
+    })
+    .join('');
 }

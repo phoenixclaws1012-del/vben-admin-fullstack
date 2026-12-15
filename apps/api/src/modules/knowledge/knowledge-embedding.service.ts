@@ -1,3 +1,4 @@
+import { OpenAIEmbeddings } from '@langchain/openai';
 import {
   Injectable,
   Logger,
@@ -9,9 +10,6 @@ import { AgentModelResolverService } from '../agent/model/model-resolver.service
 
 /** 知识库向量维度，必须与 `kb_chunk.embedding vector(1024)` 一致 */
 export const KNOWLEDGE_EMBEDDING_DIM = 1024;
-
-/** 失败重试的基准退避时长，按 2 的幂次放大 */
-const RETRY_BASE_MS = 200;
 
 /** 查询向量缓存上限，超出按最久未用淘汰 */
 const QUERY_CACHE_MAX_ENTRIES = 500;
@@ -39,27 +37,11 @@ function normalizeQueryText(text: string) {
 }
 
 /**
- * 等一会儿再重试。
- *
- * @param ms 毫秒
- */
-function sleep(ms: number) {
-  return new Promise((done) => {
-    setTimeout(done, ms);
-  });
-}
-
-interface EmbeddingResponse {
-  data?: Array<{ embedding?: unknown; index?: number }>;
-  error?: { message?: string };
-}
-
-/**
  * 知识库 embedding。
  *
  * 复用模型配置里 `capabilities.embedding=true` 的启用模型和供应商密钥，
- * 走 OpenAI 兼容的 `/embeddings` 接口。返回维度不是 1024 直接失败，
- * 不允许把不同维度的向量写进同一个知识库。
+ * 走 LangChain `OpenAIEmbeddings`（OpenAI 兼容的 `/embeddings` 接口）。
+ * 返回维度不是 1024 直接失败，不允许把不同维度的向量写进同一个知识库。
  */
 @Injectable()
 export class KnowledgeEmbeddingService {
@@ -87,46 +69,29 @@ export class KnowledgeEmbeddingService {
   async embed(texts: string[]): Promise<number[][]> {
     if (texts.length === 0) return [];
     const endpoint = await this.resolver.resolveEmbeddingEndpoint();
-    const url = `${endpoint.baseUrl.replace(/\/+$/, '')}/embeddings`;
     const timeoutMs = Math.max(
       1000,
       Number(this.config.get('AGENT_KNOWLEDGE_EMBED_TIMEOUT_MS', 20_000)),
     );
+    const embeddings = new OpenAIEmbeddings({
+      apiKey: endpoint.apiKey,
+      batchSize: Math.max(1, Math.min(32, texts.length)),
+      configuration: {
+        baseURL: endpoint.baseUrl.replace(/\/+$/, ''),
+        maxRetries: endpoint.maxRetries,
+      },
+      model: endpoint.modelId,
+      timeout: timeoutMs,
+    });
 
-    let lastError = '';
-    for (let attempt = 0; attempt <= endpoint.maxRetries; attempt += 1) {
-      try {
-        const response = await fetch(url, {
-          body: JSON.stringify({
-            encoding_format: 'float',
-            input: texts,
-            model: endpoint.modelId,
-          }),
-          headers: {
-            Authorization: `Bearer ${endpoint.apiKey}`,
-            'Content-Type': 'application/json',
-          },
-          method: 'POST',
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-        if (!response.ok) {
-          const body = await response.text();
-          lastError = `HTTP ${response.status}: ${body.slice(0, 160)}`;
-          // 429 是并发打满时最常见的返回，跟 5xx 一样值得退避重试；
-          // 其余 4xx（鉴权、模型不存在）重试也不会变好。
-          if (response.status !== 429 && response.status < 500) break;
-          await sleep(RETRY_BASE_MS * 2 ** attempt);
-          continue;
-        }
-        const body = (await response.json()) as EmbeddingResponse;
-        return this.normalize(body, texts.length);
-      } catch (error) {
-        lastError = error instanceof Error ? error.message : String(error);
-        await sleep(RETRY_BASE_MS * 2 ** attempt);
-      }
+    try {
+      const vectors = await embeddings.embedDocuments(texts);
+      return this.normalize(vectors, texts.length);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`向量模型调用失败：${detail.slice(0, 240)}`);
+      throw new ServiceUnavailableException('向量模型调用失败，请稍后重试');
     }
-    this.logger.warn(`向量模型调用失败：${lastError.slice(0, 240)}`);
-    throw new ServiceUnavailableException('向量模型调用失败，请稍后重试');
   }
 
   /**
@@ -188,19 +153,16 @@ export class KnowledgeEmbeddingService {
   /**
    * 校验并整理供应商返回。
    *
-   * @param body 响应体
+   * @param vectors 向量数组
    * @param expected 期望条数
    */
-  private normalize(body: EmbeddingResponse, expected: number): number[][] {
-    const items = Array.isArray(body.data) ? [...body.data] : [];
-    if (items.length !== expected) {
+  private normalize(vectors: number[][], expected: number): number[][] {
+    if (vectors.length !== expected) {
       throw new ServiceUnavailableException(
-        `向量模型返回条数异常：期望 ${expected}，实际 ${items.length}`,
+        `向量模型返回条数异常：期望 ${expected}，实际 ${vectors.length}`,
       );
     }
-    items.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-    return items.map((item, index) => {
-      const vector = item.embedding;
+    return vectors.map((vector, index) => {
       if (!Array.isArray(vector) || vector.length !== KNOWLEDGE_EMBEDDING_DIM) {
         const actual = Array.isArray(vector) ? vector.length : 0;
         throw new ServiceUnavailableException(
