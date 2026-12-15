@@ -44,7 +44,7 @@ const KIND_REJECT_REASON: Record<string, string> = {
     '只有只读工具支持试运行，该工具类型为 write（写入），可能产生写操作，不允许试运行',
 };
 
-/** 试运行用到的最小 schema 形状：ai 包的 FlexibleSchema 不直接暴露 safeParse */
+/** 试运行用到的最小 schema 形状：直接拿 zod 的 safeParse 做入参校验 */
 interface TrialSchema {
   safeParse: (value: unknown) => {
     data?: unknown;
@@ -53,17 +53,13 @@ interface TrialSchema {
   };
 }
 
-/** 试运行用到的最小工具形状，绕开 ai 包 Tool 泛型里必填的 context 类型 */
+/** 试运行用到的最小工具形状：LangChain 工具统一走 invoke */
 interface TrialTool {
-  execute?: (
+  invoke: (
     input: Record<string, unknown>,
-    options: {
-      abortSignal: AbortSignal;
-      messages: unknown[];
-      toolCallId: string;
-    },
+    config?: { signal?: AbortSignal },
   ) => Promise<unknown>;
-  inputSchema?: TrialSchema;
+  schema?: TrialSchema;
 }
 
 /** 超时专用错误类型，便于在兜底文案里识别 */
@@ -144,12 +140,12 @@ export class ToolTrialService {
       if (!validation.ok) {
         return this.finished(false, startedAt, validation.error);
       }
-      if (!toolImpl.execute) {
+      if (typeof toolImpl.invoke !== 'function') {
         return this.finished(false, startedAt, '工具缺少执行函数，无法试运行');
       }
 
       const result = await this.executeWithTimeout(
-        toolImpl.execute,
+        toolImpl.invoke.bind(toolImpl),
         validation.value,
       );
       return this.finished(true, startedAt, null, result);
@@ -190,18 +186,14 @@ export class ToolTrialService {
 
   /** 带超时兜底执行；abortSignal 尽力而为，现有工具实现以超时 race 为准 */
   private async executeWithTimeout(
-    execute: NonNullable<TrialTool['execute']>,
+    invoke: TrialTool['invoke'],
     input: Record<string, unknown>,
   ): Promise<unknown> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TRIAL_TIMEOUT_MS);
     try {
       return await Promise.race([
-        execute(input, {
-          abortSignal: controller.signal,
-          messages: [],
-          toolCallId: 'tool-trial',
-        }),
+        invoke(input, { signal: controller.signal }),
         new Promise<never>((_, reject) =>
           setTimeout(() => reject(new TrialTimeoutError()), TRIAL_TIMEOUT_MS),
         ),
@@ -246,7 +238,7 @@ export class ToolTrialService {
   ):
     | { error: string; ok: false }
     | { ok: true; value: Record<string, unknown> } {
-    const schema = toolImpl.inputSchema;
+    const schema = toolImpl.schema;
     if (!schema) {
       if (input === null || typeof input !== 'object' || Array.isArray(input)) {
         return { error: '入参必须是 JSON 对象', ok: false };

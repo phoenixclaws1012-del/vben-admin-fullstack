@@ -1,4 +1,4 @@
-import type { Tool } from 'ai';
+import type { StructuredToolInterface } from '@langchain/core/tools';
 
 import type {
   AgentArtifact,
@@ -10,10 +10,9 @@ import type {
 import type { MetricDefinitionEntity } from '../../../agent/entities/metric-definition.entity';
 import type { AuditContext } from '../../../audit/audit-context';
 import type { ToolRunContext } from '../context';
-import type { ToolImplementation } from './search-metrics.tool';
+import type { ToolImplementation } from '../types';
 
 import { Injectable } from '@nestjs/common';
-import { tool } from 'ai';
 import { z } from 'zod';
 
 import { AUDIT_ACTION, AUDIT_RESOURCE } from '../../../audit/audit-actions';
@@ -33,6 +32,7 @@ import {
   resolveComparisonWindow,
 } from '../../metric/metric-window';
 import { ReadonlyQueryService } from '../../readonly-query.service';
+import { defineTool } from '../define-tool';
 
 /** 单次查询最多返回的维度行数 */
 const MAX_ROWS = 200;
@@ -76,8 +76,8 @@ export class QueryMetricTool implements ToolImplementation {
     private readonly audit?: AgentAuditService,
   ) {}
 
-  build(context: ToolRunContext, description: string): Tool {
-    return tool({
+  build(context: ToolRunContext, description: string): StructuredToolInterface {
+    return defineTool({
       description: `${description}\n${DISCLOSURE_HINT}`,
       execute: async ({ comparison, dimension, from, grain, key, to }) => {
         if (from > to) {
@@ -244,7 +244,8 @@ export class QueryMetricTool implements ToolImplementation {
           value,
         };
       },
-      inputSchema: z.object({
+      name: this.key,
+      schema: z.object({
         comparison: z
           .enum(['none', 'previous_period', 'previous_year'])
           .optional()

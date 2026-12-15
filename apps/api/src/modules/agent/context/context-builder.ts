@@ -1,5 +1,3 @@
-import type { ModelMessage } from 'ai';
-
 import { estimateTokens } from './token-estimate';
 
 /** 一轮对话的纯文本形态，工具结果在进入上下文前已被剥掉 */
@@ -48,8 +46,8 @@ export interface ContextTrim {
 export interface BuiltContext {
   /** system 文本 */
   system: string;
-  /** 发给模型的消息 */
-  messages: ModelMessage[];
+  /** 发给模型的消息，运行时装成 LangChain 消息 */
+  messages: ContextTurn[];
   /** 估算 token */
   estimatedTokens: number;
   /** 裁剪情况 */
@@ -122,7 +120,7 @@ export function buildContext(input: ContextInput): BuiltContext {
 
   const system = `${staticText}\n\n${factSection}`;
 
-  const messages: ModelMessage[] = [];
+  const messages: ContextTurn[] = [];
   let used = 0;
   let droppedTurns = 0;
   for (let index = input.history.length - 1; index >= 0; index -= 1) {
@@ -133,7 +131,7 @@ export function buildContext(input: ContextInput): BuiltContext {
       droppedTurns = index + 1;
       break;
     }
-    messages.unshift({ content: turn.text, role: turn.role });
+    messages.unshift({ role: turn.role, text: turn.text });
     used += cost;
   }
 

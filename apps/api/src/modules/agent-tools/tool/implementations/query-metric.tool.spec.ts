@@ -2,11 +2,6 @@ import type { ToolRunContext } from '../context';
 
 import { QueryMetricTool } from './query-metric.tool';
 
-// ai 包是 ESM，测试里把 tool() 退化成恒等函数，直接拿到定义对象
-jest.mock('ai', () => ({
-  tool: (definition: unknown) => definition,
-}));
-
 /** 只填取数链路真正用到的字段 */
 function createContext() {
   const context = {
@@ -45,19 +40,13 @@ function createTool() {
   return { audit, catalog, readonlyQuery, tool };
 }
 
-/** 执行工具，跳过 AI SDK 的第二个参数 */
+/** 执行工具：LangChain 工具统一走 invoke */
 async function run(
   tool: QueryMetricTool,
   context: ToolRunContext,
   input: Record<string, unknown>,
 ) {
-  // 测试里只关心 execute 的入参与返回，绕开 AI SDK 的泛型签名
-  const built = tool.build(context, '查询指标') as unknown as {
-    execute?: (input: unknown, options: unknown) => Promise<unknown>;
-  };
-  const execute = built.execute;
-  if (!execute) throw new Error('工具未实现 execute');
-  return execute(input, {});
+  return tool.build(context, '查询指标').invoke(input);
 }
 
 describe('query_metric 披露控制', () => {

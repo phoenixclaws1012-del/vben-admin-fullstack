@@ -1,6 +1,6 @@
-import type { LanguageModel } from 'ai';
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 
-import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+import { ChatOpenAI } from '@langchain/openai';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -13,13 +13,12 @@ import {
 import { AgentModelProviderEntity } from '../entities/agent-model-provider.entity';
 import { AgentModelEntity } from '../entities/agent-model.entity';
 
-/** ai 包接受的 v4 模型结构 */
-type ChatModel = Extract<LanguageModel, { specificationVersion: 'v4' }>;
-
 /** 解析结果 */
 export interface ResolvedModel {
-  /** 可直接传给 streamText 的模型 */
-  model: ChatModel;
+  /** 主模型，可直接 bindTools / stream */
+  model: BaseChatModel;
+  /** 兜底模型，未配置降级时为 undefined */
+  fallback?: BaseChatModel;
   /** 模型配置，用于成本折算 */
   info: AgentModelEntity;
   /** 是否启用了 fallback 代理 */
@@ -29,9 +28,11 @@ export interface ResolvedModel {
 /**
  * 模型工厂。
  *
- * 按 `sys_agent_model.key` 组装模型：密钥优先取库内密文，
- * 没配则回落到环境变量 `AGENT_MODEL_API_KEY`；主模型失败时切 fallback，
- * 并在 trace 里标记实际使用的模型与降级原因。
+ * 按 `sys_agent_model.key` 组装 LangChain `ChatOpenAI`：
+ * 密钥优先取库内密文，没配则回落到环境变量 `AGENT_MODEL_API_KEY`；
+ * 主模型失败时由调用方切 `fallback`，并在 trace 里标记降级原因。
+ *
+ * 走 OpenAI 兼容协议，所以任何兼容网关 / vLLM / 自建服务都能直接接。
  */
 @Injectable()
 export class AgentModelFactory {
@@ -57,45 +58,45 @@ export class AgentModelFactory {
   }
 
   /**
-   * 组装模型；传了 `fallbackKey` 时返回带降级能力的代理。
+   * 组装模型；传了 `fallbackKey` 时同时返回兜底模型。
+   *
+   * 降级不在这里做：运行时需要知道「这一步是否已经吐出增量文本」，
+   * 只有还没出字才允许切兜底，避免半截答案拼接。
    *
    * @param key 主模型 key
    * @param fallbackKey 兜底模型 key
-   * @param onDegrade 降级回调，用于打点
+   * @param options 单次任务覆盖项（改写、路由这类要求 temperature=0 的调用）
    */
   async resolve(
     key: string,
     fallbackKey?: null | string,
-    onDegrade?: (reason: string) => void,
+    options?: { temperature?: number },
   ): Promise<ResolvedModel> {
     const info = await this.getInfo(key);
-    const primary = await this.createModel(info);
+    const model = await this.createModel(info, options);
     if (!fallbackKey || fallbackKey === key) {
-      return { hasFallback: false, info, model: primary };
+      return { hasFallback: false, info, model };
     }
     const fallbackInfo = await this.models.findOne({
       where: { key: fallbackKey, status: 1 },
     });
     if (!fallbackInfo) {
-      return { hasFallback: false, info, model: primary };
+      return { hasFallback: false, info, model };
     }
-    const fallback = await this.createModel(fallbackInfo);
-    return {
-      hasFallback: true,
-      info,
-      model: this.withFallback(primary, fallback, (reason) => {
-        this.logger.warn(`模型 ${key} 降级到 ${fallbackKey}：${reason}`);
-        onDegrade?.(reason);
-      }),
-    };
+    const fallback = await this.createModel(fallbackInfo, options);
+    return { fallback, hasFallback: true, info, model };
   }
 
   /**
-   * 造一个 chat 模型。
+   * 造一个 LangChain chat 模型。
    *
    * @param info 模型配置
+   * @param options 单次任务覆盖项
    */
-  private async createModel(info: AgentModelEntity): Promise<ChatModel> {
+  private async createModel(
+    info: AgentModelEntity,
+    options?: { temperature?: number },
+  ): Promise<BaseChatModel> {
     const provider = await this.providers
       .createQueryBuilder('p')
       .addSelect('p.apiKeyCipher')
@@ -105,12 +106,16 @@ export class AgentModelFactory {
       throw new Error(`模型 ${info.key} 的供应商未启用`);
     }
     const apiKey = this.resolveApiKey(provider);
-    const client = createOpenAICompatible({
+    return new ChatOpenAI({
       apiKey,
-      baseURL: provider.baseUrl,
-      name: provider.code,
+      configuration: {
+        baseURL: provider.baseUrl,
+      },
+      maxRetries: 1,
+      maxTokens: info.maxOutput > 0 ? info.maxOutput : undefined,
+      model: info.modelId,
+      temperature: options?.temperature,
     });
-    return client.chatModel(info.modelId);
   }
 
   /**
@@ -134,63 +139,26 @@ export class AgentModelFactory {
     // 没密钥也放行到请求阶段：本地可用 stub / 网关免鉴权，失败时按 UNAVAILABLE 降级
     return 'not-configured';
   }
-
-  /**
-   * 包一层 fallback：只在请求阶段失败（超时、连接错误、5xx）时切换，
-   * 已经吐出增量文本后不重试，避免半截答案拼接。
-   *
-   * @param primary 主模型
-   * @param fallback 兜底模型
-   * @param onDegrade 降级回调
-   */
-  private withFallback(
-    primary: ChatModel,
-    fallback: ChatModel,
-    onDegrade: (reason: string) => void,
-  ): ChatModel {
-    // 不能用对象展开：`provider`、`supportedUrls` 是原型上的 getter，
-    // 展开后会丢，AI SDK 读 provider 时直接报 undefined.split。
-    return new Proxy(primary, {
-      get(target, property) {
-        if (property === 'doGenerate') {
-          return async (options: Parameters<ChatModel['doGenerate']>[0]) => {
-            try {
-              return await target.doGenerate(options);
-            } catch (error) {
-              if (!isRetryable(error)) throw error;
-              onDegrade(describeError(error));
-              return fallback.doGenerate(options);
-            }
-          };
-        }
-        if (property === 'doStream') {
-          return async (options: Parameters<ChatModel['doStream']>[0]) => {
-            try {
-              return await target.doStream(options);
-            } catch (error) {
-              if (!isRetryable(error)) throw error;
-              onDegrade(describeError(error));
-              return fallback.doStream(options);
-            }
-          };
-        }
-        return Reflect.get(target, property);
-      },
-    });
-  }
 }
 
 /** 是否值得切 fallback：超时、网络错误、429 与 5xx */
 export function isRetryable(error: unknown): boolean {
   const typed = error as {
+    code?: string;
     name?: string;
-    statusCode?: number;
+    response?: { status?: number };
     status?: number;
+    statusCode?: number;
   };
   if (!typed) return false;
-  if (typed.name === 'AbortError' || typed.name === 'TimeoutError') return true;
-  if (typed.name === 'TypeError') return true;
-  const status = typed.statusCode ?? typed.status;
+  const name = typed.name ?? '';
+  if (name === 'AbortError' || name === 'TimeoutError') return true;
+  if (name === 'APIConnectionError' || name === 'APIConnectionTimeoutError') {
+    return true;
+  }
+  if (name === 'TypeError') return true;
+  const status =
+    typed.statusCode ?? typed.status ?? typed.response?.status ?? undefined;
   if (typeof status === 'number') {
     return status === 408 || status === 429 || status >= 500;
   }

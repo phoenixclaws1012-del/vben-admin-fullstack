@@ -1,7 +1,7 @@
 import type { AgentDefinitionEntity } from '../entities/agent-definition.entity';
 
+import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { Injectable, Logger } from '@nestjs/common';
-import { generateText } from 'ai';
 
 import { AgentModelFactory } from '../runtime/model-factory';
 
@@ -105,19 +105,24 @@ export class AgentRouterService {
     modelKey: string,
   ): Promise<AgentDefinitionEntity | null> {
     try {
-      const resolved = await this.models.resolve(modelKey);
+      const resolved = await this.models.resolve(modelKey, null, {
+        temperature: 0,
+      });
       const catalog = candidates
         .map((item) => `- ${item.agent.key}：${item.agent.description}`)
         .join('\n');
-      const result = await generateText({
-        abortSignal: AbortSignal.timeout(LLM_ROUTE_TIMEOUT_MS),
-        maxOutputTokens: 32,
-        model: resolved.model,
-        prompt: `问题：${question}\n\n候选：\n${catalog}\n\n只输出最匹配的 key，不要解释。`,
-        system: '你是意图路由器，只能从候选里挑一个 key。',
-        temperature: 0,
-      });
-      const key = result.text.trim().replaceAll(/[`"'\s]/g, '');
+      const result = await resolved.model.invoke(
+        [
+          new SystemMessage('你是意图路由器，只能从候选里挑一个 key。'),
+          new HumanMessage(
+            `问题：${question}\n\n候选：\n${catalog}\n\n只输出最匹配的 key，不要解释。`,
+          ),
+        ],
+        { signal: AbortSignal.timeout(LLM_ROUTE_TIMEOUT_MS) },
+      );
+      const key = textOfContent(result.content)
+        .trim()
+        .replaceAll(/[`"'\s]/g, '');
       return candidates.find((item) => item.agent.key === key)?.agent ?? null;
     } catch (error) {
       this.logger.warn(`小模型路由失败，退回规则：${String(error)}`);
@@ -145,4 +150,24 @@ function scoreByKeywords(
     if (word && text.includes(word)) score += 1;
   }
   return score;
+}
+
+/**
+ * 取消息正文，数组形态时只拼文本块。
+ *
+ * @param content 消息内容
+ */
+function textOfContent(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      if (part && typeof part === 'object' && 'text' in part) {
+        const text = (part as { text?: unknown }).text;
+        return typeof text === 'string' ? text : '';
+      }
+      return '';
+    })
+    .join('');
 }

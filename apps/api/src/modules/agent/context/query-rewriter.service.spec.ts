@@ -1,11 +1,8 @@
-import { generateText } from 'ai';
-
 import {
   AgentQueryRewriterService,
   sanitizeRewrite,
 } from './query-rewriter.service';
 
-jest.mock('ai', () => ({ generateText: jest.fn() }));
 jest.mock('../runtime/model-factory', () => ({
   AgentModelFactory: class {
     resolve = jest.fn();
@@ -42,16 +39,16 @@ describe('agentQueryRewriterService', () => {
   });
 
   it('有上下文时用改写结果，写回原文不在这里处理', async () => {
+    const invoke = jest.fn(async () => ({
+      content: '上个月新增用户数是多少',
+    }));
     const models = {
-      resolve: jest.fn(async () => ({ model: {} })),
+      resolve: jest.fn(async () => ({ model: { invoke } })),
     };
     const service = new AgentQueryRewriterService(
       models as never,
       { get: jest.fn(() => '') } as never,
     );
-    (generateText as jest.Mock).mockResolvedValue({
-      text: '上个月新增用户数是多少',
-    });
 
     const result = await service.rewrite({
       definition: { key: 'statistics', model: 'standard-chat' } as never,
@@ -67,5 +64,6 @@ describe('agentQueryRewriterService', () => {
     expect(result.changed).toBe(true);
     expect(result.question).toBe('上个月新增用户数是多少');
     expect(result.modelKey).toBe('standard-chat');
+    expect(invoke).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,43 +1,41 @@
 import type { RuntimeInput } from './agent-runtime.service';
 
+import { AIMessageChunk } from '@langchain/core/messages';
+import { tool } from '@langchain/core/tools';
+import { z } from 'zod';
+
 import { AgentRuntimeService } from './agent-runtime.service';
 
-// `ai` 包是 ESM，Jest 不转译；这里只替换真正会打模型的 streamText。
-const mockStreamText = jest.fn();
-jest.mock('./model-factory', () => ({ AgentModelFactory: jest.fn() }));
-jest.mock('ai', () => ({
-  stepCountIs: () => () => false,
-  streamText: (...args: unknown[]) => mockStreamText(...args),
-}));
-
-/**
- * 构造一次流式抛错的假模型结果。
- *
- * @param error 流里抛出的异常
- */
-function failingResult(error: unknown) {
+/** 按顺序吐出预设增量的假模型，数组元素是 Error 时直接抛出 */
+function sequenceModel(steps: (Error | unknown[])[]) {
+  let index = 0;
   return {
-    text: Promise.resolve(''),
-    toUIMessageStream: () =>
-      new ReadableStream({
-        start(controller) {
-          controller.error(error);
-        },
-      }),
-    usage: Promise.resolve({
-      inputTokenDetails: { cacheReadTokens: 0 },
-      inputTokens: 0,
-      outputTokens: 0,
+    stream: jest.fn(async () => {
+      const step = steps[Math.min(index, steps.length - 1)] ?? [];
+      index += 1;
+      if (step instanceof Error) throw step;
+      return (async function* generate() {
+        for (const chunk of step) {
+          yield chunk;
+        }
+      })();
     }),
   };
 }
 
-/**
- * 构造最小运行入参。
- *
- * @param signal 取消信号
- * @param writer 写入器
- */
+/** 一个带工具调用的增量 */
+function toolCallChunk(
+  name: string,
+  id: string,
+  args: Record<string, unknown>,
+) {
+  return new AIMessageChunk({
+    content: '',
+    tool_calls: [{ args, id, name, type: 'tool_call' }],
+  });
+}
+
+/** 最小运行入参 */
 function createInput(
   signal: AbortSignal,
   writer: { write: jest.Mock },
@@ -72,12 +70,8 @@ function createInput(
   };
 }
 
-/**
- * 造一个只满足运行时要用的服务实例。
- *
- * @param writer 写入器
- */
-function createRuntime() {
+/** 造一个只满足运行时要用的服务实例 */
+function createRuntime(model: unknown, tools: Record<string, unknown> = {}) {
   const writer = { write: jest.fn() };
   const trace = {
     recordLlm: jest.fn(async () => undefined),
@@ -93,10 +87,10 @@ function createRuntime() {
           priceIn: 0,
           priceOut: 0,
         },
-        model: {},
+        model,
       }),
     } as never,
-    { build: async () => ({}) } as never,
+    { build: async () => tools } as never,
     {
       save: jest.fn(async () => ({ id: 'a1' })),
       loadRaw: jest.fn(async () => null),
@@ -107,19 +101,40 @@ function createRuntime() {
   return { runtime, trace, writer };
 }
 
+/** 收集写出的 chunk */
+function chunksOf(writer: { write: jest.Mock }) {
+  return writer.write.mock.calls.map((call) => call[0] as { type: string });
+}
+
 describe('模型流异常时的用户可见行为', () => {
-  afterEach(() => {
-    mockStreamText.mockReset();
+  it('正常输出：文本按增量写出，最后有 finish', async () => {
+    const model = sequenceModel([[new AIMessageChunk({ content: '本月' })]]);
+    // 同一个模型实例连续两次 stream：先工具调用，后文本
+    const { runtime, writer } = createRuntime(model);
+    // 只有一次增量，这里直接断言文本块与收尾
+    const result = await runtime.run(
+      createInput(new AbortController().signal, writer),
+    );
+
+    const chunks = chunksOf(writer);
+    expect(chunks[0]?.type).toBe('start');
+    expect(chunks.some((chunk) => chunk.type === 'text-delta')).toBe(true);
+    expect(chunks.some((chunk) => chunk.type === 'finish')).toBe(true);
+    expect(result.status).toBe('succeeded');
+    expect(result.message?.parts[0]).toMatchObject({
+      text: '本月',
+      type: 'text',
+    });
   });
 
   it('模型超时：写出 data-error 与 error，不静默结束', async () => {
     const timeout = new Error('The operation timed out.');
     timeout.name = 'TimeoutError';
-    mockStreamText.mockReturnValue(failingResult(timeout));
-    const { runtime, writer } = createRuntime();
-    const controller = new AbortController();
+    const { runtime, writer } = createRuntime(sequenceModel([timeout]));
 
-    const result = await runtime.run(createInput(controller.signal, writer));
+    const result = await runtime.run(
+      createInput(new AbortController().signal, writer),
+    );
 
     const chunks = writer.write.mock.calls.map(
       (call) => call[0] as { data?: { code?: string }; type: string },
@@ -138,11 +153,9 @@ describe('模型流异常时的用户可见行为', () => {
       'Invalid API key for https://sk-secret:token@api.example.com/v1',
     );
     secret.name = 'APICallError';
-    mockStreamText.mockReturnValue(failingResult(secret));
-    const { runtime, trace } = createRuntime();
-    const controller = new AbortController();
+    const { runtime, trace, writer } = createRuntime(sequenceModel([secret]));
 
-    await runtime.run(createInput(controller.signal, { write: jest.fn() }));
+    await runtime.run(createInput(new AbortController().signal, writer));
 
     const failedLlm = (trace.recordSpan.mock.calls as unknown[][]).filter(
       ([call]) =>
@@ -162,82 +175,89 @@ describe('模型流异常时的用户可见行为', () => {
   it('客户端中途断开：标记 stopped，不把主动取消当故障', async () => {
     const abort = new Error('The operation was aborted.');
     abort.name = 'AbortError';
-    mockStreamText.mockReturnValue(failingResult(abort));
-    const { runtime, writer } = createRuntime();
+    const { runtime, writer } = createRuntime(sequenceModel([abort]));
     const controller = new AbortController();
     controller.abort();
 
     const result = await runtime.run(createInput(controller.signal, writer));
 
-    const chunks = writer.write.mock.calls.map(
-      (call) => call[0] as { type: string },
-    );
+    const chunks = chunksOf(writer);
     expect(chunks.some((chunk) => chunk.type === 'data-error')).toBe(false);
     expect(chunks.some((chunk) => chunk.type === 'finish')).toBe(true);
     expect(result.status).toBe('stopped');
   });
 });
 
-describe('tool span 状态记录', () => {
-  afterEach(() => {
-    mockStreamText.mockReset();
+describe('工具执行与 tool span', () => {
+  /** 造一个永远成功的只读工具 */
+  function searchTool() {
+    return tool(async () => ({ rows: 3 }), {
+      description: '搜索指标',
+      name: 'search_metrics',
+      schema: z.object({ q: z.string() }),
+    });
+  }
+
+  /** 造一个必定抛错的工具 */
+  function boomTool() {
+    return tool(
+      async () => {
+        throw new Error('boom');
+      },
+      {
+        description: '搜索指标',
+        name: 'search_metrics',
+        schema: z.object({ q: z.string() }),
+      },
+    );
+  }
+
+  /** 先发工具调用、再发文本的模型 */
+  function twoStepModel() {
+    return sequenceModel([
+      [toolCallChunk('search_metrics', 'call_1', { q: 'x' })],
+      [new AIMessageChunk({ content: '查询完成' })],
+    ]);
+  }
+
+  it('工具返回结果时 tool span 记 succeeded，并把结果写回前端', async () => {
+    const { runtime, trace, writer } = createRuntime(twoStepModel(), {
+      search_metrics: searchTool(),
+    });
+
+    const result = await runtime.run(
+      createInput(new AbortController().signal, writer),
+    );
+
+    const toolSpans = (trace.recordSpan.mock.calls as unknown[][]).filter(
+      (call) => (call[0] as { type: string }).type === 'tool',
+    );
+    expect(toolSpans).toHaveLength(1);
+    expect(toolSpans[0][0]).toMatchObject({
+      name: 'tool:search_metrics',
+      status: 'succeeded',
+    });
+    const chunks = chunksOf(writer);
+    expect(chunks.some((chunk) => chunk.type === 'tool-output-available')).toBe(
+      true,
+    );
+    expect(result.status).toBe('succeeded');
   });
 
   it('工具返回错误时 tool span 记 failed', async () => {
-    const { runtime, trace } = createRuntime();
-    const controller = new AbortController();
-    let captured: {
-      onToolExecutionEnd?: (event: never) => Promise<void>;
-    } = {};
-    mockStreamText.mockImplementation((config) => {
-      captured = config as never;
-      return failingResult(new Error('boom'));
+    const { runtime, trace, writer } = createRuntime(twoStepModel(), {
+      search_metrics: boomTool(),
     });
 
-    await runtime.run(createInput(controller.signal, { write: jest.fn() }));
+    await runtime.run(createInput(new AbortController().signal, writer));
 
-    await captured.onToolExecutionEnd?.({
-      toolCall: { input: { q: 'x' }, toolName: 'search_metrics' },
-      toolExecutionMs: 5,
-      toolOutput: { type: 'tool-error', error: 'boom' },
-    } as never);
-
-    const toolCalls = (trace.recordSpan.mock.calls as unknown[][]).filter(
+    const toolSpans = (trace.recordSpan.mock.calls as unknown[][]).filter(
       (call) => (call[0] as { type: string }).type === 'tool',
     );
-    expect(toolCalls).toHaveLength(1);
-    expect(toolCalls[0][0]).toMatchObject({
+    expect(toolSpans).toHaveLength(1);
+    expect(toolSpans[0][0]).toMatchObject({
       name: 'tool:search_metrics',
       status: 'failed',
-    });
-  });
-
-  it('工具返回结果时 tool span 记 succeeded', async () => {
-    const { runtime, trace } = createRuntime();
-    const controller = new AbortController();
-    let captured: {
-      onToolExecutionEnd?: (event: never) => Promise<void>;
-    } = {};
-    mockStreamText.mockImplementation((config) => {
-      captured = config as never;
-      return failingResult(new Error('boom'));
-    });
-
-    await runtime.run(createInput(controller.signal, { write: jest.fn() }));
-
-    await captured.onToolExecutionEnd?.({
-      toolCall: { input: { q: 'x' }, toolName: 'search_metrics' },
-      toolExecutionMs: 5,
-      toolOutput: { output: { rows: 3 }, type: 'tool-result' },
-    } as never);
-
-    const toolCalls = (trace.recordSpan.mock.calls as unknown[][]).filter(
-      (call) => (call[0] as { type: string }).type === 'tool',
-    );
-    expect(toolCalls).toHaveLength(1);
-    expect(toolCalls[0][0]).toMatchObject({
-      name: 'tool:search_metrics',
-      status: 'succeeded',
     });
   });
 });

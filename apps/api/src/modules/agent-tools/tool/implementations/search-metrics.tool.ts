@@ -1,20 +1,13 @@
-import type { Tool } from 'ai';
+import type { StructuredToolInterface } from '@langchain/core/tools';
 
 import type { ToolRunContext } from '../context';
+import type { ToolImplementation } from '../types';
 
 import { Injectable } from '@nestjs/common';
-import { tool } from 'ai';
 import { z } from 'zod';
 
 import { MetricCatalogService } from '../../metric/metric-catalog.service';
-
-/** 工具实现：用上下文闭包出 AI SDK tool，便于注入数据范围与 trace */
-export interface ToolImplementation {
-  /** 工具 key */
-  key: string;
-  /** 构造 tool */
-  build: (context: ToolRunContext, description: string) => Tool;
-}
+import { defineTool } from '../define-tool';
 
 /**
  * 搜索指标。
@@ -27,8 +20,8 @@ export class SearchMetricsTool implements ToolImplementation {
 
   constructor(private readonly catalog: MetricCatalogService) {}
 
-  build(context: ToolRunContext, description: string): Tool {
-    return tool({
+  build(context: ToolRunContext, description: string): StructuredToolInterface {
+    return defineTool({
       description,
       execute: async ({ question }) => {
         const candidates = await this.catalog.search(question, 5);
@@ -45,7 +38,8 @@ export class SearchMetricsTool implements ToolImplementation {
           })),
         };
       },
-      inputSchema: z.object({
+      name: this.key,
+      schema: z.object({
         question: z
           .string()
           .min(1)

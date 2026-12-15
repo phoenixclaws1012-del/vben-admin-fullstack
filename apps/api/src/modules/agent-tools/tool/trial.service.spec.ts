@@ -11,9 +11,6 @@ import { z } from 'zod';
 import { ToolReferenceService } from './reference.service';
 import { ToolTrialService } from './trial.service';
 
-// `ai` 包是 ESM，Jest 不转译；工具本身只用到 tool() 的透传能力
-jest.mock('ai', () => ({ tool: (definition: unknown) => definition }));
-
 const user: AuthUser = {
   deptId: null,
   id: 'u1',
@@ -67,10 +64,10 @@ describe('toolTrialService 试运行', () => {
   it('入参校验失败时不执行工具，返回稳定校验文案', async () => {
     const { registry, service, toolRepo } = createTrialService();
     toolRepo.findOne.mockResolvedValue(readToolRow('search_metrics'));
-    const execute = jest.fn();
+    const invoke = jest.fn();
     registry.buildOne.mockReturnValue({
-      execute,
-      inputSchema: z.object({ question: z.string().min(1) }),
+      invoke,
+      schema: z.object({ question: z.string().min(1) }),
     });
 
     const result = await service.runById('t1', user, { question: '' });
@@ -78,18 +75,18 @@ describe('toolTrialService 试运行', () => {
     expect(result.executed).toBe(false);
     expect(result.error).toContain('入参未通过校验');
     expect(result.result).toBeUndefined();
-    expect(execute).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it('正常只读工具执行成功，返回工具结果', async () => {
     const { registry, service, toolRepo } = createTrialService();
     toolRepo.findOne.mockResolvedValue(readToolRow('search_metrics'));
-    const execute = jest.fn(async () => ({
+    const invoke = jest.fn(async () => ({
       candidates: [{ key: 'metric_new_users', name: '新增用户数' }],
     }));
     registry.buildOne.mockReturnValue({
-      execute,
-      inputSchema: z.object({ question: z.string().min(1) }),
+      invoke,
+      schema: z.object({ question: z.string().min(1) }),
     });
 
     const result = await service.runById('t1', user, { question: '新增用户' });
@@ -108,7 +105,7 @@ describe('toolTrialService 试运行', () => {
     registry.buildOne.mockImplementation((_key, context: ToolRunContext) => {
       const ctx = context;
       return {
-        execute: async () => {
+        invoke: async () => {
           await ctx.saveArtifact({
             payload: { rows: [] },
             rowCount: 1,
@@ -116,7 +113,7 @@ describe('toolTrialService 试运行', () => {
           });
           return {};
         },
-        inputSchema: z.object({}),
+        schema: z.object({}),
       };
     });
 
@@ -135,13 +132,13 @@ describe('toolTrialService 试运行', () => {
     const firstGate = new Promise<void>((resolve) => {
       resolveFirst = resolve;
     });
-    const execute = jest.fn(async () => {
+    const invoke = jest.fn(async () => {
       await firstGate;
       return { ok: true };
     });
     registry.buildOne.mockReturnValue({
-      execute,
-      inputSchema: z.object({}),
+      invoke,
+      schema: z.object({}),
     });
 
     const first = service.runById('t1', user, {});

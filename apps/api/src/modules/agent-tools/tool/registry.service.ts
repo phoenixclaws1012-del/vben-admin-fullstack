@@ -1,8 +1,8 @@
-import type { Tool } from 'ai';
+import type { StructuredToolInterface } from '@langchain/core/tools';
 
 import type { AuthUser } from '../../../common/current-user.decorator';
 import type { ToolRunContext } from './context';
-import type { ToolImplementation } from './implementations/search-metrics.tool';
+import type { ToolImplementation } from './types';
 
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -65,13 +65,13 @@ export class ToolRegistryService {
   async build(
     keys: string[],
     context: ToolRunContext,
-  ): Promise<Record<string, Tool>> {
+  ): Promise<Record<string, StructuredToolInterface>> {
     if (keys.length === 0) return {};
     const rows = await this.repo.find({
       where: { enabled: true, key: In(keys) },
     });
     const codes = await this.menus.codesForUser(context.user.roles ?? []);
-    const tools: Record<string, Tool> = {};
+    const tools: Record<string, StructuredToolInterface> = {};
     for (const row of rows) {
       if (row.permissionCode && !codes.includes(row.permissionCode)) {
         continue;
@@ -87,7 +87,7 @@ export class ToolRegistryService {
   }
 
   /**
-   * 取单个工具实现构造出的 AI SDK Tool（试运行用）。
+   * 取单个工具实现构造出的 LangChain 工具（试运行用）。
    *
    * 不改动 `build` 的批量构造与权限过滤语义；登记表里有实现才返回，
    * 否则返回 `undefined`，由调用方给出稳定错误文案。
@@ -100,7 +100,7 @@ export class ToolRegistryService {
     key: string,
     context: ToolRunContext,
     description: string,
-  ): Tool | undefined {
+  ): StructuredToolInterface | undefined {
     const implementation = this.implementations.get(key);
     if (!implementation) return undefined;
     return implementation.build(context, description);

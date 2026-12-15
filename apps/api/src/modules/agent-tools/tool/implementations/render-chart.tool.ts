@@ -1,13 +1,14 @@
-import type { Tool } from 'ai';
+import type { StructuredToolInterface } from '@langchain/core/tools';
 
 import type { AgentArtifact } from '@vben/contracts';
 
 import type { ToolRunContext } from '../context';
-import type { ToolImplementation } from './search-metrics.tool';
+import type { ToolImplementation } from '../types';
 
 import { Injectable } from '@nestjs/common';
-import { tool } from 'ai';
 import { z } from 'zod';
+
+import { defineTool } from '../define-tool';
 
 /**
  * 维度值转文本，非标量一律显示「未知」，避免 [object Object]。
@@ -30,8 +31,8 @@ function toText(value: unknown): string {
 export class RenderChartTool implements ToolImplementation {
   key = 'render_chart';
 
-  build(context: ToolRunContext, description: string): Tool {
-    return tool({
+  build(context: ToolRunContext, description: string): StructuredToolInterface {
+    return defineTool({
       description,
       execute: async ({ artifactId, dimension, markType, measure }) => {
         const artifact = await context.loadArtifact(artifactId);
@@ -64,7 +65,8 @@ export class RenderChartTool implements ToolImplementation {
         context.emitArtifact(chart);
         return { artifactId, spec };
       },
-      inputSchema: z.object({
+      name: this.key,
+      schema: z.object({
         artifactId: z.string().describe('query_metric 返回的 artifactId'),
         dimension: z.string().default('dimension').describe('维度字段名'),
         markType: z

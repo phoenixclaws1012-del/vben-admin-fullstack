@@ -1,5 +1,5 @@
+import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { Injectable, Logger } from '@nestjs/common';
-import { generateObject } from 'ai';
 import { z } from 'zod';
 
 import { AgentModelFactory } from '../runtime/model-factory';
@@ -49,19 +49,25 @@ export class AgentSummarizerService {
           (turn) => `${turn.role === 'user' ? '用户' : '助手'}：${turn.text}`,
         )
         .join('\n');
-      const result = await generateObject({
-        abortSignal: AbortSignal.timeout(15_000),
-        maxOutputTokens: 400,
-        model: resolved.model,
-        prompt: [
-          input.previous ? `已有摘要：\n${input.previous}` : '没有已有摘要。',
-          '请把下面的对话压缩成新摘要，保留数字、时间范围、维度与结论；不要编造。',
-          transcript,
-        ].join('\n\n'),
-        schema: summarySchema,
-        system: '你是会话摘要器，只输出结构化摘要。',
+      const structured = resolved.model.withStructuredOutput(summarySchema, {
+        name: 'conversation_summary',
       });
-      const { conclusions, confirmedFacts, openItems } = result.object;
+      const result = await structured.invoke(
+        [
+          new SystemMessage('你是会话摘要器，只输出结构化摘要。'),
+          new HumanMessage(
+            [
+              input.previous
+                ? `已有摘要：\n${input.previous}`
+                : '没有已有摘要。',
+              '请把下面的对话压缩成新摘要，保留数字、时间范围、维度与结论；不要编造。',
+              transcript,
+            ].join('\n\n'),
+          ),
+        ],
+        { signal: AbortSignal.timeout(15_000) },
+      );
+      const { conclusions, confirmedFacts, openItems } = result;
       const facts = Object.entries(confirmedFacts)
         .map(([key, value]) => `${key}=${value}`)
         .join('；');

@@ -10,7 +10,7 @@ apps/api/src/modules/
 ├── agent/          # 平台层：不认识任何具体 Agent
 │   ├── session/         # Redis 热态 + PG 真相
 │   ├── context/         # 8k 预算组装、摘要
-│   ├── runtime/         # tool loop、超时、预算、降级、数值溯源
+│   ├── runtime/         # LangGraph 编排、超时、预算、降级、数值溯源、UI 胶水
 │   ├── router/          # 规则优先，小模型兜底
 │   ├── trace/           # run / span 落库
 │   └── chat/            # UIMessageStream 接口
@@ -23,7 +23,9 @@ apps/api/src/modules/
 - 规则路由关键词存 `routing_keywords`，runtime 不出现具体 Agent 名；新会话才路由，老会话按锁定版本继续。
 - `agent` 与 `agent-tools` 的源码里不出现 `statistics` 之类的具体名字；统计相关字面量只存在于 `modules/agents/statistics`。
 - 子 Agent 只能以 **agent-as-tool** 的形式暴露给父 Agent，**最多一层委派**，不做多级编排。
-- 不引入 LangChain；知识库按规范以 `search_knowledge` 工具接入；不做 Supervisor 自主规划。
+- LLM 编排统一用 LangChain（`@langchain/core` / `@langchain/openai`）+ LangGraph（`StateGraph` 的 agent ↔ tools 循环）；knowledge 的向量与查询扩展也走 LangChain。
+- AI SDK 只保留在「返回消息」的胶水层：运行时产出文本/工具事件，由 `runtime/ui-stream.ts` 翻成 useChat 认的 UI Message chunks，前端 `useChat` 不感知编排实现。
+- 不做 Supervisor 自主规划；知识库按规范以 `search_knowledge` 工具接入。
 
 ## 2. 一次对话的时序
 
@@ -31,7 +33,7 @@ apps/api/src/modules/
 2. 路由只发生在新建会话：`agent/router` 按 `routing_keywords` 打分，唯一最高分直接命中；无命中或并列才调小模型（1200ms 超时），失败退回规则第一名并标记 `degraded`。老会话的 route span 记 `matchedBy=session`。
 3. 查询改写：老会话拿到 `state.facts / summary / lastConclusion / 最近 4 条历史` 后，把追问改写成自包含问题；优先 `AGENT_ROUTER_MODEL`，不可用退回当前 Agent 主模型；1000ms 超时、空输出或非法输出一律沿用原文，并写 `rewrite` span。
 4. 上下文：system + 工具目录 + 指标目录 + 长期记忆 + 摘要 + 槽位 + 最近 N 轮，按 8k 预算组装，超预算丢最老轮次。
-5. 运行时：`streamText` + `stopWhen: stepCountIs(maxSteps)`，期间写 `data-stage`、`data-artifact`，工具结果强制过数值溯源。
+5. 运行时：LangGraph `StateGraph`（agent 节点调 `ChatOpenAI.bindTools`，tools 节点用 `ToolNode` 执行），到 `maxSteps` 收敛；期间写 `data-stage`、`data-artifact`，工具结果强制过数值溯源。增量文本、工具入参与结果由 `AgentUiStream` 翻成 useChat 的 UI chunks。
 6. 结束：落库助手消息、artifact、run/span，刷新 Redis 热态，并向客户端补 `finish`。
 
 ## 3. 会话与上下文

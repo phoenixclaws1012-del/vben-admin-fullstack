@@ -1,11 +1,12 @@
-import type { Tool } from 'ai';
+import type { StructuredToolInterface } from '@langchain/core/tools';
 
 import type { ToolRunContext } from '../context';
-import type { ToolImplementation } from './search-metrics.tool';
+import type { ToolImplementation } from '../types';
 
 import { Injectable } from '@nestjs/common';
-import { tool } from 'ai';
 import { z } from 'zod';
+
+import { defineTool } from '../define-tool';
 
 /**
  * 反问补充信息。
@@ -17,8 +18,8 @@ import { z } from 'zod';
 export class ClarifyTool implements ToolImplementation {
   key = 'clarify';
 
-  build(context: ToolRunContext, description: string): Tool {
-    return tool({
+  build(context: ToolRunContext, description: string): StructuredToolInterface {
+    return defineTool({
       description,
       execute: async ({ question }) => {
         if (context.clarify.used) {
@@ -31,7 +32,8 @@ export class ClarifyTool implements ToolImplementation {
         context.emitStage('需要补充信息', this.key);
         return { asked: true, question };
       },
-      inputSchema: z.object({
+      name: this.key,
+      schema: z.object({
         question: z.string().min(1).describe('要反问用户的一句话'),
       }),
     });

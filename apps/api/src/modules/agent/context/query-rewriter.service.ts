@@ -3,9 +3,9 @@ import type { ResolvedModel } from '../runtime/model-factory';
 import type { AgentSessionState } from '../session/session-key';
 import type { ContextTurn } from './context-builder';
 
+import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { generateText } from 'ai';
 
 import { AgentModelFactory } from '../runtime/model-factory';
 
@@ -105,25 +105,26 @@ export class AgentQueryRewriterService {
       const facts = JSON.stringify(input.state.facts ?? {}).slice(0, 1200);
       const summary = (input.summary ?? '').slice(0, 800);
       const lastConclusion = (input.state.lastConclusion ?? '').slice(0, 400);
-      const result = await generateText({
-        abortSignal: AbortSignal.timeout(REWRITE_TIMEOUT_MS),
-        maxOutputTokens: 64,
-        maxRetries: 0,
-        model: resolved.model,
-        prompt: [
-          `已确认槽位：${facts || '无'}`,
-          lastConclusion ? `上一轮结论：${lastConclusion}` : '',
-          summary ? `会话摘要：${summary}` : '',
-          history ? `最近对话：\n${history}` : '',
-          `用户最后一句话：${original}`,
-        ]
-          .filter(Boolean)
-          .join('\n\n'),
-        system:
-          '你是查询改写器。把用户最后一句话改写成不依赖上下文的中文独立问题。只输出改写后的问题，不要解释；保留原意，补全指标、时间范围、维度等指代；不要新增事实；已经自包含就原样输出。',
-        temperature: 0,
-      });
-      const rewritten = sanitizeRewrite(result.text);
+      const result = await resolved.model.invoke(
+        [
+          new SystemMessage(
+            '你是查询改写器。把用户最后一句话改写成不依赖上下文的中文独立问题。只输出改写后的问题，不要解释；保留原意，补全指标、时间范围、维度等指代；不要新增事实；已经自包含就原样输出。',
+          ),
+          new HumanMessage(
+            [
+              `已确认槽位：${facts || '无'}`,
+              lastConclusion ? `上一轮结论：${lastConclusion}` : '',
+              summary ? `会话摘要：${summary}` : '',
+              history ? `最近对话：\n${history}` : '',
+              `用户最后一句话：${original}`,
+            ]
+              .filter(Boolean)
+              .join('\n\n'),
+          ),
+        ],
+        { signal: AbortSignal.timeout(REWRITE_TIMEOUT_MS) },
+      );
+      const rewritten = sanitizeRewrite(textOfMessageContent(result.content));
       if (!rewritten || rewritten === original) {
         return {
           changed: false,
@@ -165,7 +166,9 @@ export class AgentQueryRewriterService {
     ).trim();
     if (routerKey) {
       try {
-        const resolved = await this.models.resolve(routerKey);
+        const resolved = await this.models.resolve(routerKey, null, {
+          temperature: 0,
+        });
         return { key: routerKey, model: resolved.model };
       } catch {
         this.logger.debug(
@@ -174,7 +177,9 @@ export class AgentQueryRewriterService {
       }
     }
     try {
-      const resolved = await this.models.resolve(definition.model);
+      const resolved = await this.models.resolve(definition.model, null, {
+        temperature: 0,
+      });
       return { key: definition.model, model: resolved.model };
     } catch (error) {
       this.logger.warn(`没有可用的改写模型：${String(error)}`);
@@ -202,4 +207,24 @@ export function sanitizeRewrite(raw: string): null | string {
   if (!text || text.length > REWRITE_MAX_CHARS) return null;
   if (/^(?:无法|不能|抱歉|作为)/u.test(text)) return null;
   return text;
+}
+
+/**
+ * 取消息正文，数组形态时只拼文本块。
+ *
+ * @param content 消息内容
+ */
+function textOfMessageContent(content: unknown): string {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  return content
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      if (part && typeof part === 'object' && 'text' in part) {
+        const text = (part as { text?: unknown }).text;
+        return typeof text === 'string' ? text : '';
+      }
+      return '';
+    })
+    .join('');
 }

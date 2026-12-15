@@ -1,14 +1,14 @@
-import type { Tool } from 'ai';
+import type { StructuredToolInterface } from '@langchain/core/tools';
 
 import type { ToolRunContext } from '../context';
-import type { ToolImplementation } from './search-metrics.tool';
+import type { ToolImplementation } from '../types';
 
 import { Injectable } from '@nestjs/common';
-import { tool } from 'ai';
 import { z } from 'zod';
 
 import { MetricCatalogService } from '../../metric/metric-catalog.service';
 import { policyFor } from '../../metric/metric-scope-policy';
+import { defineTool } from '../define-tool';
 
 /**
  * 查看指标口径。
@@ -21,8 +21,11 @@ export class DescribeMetricTool implements ToolImplementation {
 
   constructor(private readonly catalog: MetricCatalogService) {}
 
-  build(_context: ToolRunContext, description: string): Tool {
-    return tool({
+  build(
+    _context: ToolRunContext,
+    description: string,
+  ): StructuredToolInterface {
+    return defineTool({
       description,
       execute: async ({ key }) => {
         const metric = await this.catalog.findByKey(key);
@@ -46,7 +49,8 @@ export class DescribeMetricTool implements ToolImplementation {
           unit: metric.unit,
         };
       },
-      inputSchema: z.object({
+      name: this.key,
+      schema: z.object({
         key: z.string().min(1).describe('指标 key，例如 new_users'),
       }),
     });

@@ -1,13 +1,13 @@
-import type { Tool } from 'ai';
+import type { StructuredToolInterface } from '@langchain/core/tools';
 
 import type { ToolRunContext } from '../context';
-import type { ToolImplementation } from './search-metrics.tool';
+import type { ToolImplementation } from '../types';
 
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { tool } from 'ai';
 import { z } from 'zod';
 
 import { KnowledgeSearchService } from '../../../knowledge/knowledge-search.service';
+import { defineTool } from '../define-tool';
 
 /**
  * 知识库检索工具。
@@ -21,8 +21,8 @@ export class SearchKnowledgeTool implements ToolImplementation {
 
   constructor(private readonly search: KnowledgeSearchService) {}
 
-  build(context: ToolRunContext, description: string): Tool {
-    return tool({
+  build(context: ToolRunContext, description: string): StructuredToolInterface {
+    return defineTool({
       description,
       execute: async ({ query, topK }) => {
         context.emitStage('正在检索知识库', this.key);
@@ -85,7 +85,8 @@ export class SearchKnowledgeTool implements ToolImplementation {
           })),
         };
       },
-      inputSchema: z.object({
+      name: this.key,
+      schema: z.object({
         query: z
           .string()
           .min(1)

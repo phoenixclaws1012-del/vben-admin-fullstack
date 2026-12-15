@@ -16,9 +16,6 @@ jest.mock('ai', () => ({
       },
     }),
 }));
-jest.mock('@ai-sdk/openai-compatible', () => ({
-  createOpenAICompatible: () => ({}),
-}));
 
 /**
  * 构造只满足 stream() 调用链的空 mock。

@@ -4,9 +4,6 @@ import { ServiceUnavailableException } from '@nestjs/common';
 
 import { SearchKnowledgeTool } from './search-knowledge.tool';
 
-// `ai` 包是 ESM，Jest 不转译；工具本身只用到 tool() 的透传能力
-jest.mock('ai', () => ({ tool: (definition: unknown) => definition }));
-
 /** 构造只满足工具需要的最小上下文 */
 function createContext() {
   const artifacts: unknown[] = [];
@@ -62,10 +59,10 @@ describe('search_knowledge 工具', () => {
       '检索知识库',
     );
 
-    const result = (await (tool as any).execute(
-      { query: '报销要带什么', topK: 4 },
-      { toolCallId: 'c1', messages: [] },
-    )) as {
+    const result = (await tool.invoke({
+      query: '报销要带什么',
+      topK: 4,
+    })) as {
       note: string;
       results: { content: string; matched?: string }[];
     };
@@ -97,10 +94,10 @@ describe('search_knowledge 工具', () => {
       '检索知识库',
     );
 
-    const result = (await (tool as any).execute(
-      { query: '报销要带什么', topK: 4 },
-      { toolCallId: 'c1', messages: [] },
-    )) as { results: { matched?: string }[] };
+    const result = (await tool.invoke({
+      query: '报销要带什么',
+      topK: 4,
+    })) as { results: { matched?: string }[] };
 
     expect(result.results[0]?.matched).toBe('报销需提供发票。');
   });
@@ -119,10 +116,10 @@ describe('search_knowledge 工具', () => {
       '检索知识库',
     );
 
-    const result = (await (tool as any).execute(
-      { query: '报销要带什么', topK: 4 },
-      { toolCallId: 'c1', messages: [] },
-    )) as { error: string; hint: string; results?: unknown[] };
+    const result = (await tool.invoke({
+      query: '报销要带什么',
+      topK: 4,
+    })) as { error: string; hint: string; results?: unknown[] };
 
     // 不能返回 { results: [] }，否则模型会把依赖故障说成「没找到」
     expect(result.error).toBe('RETRIEVAL_UNAVAILABLE');
