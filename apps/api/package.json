@@ -7,6 +7,7 @@
   "scripts": {
     "agent:integrity-check": "tsx scripts/agent-integrity-check.ts",
     "agent:langgraph-smoke": "tsx scripts/agent-langgraph-smoke.mts",
+    "agent:live-check": "node scripts/agent-live-check.cjs",
     "agent:tool-choice-eval": "tsx scripts/agent-tool-choice-eval.ts",
     "build": "nest build",
     "clean:e2e": "node scripts/clean-e2e-data.mjs",

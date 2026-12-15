@@ -147,3 +147,8 @@ Redis 丢数据不影响正确性：`session.state` 与消息表可回填热态�
 - 工具只读试运行：干跑上下文执行 read 类工具，不写库、不发消息；interactive 工具不支持试运行。
 - 变更记录审计：配置与运维操作写入 `sys_agent_audit_log`，支持按资源类型 / key / 操作人 / 时间范围查询。
 - 每日配额限流：按单用户请求数、单用户 token、单 Agent 成本三类维度 Redis 计数，超限 429。
+
+## 13. 本地验证
+
+- `pnpm -F @vben/api agent:langgraph-smoke`：起一个本地假 OpenAI 兼容服务，验证 LangGraph 的「模型 → ToolNode → 再生成」循环、UI chunk 顺序与用量统计，不连库。
+- `pnpm -F @vben/api build && pnpm -F @vben/api agent:live-check "本月新增用户有多少" [sessionId]`：走应用 DI 与库内真实模型（含 RAG），直连 postgres/redis，输出 chunk 序列、答案、用量与 runId；不带 sessionId 是新建会话，带 sessionId 可验证多轮改写。tsx/esbuild 不产出装饰器元数据，所以这条必须跑 `dist`。
