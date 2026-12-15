@@ -41,6 +41,9 @@ catalog:
   '@ai-sdk/openai-compatible': ^3.0.102
   '@ai-sdk/vue': ^4.0.193
   '@ast-grep/napi': ^0.51.0
+  '@langchain/core': ^1.5.5
+  '@langchain/langgraph': ^1.8.1
+  '@langchain/openai': ^1.8.8
   '@nestjs/cli': ^11.0.24
   '@nestjs/common': ^11.2.12
   '@nestjs/config': ^4.0.4
@@ -250,6 +253,7 @@ catalog:
   vxe-table: ^4.23.12
   watermark-js-plus: ^1.6.6
   xlsx: 0.18.5
+  yaml: ^2.9.1
   yaml-eslint-parser: ^2.1.0
   zod: ^4.4.3
   zod-defaults: ^0.2.3
