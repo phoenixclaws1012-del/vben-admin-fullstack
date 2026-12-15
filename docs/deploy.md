@@ -340,3 +340,19 @@ VITE_GLOB_API_URL=https://api.example.com pnpm package:2c2g
 - **本次只发前端**：`api` 目录软链到 `vben-2c2g-20261213-agent-governance-r20/api`（新包里的 `api` 改名 `api-head-notdeployed` 保留，因为含未验证的 service 拆分提交），`vben-api` 未重启。
 - **验证**：`nginx / vben-api` active，`/api/health` 200，当前软链指向 `vben-2c2g-20261214-action-column-fix`，前端入口 `index-index-CoL9BPAi.js`；生产包内 `data` 相关 chunk 已包含 `showOverflow:!1` 与新列宽；本地 5777 逐页测量 20 个列表页操作列，溢出量全部归零。
 - **回滚点**：`/opt/vben/releases/vben-2c2g-20261213-agent-governance-r20`。
+
+### 9.14 2026-12-15 LangChain / LangGraph 模型层上线记录
+
+- **发布包**：`vben-2c2g-20261215-langchain-agent.tar.gz`，81 MB（新增 `@langchain/core`、`@langchain/openai`、`@langchain/langgraph`，体积较上一版 +35 MB）；压缩包 SHA256 校验通过。
+- **备份**：`/opt/vben/shared/backup/vben_admin-pre-langchain-20261215-2005.dump`，`pg_restore -l` 校验可读。
+- **迁移**：无。表结构未变，`current` 直接切新 release。
+- **内容**：Agent 主体编排改 LangGraph（`StateGraph(MessagesAnnotation)` + `ToolNode`），工具改 `tool()`/`invoke`，RAG 改 `OpenAIEmbeddings` 与 `ChatOpenAI`，AI SDK 只在 UI 流胶水层与前端 `useChat` 保留。
+- **验证**：
+  - `vben-api / nginx` active，5320 仍只监听 `127.0.0.1`，本机与公网 `/api/health` 均 200；
+  - 取数链路：「本月新增用户有多少」→ 规则命中 `statistics`，chunk 序列 `start → data-stage(context) → tool-input(query_metric) → data-stage(tool) → tool-output → text-* → finish`，答案「本月新增用户 5 人，比上一周期 +5 人」，span 树 `route → rewrite → agent → llm → tool:query_metric → llm`；
+  - RAG：`POST /api/agent/knowledge/search` 命中《运维值班手册》「发布后 30 分钟内 P0 可回滚」原文，向量检索走 `OpenAIEmbeddings`，0.2 秒返回；
+  - 落库：assistant 消息 parts 为 `tool-query_metric` + `text`，前端入口 `index-index-vV1xjRaC.js`。
+- **两点观察（非本次改动引入）**：
+  - 小模型路由 `LLM_ROUTE_TIMEOUT_MS=1200` 对硅基流动 GLM 偏紧，两次非规则问题都 `AbortError: Request was aborted` 后退回规则；无规则命中时落到默认 Agent `report-draft`（无工具），所以知识类问题会被该 Agent 的域外回复挡掉。超时常量来自 `595f743`，是否放宽待定。
+  - `statistics` 的回答里「11月」「0 人」未溯源，numeric provenance 把 run 标记 `degraded`，属既有校验口径。
+- **回滚点**：`/opt/vben/releases/vben-2c2g-20261214-action-column-fix`（该版本 `api` 软链到 r20，可整体回退）；无数据库迁移。
